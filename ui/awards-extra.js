@@ -205,7 +205,7 @@ export function renderRatings(el, { ratings, sheet, openCompare, openPlayer }) {
     body.innerHTML = `<section class="card rt-card"><table class="rt-teams"><thead><tr><th>#</th><th>Team</th><th>OVR</th><th>OFF</th><th>DEF</th></tr></thead><tbody>
       ${ratings.teams.map((t, i) => `<tr data-team-hub="${esc(t.abbr)}"><td class="num">${i + 1}</td><td><span class="rt-team">${teamLogo(t, { size: "1.6rem" })}<span><b>${esc(t.name)}</b><small>Best: ${esc(t.best)}</small></span></span></td>
         <td>${ovrBadge({ ovr: t.overall, tier: t.overall >= 95 ? "gal" : t.overall >= 90 ? "dia" : t.overall >= 85 ? "ame" : t.overall >= 80 ? "rub" : "base", seeded: false })}</td><td class="num">${t.offense ?? "—"}</td><td class="num">${t.defense ?? "—"}</td></tr>`).join("")}</tbody></table>
-      <p class="poll-foot">Official NBA 2K27 team ratings. Tap a team for its Team Vault.</p></section>`;
+      <p class="poll-foot">Official NBA 2K27 team ratings. Tap a team for its Team Hub.</p></section>`;
   }
   function drawer(p) {
     if (!p) return;

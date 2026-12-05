@@ -188,7 +188,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .dock #dockLink[disabled], .dock #dockCard[disabled] { opacity: .4; }
 @media (max-width: 34rem) { .page-head h2 { flex-basis: 100%; } .dock #dockLink span { display: none; } .fin { grid-template-columns: repeat(3, 1fr); } .fin .tier { grid-column: 1 / -1; justify-self: start; } }
 
-/* ===== NBA 2K War Room ===== */
+/* ===== NBA 2K trade workspace ===== */
 .wr-card { padding: 0; overflow: hidden; gap: 0.6rem; border-top: 0 !important; }
 .wr-card > *:not(.wr-head) { margin-inline: 1rem; }
 .wr-card > .wr-meter { margin-bottom: 1rem; }
@@ -555,7 +555,7 @@ function renderBoard(v) {
     const mine = state.assets.filter((x) => x.id.startsWith(abbr + ":"));
     html += `<article class="card wr-card${collapsed.has(abbr) ? " collapsed" : ""}" data-team="${abbr}" style="--c:${T.color}">
       <div class="card-head wr-head">
-        <span data-team-hub="${abbr}" title="Open ${esc(T.name)} Team Vault">${badge(abbr)}</span>
+        <span data-team-hub="${abbr}" title="Open ${esc(T.name)} Team Hub">${badge(abbr)}</span>
         <button class="team-btn" data-pick-team="${slot}" type="button" aria-label="Change team, currently ${esc(T.city)} ${esc(T.name)}">
           <span class="city">${esc(T.city)} <span class="payroll">· ${money(r.pre)} payroll</span></span><span class="nm">${esc(T.name)}</span>
         </button>
@@ -568,7 +568,7 @@ function renderBoard(v) {
       ${apronMeter(r)}
     </article>`;
   });
-  if (state.teams.length < 4) html += `<button class="slot-empty press" data-add-slot type="button"><span class="plus">${ICON.plus}</span>Add another team</button>`;
+  if (state.teams.length < 5) html += `<button class="slot-empty press" data-add-slot type="button"><span class="plus">${ICON.plus}</span>Add another team</button>`;
   board.innerHTML = html;
   board.querySelectorAll(".asset").forEach(initSwipe);
   board.querySelectorAll(".asset-wrap").forEach((w) => { if (!justAdded.has(w.dataset.id)) return; justAdded.delete(w.dataset.id); springIn(w); });
@@ -898,7 +898,7 @@ function decodeLegacyHash() {
   try {
     const p = new URLSearchParams(location.hash.slice(1));
     if (!p.get("t")) return false;
-    const teams = p.get("t").split(",").slice(0, 4).map((x) => (TEAMS[x] ? x : null));
+    const teams = p.get("t").split(",").slice(0, 5).map((x) => (TEAMS[x] ? x : null));
     while (teams.length < 2) teams.push(null);
     const assets = (p.get("a") || "").split(";").filter(Boolean).map((s) => { const [id, to] = s.split(">"); return { id, to: TEAMS[to] ? to : null }; })
       .filter((a) => teams.includes(a.id.split(":")[0]));
@@ -913,7 +913,7 @@ function hydrate() {
     if (t) { state = t; fixDestinations(); history.replaceState(null, "", location.pathname); toast("Trade loaded from link"); return; }
   }
   if (decodeLegacyHash()) { history.replaceState(null, "", location.pathname); return; }
-  try { const saved = JSON.parse(store.get(SAVE_KEY) || "null"); if (saved && Array.isArray(saved.teams)) { state = { teams: saved.teams.slice(0, 4), assets: saved.assets || [] }; while (state.teams.length < 2) state.teams.push(null); } } catch {}
+  try { const saved = JSON.parse(store.get(SAVE_KEY) || "null"); if (saved && Array.isArray(saved.teams)) { state = { teams: saved.teams.slice(0, 5), assets: saved.assets || [] }; while (state.teams.length < 2) state.teams.push(null); } } catch {}
 }
 hydrate();
 commit({ save: false });

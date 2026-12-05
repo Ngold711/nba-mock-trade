@@ -1,7 +1,7 @@
 // Hooptrax AI: floating orb + full-height chat sheet with saved conversations.
 // Answers stream from /api/nba-chat (Gemini grounded in a question-sliced view of the live cache, or the
 // local data engine). Player/team names become chips and the server attaches compact stat cards; both open
-// Quick-View / Team Vault through the shell's global [data-player] / [data-team-hub] delegation.
+// Quick-View / Team Hub through the shell's global [data-player] / [data-team-hub] delegation.
 //
 // Conversations [{ id, title, updatedAt, messages[] }], newest first, are private to whoever is using the app:
 //   signed in → stored server-side per account (/api/ai-threads, filtered by the session user); nothing on disk here

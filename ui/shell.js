@@ -29,7 +29,7 @@ const ICON = {
 const svg = (k, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 // Four sections. Tools live inside a section and show an iOS-style back link to their hub.
 export const TABS = [
-  ["live", "Live", "live.html"], ["gmlab", "GM Lab", "gmlab.html"], ["archive", "Archive", "archive.html"], ["arcade", "Arcade", "arcade.html"],
+  ["live", "Live", "live.html"], ["gmlab", "GM Lab", "gmlab.html"], ["archive", "Almanac", "archive.html"], ["arcade", "Arcade", "arcade.html"],
 ];
 const SECTION_OF = { trade: "gmlab", draft: "gmlab", awards: "gmlab", mcconnell: "arcade", hilo: "arcade", whoplays: "arcade", tierlist: "arcade", kicks: "arcade" };
 const BACK_TO = { gmlab: ["GM Lab", "gmlab.html"], arcade: ["Arcade", "arcade.html"] };

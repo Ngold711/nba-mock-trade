@@ -19,7 +19,7 @@ try {
   }
 } catch {}
 const PORT = Number(process.env.PORT) || 8787;
-const HOST = process.env.HOST || "127.0.0.1";
+const HOST = process.env.HOST || (process.env.PORT ? "0.0.0.0" : "127.0.0.1");   // Render (and any host that sets PORT): listen publicly
 const QUIET = process.env.QUIET === "1";
 const log = (...a) => { if (!QUIET) console.log(new Date().toISOString(), ...a); };
 
@@ -167,7 +167,7 @@ import { projectLottery, lotteryTable, DEFAULT_FORMAT } from "./service/draft.js
 // gemini-2.5-flash is closed to new API keys (404) and the free-tier flash models are often over quota (429),
 // so the fast flash-lite models lead. Override with GEMINI_MODELS.
 const GEMINI_MODELS = (process.env.GEMINI_MODELS || "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-flash-latest").split(",").map((x) => x.trim()).filter(Boolean);
-const FIRST_TOKEN_MS = 6000, STREAM_MAX_MS = 25000;
+const FIRST_TOKEN_MS = 6000, STREAM_MAX_MS = 25000, TOOL_MS = 7000;   // tool lookups get their own budget before the first token
 const modelDownUntil = new Map();            // model -> ms timestamp; skip models that just failed (404/429/timeout)
 const AI_PER_HOUR = 15;
 const aiHits = new Map();                    // ip -> timestamps (ms) of AI calls in the last hour
@@ -267,28 +267,71 @@ const SEARCH_ON = process.env.GEMINI_SEARCH !== "0";
 const noSearch = new Set();     // models that rejected the google_search tool: retried and asked without it
 let searchDownUntil = 0;        // search grounding over quota (429): answer from the DATA block alone for a while
 const searchFor = (model) => SEARCH_ON && !noSearch.has(model) && Date.now() > searchDownUntil;
+/* Ask Hooptrax tool calling (service/chat-tools.js): Gemini must call server-side lookups for any stat, score, roster,
+   schedule, injury or cap question. TOOLS_ON=0 falls back to the DATA block + search grounding. */
+import { TOOL_DECLS, TOOL_RULES, makeTools, easternDate } from "./service/chat-tools.js";
+const TOOLS_ON = process.env.GEMINI_TOOLS !== "0";
+const chatTools = makeTools({ get: (r, p) => store.get(r, p || {}).then((x) => x.data).catch(() => null), chatData, salaryOf: (p, c) => salaryOf(p, c) });
+/** Today's slate (US Eastern) for the system prompt. */
+async function slateLine() {
+  const sb = await timeout(store.get("scoreboard", { date: easternDate().replace(/-/g, "") }).then((r) => r.data).catch(() => null), 1500, null);
+  const g = sb?.games || [];
+  return g.length ? `TODAY'S SLATE (${g.length} games): ${g.map((x) => `${x.shortName} ${x.status?.state === "pre" ? x.status.shortDetail : `${x.away?.score}-${x.home?.score} ${x.status?.shortDetail || ""}`}`).join("; ")}` : "TODAY'S SLATE: no NBA games today.";
+}
+const nowEastern = () => new Date().toLocaleString("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+/** Tool phase: let the model call lookups (up to 3 rounds) before the streamed answer. Returns the extra turns. */
+async function toolPhase(model, key, sys, contents, deadline) {
+  const turns = [];
+  for (let round = 0; round < 3 && Date.now() < deadline - 800; round++) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, signal: AbortSignal.timeout(Math.max(800, deadline - Date.now())),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [...contents, ...turns], tools: [{ functionDeclarations: TOOL_DECLS }], toolConfig: { functionCallingConfig: { mode: "AUTO" } }, generationConfig: { temperature: 0 } }),
+    });
+    if (!r.ok) throw Object.assign(new Error(`tools ${r.status}`), { status: r.status });
+    const j = await r.json();
+    const parts = j.candidates?.[0]?.content?.parts || [];
+    const calls = parts.filter((p) => p.functionCall);
+    if (!calls.length) break;
+    turns.push({ role: "model", parts });
+    const results = await Promise.all(calls.map(async (c) => ({ functionResponse: { name: c.functionCall.name, response: { result: await chatTools.run(c.functionCall.name, c.functionCall.args) } } })));
+    turns.push({ role: "user", parts: results });
+    log(`[ai] tools: ${calls.map((c) => `${c.functionCall.name}(${JSON.stringify(c.functionCall.args).slice(0, 60)})`).join(", ")}`);
+  }
+  return turns;
+}
 async function askGemini(question, history, contextText, onDelta = () => {}, t0 = Date.now()) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { error: "no-key" };
   const contents = [...history.slice(-6).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.text || "").slice(0, 1500) }] })),
     { role: "user", parts: [{ text: `DATA (live):\n${contextText}\n\nQUESTION: ${question}` }] }];
+  const sys = TOOLS_ON ? `NOW: ${nowEastern()} (America/New_York). Season: 2026-27.\n${await slateLine()}\n\n${systemPrompt()}\n\n${TOOL_RULES}` : systemPrompt();
+  let toolTurns = [];
+  if (TOOLS_ON) {
+    const tm = GEMINI_MODELS.find((m) => !(modelDownUntil.get(m) > Date.now())) || GEMINI_MODELS[0];
+    try { toolTurns = await toolPhase(tm, key, sys, contents, t0 + TOOL_MS); }
+    catch (e) { log(`[ai] tool phase failed (${e.message}); answering from the DATA block`); if (e.status === 429 || e.status === 404) modelDownUntil.set(tm, Date.now() + (e.status === 404 ? 6 * 3600e3 : 90e3)); }
+    contents.push(...toolTurns);
+  }
+  const budget = FIRST_TOKEN_MS + (toolTurns.length ? TOOL_MS : 0);
   let last = "unavailable";
   const order = [...GEMINI_MODELS.filter((m) => !(modelDownUntil.get(m) > Date.now())), ...GEMINI_MODELS.filter((m) => modelDownUntil.get(m) > Date.now())];
   for (const model of order) {
-    const left = FIRST_TOKEN_MS - (Date.now() - t0);
+    const left = budget - (Date.now() - t0);
     if (left < 400) { last = "timeout"; break; }
     const ac = new AbortController();
     let firstTimer = setTimeout(() => ac.abort(new Error("first-token")), left);
     const hardTimer = setTimeout(() => ac.abort(new Error("max")), STREAM_MAX_MS);
     let text = "", finish = "";
-    const searched = searchFor(model);
+    const searched = !TOOLS_ON && searchFor(model);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
         method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
         // Google Search grounding: the model looks things up instead of answering current facts from memory.
         // Turned off per model if that model rejects the tool (and globally with GEMINI_SEARCH=0).
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents, generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
-          ...(searchFor(model) ? { tools: [{ google_search: {} }] } : {}) }),
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
+          // with tool calling on, the answer comes from the lookups already made (function tools declared, calls disabled);
+          // otherwise Google Search grounding (per model, GEMINI_SEARCH=0 to disable)
+          ...(TOOLS_ON ? { tools: [{ functionDeclarations: TOOL_DECLS }], toolConfig: { functionCallingConfig: { mode: "NONE" } } } : searchFor(model) ? { tools: [{ google_search: {} }] } : {}) }),
         signal: ac.signal,
       });
       if (!r.ok) {
@@ -977,10 +1020,29 @@ export function startPolling() {
   setTimeout(() => refreshRumors().catch(() => {}), 8000).unref?.();
   const rumors = setInterval(() => refreshRumors().catch(() => {}), 30 * 60 * 1000);
   rumors.unref?.();
-  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); };
+  // Daily full refresh at 7:00 AM US Eastern (matching Basketball-Reference): standings, season averages, injuries,
+  // transactions, rosters, salaries-driven views, ratings, lineups and sneaker deals, regardless of their TTLs.
+  let daily = null;
+  const armDaily = () => { daily = setTimeout(async () => { await dailyRefresh().catch(() => {}); armDaily(); }, msUntilEastern(7)); daily.unref?.(); };
+  armDaily();
+  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearTimeout(daily); };
+}
+/** Milliseconds until the next hh:00 in America/New_York (DST-aware). */
+export function msUntilEastern(hour, now = new Date()) {
+  const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const target = new Date(et); target.setHours(hour, 0, 0, 0);
+  if (target <= et) target.setDate(target.getDate() + 1);
+  return target - et;
+}
+export async function dailyRefresh() {
+  const t = Date.now();
+  const names = ["standings", "players", "injuries", "transactions", "league", "teamstats", "sos", "ratings", "lineups", "sneakers", "scoreboard"];
+  const r = await Promise.allSettled(names.map((n) => store.get(n, {}, { force: true })));
+  await refreshSchedule().catch(() => {}); liveHist.at = 0; dirCache.at = 0;
+  log(`[daily] 7:00 AM ET refresh: ${r.filter((x) => x.status === "fulfilled").length}/${names.length} feeds in ${Date.now() - t}ms`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  startPolling();
-  server.listen(PORT, HOST, () => log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`));
+  // bind first (Render's health check sees the port right away), then start the background sync worker
+  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => startPolling()); });
 }

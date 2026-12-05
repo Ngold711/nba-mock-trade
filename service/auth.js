@@ -95,8 +95,8 @@ export function validateItem(body) {
   if (size > 48 * 1024) return { error: "payload too large" };
   if (type === "trade") {
     if (typeof p.trade !== "string" || !/^[A-Za-z0-9._~-]{4,2000}$/.test(p.trade)) return { error: "trade link code missing" };
-    if (!Array.isArray(p.teams) || p.teams.length < 2 || p.teams.length > 4 || !p.teams.every((t) => TEAM_CODES.has(t))) return { error: "2–4 teams" };
-    if (!Array.isArray(p.assets) || p.assets.length < 1 || p.assets.length > 40) return { error: "1–40 assets" };
+    if (!Array.isArray(p.teams) || p.teams.length < 2 || p.teams.length > 5 || !p.teams.every((t) => TEAM_CODES.has(t))) return { error: "2–5 teams" };
+    if (!Array.isArray(p.assets) || p.assets.length < 1 || p.assets.length > 50) return { error: "1–50 assets" };
   } else if (type === "tierlist") {
     if (typeof p.category !== "string" || !p.category.trim() || p.category.length > 80) return { error: "tier list category" };
     if (!p.tiers || typeof p.tiers !== "object" || Array.isArray(p.tiers)) return { error: "tiers required" };

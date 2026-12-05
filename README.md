@@ -803,3 +803,28 @@ Built by an offline generator that cross-checks editorial data against ESPN:
   - player → brand
   - signature count → player (the wrong choices always have different counts)
 - **Tier List Maker:** new "Active Signature Sneaker Lines" preset, ordered by most models first.
+
+## Round 28: production platform, phase 1 (rules, worker, tool-calling AI, 5-team trades)
+
+**Global UI rules**
+- **Naming:** the Archive tab is now **Almanac** (the URL `archive.html` is unchanged, so links keep working).
+  - Team Vault → Team Hub, Private Vault → Private Saves.
+  - No "Vault", "Reference" or "War Room" text anywhere in the UI.
+  - Live Games and News are unchanged.
+- **Typography:** SF Pro first in the font stack (`-apple-system`), with Plus Jakarta Sans as the fallback. Tabular numbers on every stat table and number.
+- **No placeholder graphics:** the silhouette art is gone; the Who He Play For? card shows a team-colored monogram. Missing headshots fall back to monogram initials. McConnell's silhouette hint stays off by default.
+
+**Production**
+- With `PORT` set (Render), the server listens on `0.0.0.0`. The background sync worker (live polling, schedules, rumors) starts only after the port is bound.
+- Daily **7:00 AM ET** full refresh (DST-aware) of standings, season stats, injuries, transactions, rosters, ratings, lineups and sneaker deals, on top of the continuous TTL polling.
+- The JSON API already sends `access-control-allow-origin: *`; there are no localhost-only locks.
+
+**Ask Hooptrax: tool calling** (`service/chat-tools.js`). Gemini must call four server-side lookups for any stat, score, roster, schedule, injury or cap question:
+- `get_live_or_recent_games(date, team)`
+- `get_player_profile_and_stats(player_name, season)`
+- `get_team_roster_and_standings(team, season)`
+- `search_historical_records(query_type, …)`
+
+Every prompt includes the current America/New_York date and time, the 2026–27 season and today's slate. Empty lookups return "That stat or game data isn't available yet". Up to 3 tool rounds run (7 s budget), then the answer streams with tool calls off. `GEMINI_TOOLS=0` reverts to the old DATA block + search grounding.
+
+**Trade Machine:** 2–5 teams (UI, share links, saved posts).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Archive · Hooptrax</title>
+<title>Almanac · Hooptrax</title>
 <meta name="description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
 <meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
@@ -21,7 +21,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="public/apple-touch-icon.png" />
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Archive · Hooptrax" />
+<meta property="og:title" content="Almanac · Hooptrax" />
 <meta property="og:description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
 <meta property="og:url" content="https://hooptrax.com/archive.html" />
 <meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
@@ -29,7 +29,7 @@
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Archive · Hooptrax" />
+<meta name="twitter:title" content="Almanac · Hooptrax" />
 <meta name="twitter:description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
 <meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -44,7 +44,7 @@
 <header class="bar" id="bar"></header>
 <main class="hub-page archive is-hero">
   <div class="arch-top">
-  <h1 class="large-title">Archive</h1>
+  <h1 class="large-title">Almanac</h1>
   <p class="arch-sub">Every player, coach, GM &amp; owner since 1946</p>
   <div class="ref-search">
     <label class="ref-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -55,7 +55,7 @@
     </div>
   </div>
   <div class="arch-quick" id="archQuick"></div>
-  <nav class="arch-links" aria-label="Browse the archive">
+  <nav class="arch-links" aria-label="Browse the Almanac">
     <button type="button" data-browse="leaders">All-Time Leaders</button><button type="button" data-browse="awards">Champions &amp; Awards</button><button type="button" data-browse="retired">Retired Jerseys</button><button type="button" data-browse="draft">Draft History</button>
   </nav>
   </div>
@@ -118,7 +118,7 @@ async function search() {
       if (my !== seq) return;
       list = [...list, ...extra];
     }
-    res.innerHTML = list.length ? list.map(resultRow).join("") : `<li class="empty">No ${role ? ROLE_WORD[role] : "one"} matching “${esc(term)}” in the archive, ESPN or Wikipedia.</li>`;
+    res.innerHTML = list.length ? list.map(resultRow).join("") : `<li class="empty">No ${role ? ROLE_WORD[role] : "one"} matching “${esc(term)}” in the Almanac, ESPN or Wikipedia.</li>`;
   } catch { if (my === seq) res.innerHTML = `<li class="empty">Search is unavailable right now.</li>`; }
 }
 q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(search, 160); });

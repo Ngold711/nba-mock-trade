@@ -252,7 +252,7 @@ export function decodeTrade(param, validTeam = () => true) {
   try { raw = b64urlDecode(String(param || "")); } catch { return null; }
   const m = /^v1~([A-Z_.]+)~(.*)$/.exec(raw || "");
   if (!m) return null;
-  const teams = m[1].split(".").slice(0, 4).map((x) => (x !== "_" && validTeam(x) ? x : null));
+  const teams = m[1].split(".").slice(0, 5).map((x) => (x !== "_" && validTeam(x) ? x : null));
   while (teams.length < 2) teams.push(null);
   const assets = [];
   for (const part of m[2].split(",").filter(Boolean)) {

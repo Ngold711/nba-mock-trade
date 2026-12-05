@@ -1,5 +1,5 @@
 // Hooptrax accounts on the client: welcome gate (sign in / sign up vs. Continue as Guest), header account pill,
-// sign-in / sign-up sheet, profile sheet (Public Posts | 🔒 Private Vault, item detail with visibility toggle,
+// sign-in / sign-up sheet, profile sheet (Public Posts | 🔒 Private Saves, item detail with visibility toggle,
 // delete and Load into Sandbox), and the save flow used by the Trade Machine and Mock Draft.
 //
 // Sessions live in an HTTP-only cookie the page can't read; localStorage "htx:acct" only mirrors "someone is
@@ -172,7 +172,7 @@ export function saveFlow({ type, visibility, build }) {
     const got = build(); if (!got) return;
     if (visibility === "private") {
       save({ type, title: got.title, payload: got.payload, visibility: "private" })
-        .then(() => T("🔒 Saved to your Private Vault", { label: "View", run: () => openProfile({ tab: "private" }) }))
+        .then(() => T("🔒 Saved to your Private Saves", { label: "View", run: () => openProfile({ tab: "private" }) }))
         .catch((e) => T(e.message));
       return;
     }
@@ -228,7 +228,7 @@ export function openProfile({ tab = "public" } = {}) {
         <div class="prof-id"><b>@${esc(me.username)}</b><small>${n.public} post${n.public === 1 ? "" : "s"} · ${n.private} private save${n.private === 1 ? "" : "s"}</small></div>
         <button class="btn ghost press" type="button" data-logout>Log Out</button></div>
       <label class="prof-team">Favorite team<select data-team>${teamOptions(me.favoriteTeam || "")}</select></label>
-      <div class="auth-seg seg2" role="tablist"><button type="button" role="tab" data-tab="public" aria-selected="${view === "public"}">Public Posts</button><button type="button" role="tab" data-tab="private" aria-selected="${view === "private"}">🔒 Private Vault</button></div>
+      <div class="auth-seg seg2" role="tablist"><button type="button" role="tab" data-tab="public" aria-selected="${view === "public"}">Public Posts</button><button type="button" role="tab" data-tab="private" aria-selected="${view === "private"}">🔒 Private Saves</button></div>
       <div class="prof-list">${items == null ? `<div class="empty">Loading…</div>` : items.length ? items.map((it) => `<button class="it-row press" type="button" data-item="${esc(it.id)}">
           <span class="it-type ${it.type}">${it.type === "trade" ? "Trade" : it.type === "tierlist" ? "Tiers" : "Draft"}</span><span class="it-t"><b>${esc(it.title || (it.type === "trade" ? (it.payloadJson?.teams || []).join(" ⇄ ") : `${it.payloadJson?.year} mock draft`))}</b><small>${esc(ago(it.createdAt))}${it.visibility === "public" ? ` · ▲ ${it.likesCount}` : ""}</small></span><span aria-hidden="true">›</span></button>`).join("")
         : `<div class="empty">${view === "public" ? "Nothing posted yet. Use 🌎 Save &amp; Post in the Trade Machine or Mock Draft." : "Nothing saved yet. Use 🔒 Save Privately in the Trade Machine or Mock Draft."}</div>`}</div>`;
@@ -246,7 +246,7 @@ export function openProfile({ tab = "public" } = {}) {
         if (t.closest("[data-back]")) { detail = null; draw(); return; }
         if (t.closest("[data-vis]") && detail) {
           const next = detail.visibility === "public" ? "private" : "public";
-          try { const d = await api(`/api/items/${detail.id}/update`, { method: "POST", body: { visibility: next } }); counts[detail.visibility]--; counts[next]++; items = items.filter((x) => x.id !== detail.id); detail = d.item; draw(); T(next === "public" ? "🌎 Now public in the Community Feed" : "🔒 Moved to your Private Vault"); } catch (x) { T(x.message); }
+          try { const d = await api(`/api/items/${detail.id}/update`, { method: "POST", body: { visibility: next } }); counts[detail.visibility]--; counts[next]++; items = items.filter((x) => x.id !== detail.id); detail = d.item; draw(); T(next === "public" ? "🌎 Now public in the Community Feed" : "🔒 Moved to your Private Saves"); } catch (x) { T(x.message); }
           return;
         }
         if (t.closest("[data-del]") && detail) {
@@ -286,7 +286,7 @@ function showGate() {
       <button class="gate-x press" type="button" data-gate="guest" aria-label="Close and continue as guest">✕</button>
       <span class="gate-ball" aria-hidden="true">🏀</span>
       <h3 id="gateTitle">Welcome to Hooptrax</h3>
-      <p>Save trades and mock drafts to your private vault, post them to the community, and upvote the best.</p>
+      <p>Save trades and mock drafts to your private saves, post them to the community, and upvote the best.</p>
       <button class="btn primary press gate-go" type="button" data-gate="account">Create Free Account / Log In</button>
       <button class="btn ghost press" type="button" data-gate="guest">Continue as Guest</button>
       <small>Guests get every tool, but nothing is saved: AI chats, trades, drafts and ballots clear when you refresh or leave.</small></div>`;
