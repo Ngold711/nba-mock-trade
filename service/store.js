@@ -29,6 +29,7 @@ export const TTL = {
   coaches: 6 * 60 * MIN,
   honors: 24 * 60 * MIN,
   league: 30 * MIN,        // all 30 rosters, warmed at startup
+  sneakers: 15 * MIN,      // sneaker deals: news checked every 15 min, the directory feed re-read daily
   lineups: 30 * MIN,       // starting fives from the latest box scores + depth charts (also refreshed after finals)
   ratings: (Number(typeof process !== "undefined" && process.env?.RATINGS_TTL_MIN) || 30) * MIN,   // official 2K27 ratings sync (service/ratings2k.js), every 30 min
   schedule: 30 * MIN,
@@ -84,6 +85,7 @@ export const POLICIES = {
   honors: () => TTL.honors,
   league: () => TTL.league,
   lineups: () => TTL.lineups,
+  sneakers: () => TTL.sneakers,
   ratings: () => TTL.ratings,
   schedule: () => TTL.schedule,
   teamstats: () => TTL.teamstats,

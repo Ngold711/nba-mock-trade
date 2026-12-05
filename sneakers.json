@@ -1,0 +1,32 @@
+{
+  "asOf": "2026-12-05",
+  "source": "Hooptrax sneaker desk (official brand deals and signature lines, as supplied Dec 2026)",
+  "note": "Official shoe deals and signature lines only. Nightly game-worn PEs are not tracked.",
+  "players": [
+    { "name": "Michael Jordan", "brand": "Jordan Brand", "line": "Air Jordan", "models": 40, "plus": true, "range": "Air Jordan I–XL", "status": "signature", "active": false },
+    { "name": "Kobe Bryant", "brand": "Nike", "line": "Kobe", "models": 11, "range": "Kobe 1–11 (Nike)", "status": "signature", "active": false },
+    { "name": "LeBron James", "brand": "Nike", "line": "LeBron", "models": 23, "range": "LeBron 1–23", "status": "signature", "active": true },
+    { "name": "Kevin Durant", "brand": "Nike", "line": "KD", "models": 18, "range": "KD 1–18", "status": "signature", "active": true },
+    { "name": "Stephen Curry", "brand": "Curry Brand", "line": "Curry", "models": 12, "range": "Curry 1–12 (Under Armour / Curry Brand)", "status": "signature", "active": true },
+    { "name": "Kyrie Irving", "brand": "Anta", "line": "KAI", "models": 11, "range": "Kyrie 1–8 (Nike) + KAI 1–3 (Anta)", "status": "signature", "active": true },
+    { "name": "Damian Lillard", "brand": "Adidas", "line": "Dame", "models": 9, "range": "Dame 1–9", "status": "signature", "active": true },
+    { "name": "James Harden", "brand": "Adidas", "line": "Harden Vol.", "models": 9, "range": "Harden Vol. 1–9", "status": "signature", "active": true },
+    { "name": "Giannis Antetokounmpo", "brand": "Nike", "line": "Zoom Freak", "models": 6, "range": "Zoom Freak 1–6", "status": "signature", "active": true },
+    { "name": "Donovan Mitchell", "brand": "Adidas", "line": "D.O.N. Issue", "models": 6, "range": "D.O.N. Issue #1–6", "status": "signature", "active": true },
+    { "name": "Paul George", "brand": "Nike", "line": "PG", "models": 6, "range": "PG 1–6", "status": "signature", "active": true },
+    { "name": "Kawhi Leonard", "brand": "New Balance", "line": "Kawhi", "models": 4, "range": "Kawhi 1–4", "status": "signature", "active": true },
+    { "name": "LaMelo Ball", "brand": "Puma", "line": "MB", "models": 4, "range": "MB.01–MB.04", "status": "signature", "active": true },
+    { "name": "Jayson Tatum", "brand": "Jordan Brand", "line": "Tatum", "models": 3, "range": "Tatum 1–3", "status": "signature", "active": true },
+    { "name": "Luka Doncic", "brand": "Jordan Brand", "line": "Luka", "models": 3, "range": "Luka 1–3", "status": "signature", "active": true },
+    { "name": "Zion Williamson", "brand": "Jordan Brand", "line": "Zion", "models": 3, "range": "Zion 1–3", "status": "signature", "active": true },
+    { "name": "Trae Young", "brand": "Adidas", "line": "Trae Young", "models": 3, "range": "Trae Young 1–3", "status": "signature", "active": true },
+    { "name": "Devin Booker", "brand": "Nike", "line": "Book", "models": 2, "range": "Book 1–2", "status": "signature", "active": true },
+    { "name": "Anthony Edwards", "brand": "Adidas", "line": "AE", "models": 2, "range": "AE 1–2", "status": "signature", "active": true },
+    { "name": "Ja Morant", "brand": "Nike", "line": "Ja", "models": 2, "range": "Ja 1–2", "status": "signature", "active": true },
+    { "name": "Nikola Jokic", "brand": "361°", "line": "Joker", "models": 1, "range": "Joker 1", "status": "signature", "active": true },
+    { "name": "Shai Gilgeous-Alexander", "brand": "Converse", "line": "SHAI", "models": 1, "range": "SHAI 001", "status": "signature", "active": true },
+    { "name": "Cade Cunningham", "brand": "Nike", "line": null, "models": 1, "range": null, "status": "signature", "active": true },
+    { "name": "Cooper Flagg", "brand": "New Balance", "status": "athlete", "active": true },
+    { "name": "Victor Wembanyama", "brand": "Nike", "status": "athlete", "active": true }
+  ]
+}

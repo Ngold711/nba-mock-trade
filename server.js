@@ -6,8 +6,9 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize as normPath, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore } from "./service/store.js";
-import { setResolver, setRatingsFeedProvider, transactionsStatus } from "./service/espn.js";
+import { setResolver, setRatingsFeedProvider, setSneakersProvider, transactionsStatus } from "./service/espn.js";
 import { syncRatings, ratingsSyncStatus } from "./service/ratings2k.js";
+import { kicksFor } from "./service/sneakers.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 // .env (local only, git-ignored): KEY=VALUE lines; real environment variables win.
@@ -30,6 +31,27 @@ setRatingsFeedProvider(async () => {
   const fsp = await import("node:fs/promises");
   return syncRatings({ env: process.env, io: fsp, cacheDir: new URL("./data/", import.meta.url), cacheFile: new URL("./data/ratings-feed.json", import.meta.url),
     snapshotFile: new URL("./ratings_2k27.json", import.meta.url), log: (m) => log(m) });
+});
+
+// Sneaker deals: SNEAKERS_FEED_URL (an endorsement-directory export, same shape as sneakers.json) re-read once a day,
+// the last good copy kept in data/sneakers-feed.json; otherwise the bundled sneakers.json.
+let sneakerFeed = { at: 0, json: null };
+setSneakersProvider(async () => {
+  const fsp = await import("node:fs/promises");
+  const cache = new URL("./data/sneakers-feed.json", import.meta.url), url = process.env.SNEAKERS_FEED_URL;
+  if (url && Date.now() - sneakerFeed.at > 864e5) {
+    try {
+      const r = await fetch(url, { headers: { accept: "application/json", "user-agent": "Hooptrax/1.0 (sneaker deals sync)" }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const json = await r.json(); const { parseSneakers } = await import("./service/sneakers.js"); parseSneakers(json);
+      sneakerFeed = { at: Date.now(), json };
+      await fsp.mkdir(new URL("./data/", import.meta.url), { recursive: true }).catch(() => {}); await fsp.writeFile(cache, JSON.stringify(json)).catch(() => {});
+    } catch (e) { log(`[sneakers] feed unavailable (${e.message}); keeping the last good copy`); sneakerFeed.at = Date.now() - 864e5 + 36e5; }
+  }
+  if (sneakerFeed.json) return sneakerFeed.json;
+  const last = await fsp.readFile(cache, "utf8").then(JSON.parse).catch(() => null);
+  if (last) return (sneakerFeed.json = last);
+  return JSON.parse(await fsp.readFile(new URL("./sneakers.json", import.meta.url), "utf8"));
 });
 
 // Common abbreviations → ESPN's own (ESPN uses GS, NO, NY, SA, UTAH, WSH).
@@ -792,6 +814,8 @@ async function playerFullRoute(req, res, m) {
     yearsPro: years.length || null, span: years.length ? `${Math.min(...years) - 1}–${Math.max(...years)}` : leg?.from ? `${leg.from}–${leg.to}` : "",
     team, salary: sal ? { amount: sal.salary, estimate: sal.source === "estimate" } : null,
     ovr: rating ? { value: rating.ovr, official: !!rating.seeded } : null,
+    kicks: await store.get("sneakers").then((r) => { const k = kicksFor(r.data, name); return k ? { label: k.label, brand: k.brand, status: k.status, line: k.line, models: k.models, plus: k.plus, range: k.range,
+      update: k.update ? { headline: k.update.headline, date: k.update.date, source: k.update.source } : null } : null; }).catch(() => null),
     hof: retired.some((r) => r.hof) || null,
     retired: retired.map((r) => ({ team: r.code, num: r.num, retiredOn: r.retiredOn || null, upcoming: !!r.upcoming, date: r.date || null })),
     trophies: trophies({ name, history: d.history, honors: honors || [], seasons }),
@@ -865,6 +889,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
+  [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
   [/^\/api\/2k27-ratings\/status$/, (req, res) => json(res, 200, { data: ratingsSyncStatus() })],

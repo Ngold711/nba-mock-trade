@@ -782,3 +782,24 @@ Built by an offline generator that cross-checks editorial data against ESPN:
   - Namesakes go to the Hall of Famer.
 
 **Round 26 follow-up:** Who He Play For? headshots stay in full color. The tight chin-up crop (`scale(1.42)`) alone hides the collar while the clock runs, then zooms out to `scale(1)` on the answer or at the buzzer.
+
+## Round 27: official sneaker deals, Whose Kicks?, sneaker tier list
+
+**Sneaker deals and signature lines** (`service/sneakers.js`, served at `/api/sneakers`)
+- Only official brand deals and signature lines are tracked (model counts, e.g. LeBron: Nike · 23 Signature Models; Kyrie: Kyrie 1–8 Nike + KAI 1–3 Anta). Nightly game-worn PEs are never tracked, and players without a verified deal show nothing.
+- **Sources:**
+  - `sneakers.json`, the bundled dataset.
+  - `SNEAKERS_FEED_URL`: an endorsement-directory export in the same JSON shape, re-read daily. The last good copy is kept in `data/sneakers-feed.json`.
+- **News listener:** every 15 minutes it checks the news pipeline (ESPN News, Shams, RealGM).
+  - A headline naming a player plus "signs … deal with <brand>" switches his brand; the old line is kept as history and the headline is shown as the source.
+  - "Sneaker free agent" or a split marks him a free agent.
+  - Signature-shoe launches are attached as news.
+  - Model counts change only through the dataset or feed, never from a headline.
+- **Archive profiles:** a full-width "Kicks & Deal" row, e.g. "Nike · 23 Signature Models · LeBron 1–23" or "New Balance · Brand Athlete".
+
+**Arcade**
+- **Whose Kicks?** (`kicks.html`, 5th card, "23 SIGS" tag art): 10 rounds, a 10-second shot clock, 4 choices. Three question types:
+  - signature line → player
+  - player → brand
+  - signature count → player (the wrong choices always have different counts)
+- **Tier List Maker:** new "Active Signature Sneaker Lines" preset, ordered by most models first.

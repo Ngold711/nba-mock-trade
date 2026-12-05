@@ -1142,3 +1142,10 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: 0; }
 .rj-who { display: grid; min-width: 0; } .rj-who b { font-size: 0.85rem; overflow-wrap: anywhere; } .rj-who small { color: var(--label-3); font-size: 0.72rem; }
 .rj-none, .rj-up { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--label-3); } .rj-up { color: var(--accent); }
 .hist-tabs { flex-wrap: wrap; }
+.enc-kicks { grid-column: 1 / -1; }
+.enc-kicks .kx-line { display: block; margin-top: 0.15rem; color: var(--label-3); font-size: 0.72rem; }
+.game-card .ga.kicks { background: linear-gradient(135deg, #0F766E, #22C55E); }
+.kx-tagart { position: relative; display: grid; place-items: center; width: 58%; height: 66%; border-radius: 0.45rem 0.45rem 0.45rem 1.1rem; background: #F8FAFC; color: #0B0E14; box-shadow: 0 6px 14px rgba(2,6,23,.35); transform: rotate(-8deg); }
+.kx-tagart b { font: 900 1.05rem/1 var(--font-mono); } .kx-tagart small { font: 800 0.42rem/1 var(--font-mono); letter-spacing: 0.12em; color: #16A34A; margin-top: -0.35rem; }
+.kx-tagart .hole { position: absolute; top: 0.22rem; left: 0.22rem; width: 0.32rem; height: 0.32rem; border-radius: 50%; background: #15803D; }
+.kx-swoosh { position: absolute; bottom: 10%; right: 6%; width: 46%; fill: rgba(255,255,255,.9); }

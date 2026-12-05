@@ -101,3 +101,11 @@
 .tl-results button { display: grid; width: 100%; min-height: 2.75rem; padding: 0.4rem 0.6rem; border: 0; border-radius: 0.6rem; background: transparent; color: var(--label); text-align: left; cursor: pointer; font: inherit; }
 .tl-results button:hover, .tl-results button:focus-visible { background: var(--fill); }
 .tl-results small { color: var(--label-3); font-size: 0.75rem; }
+
+/* Whose Kicks? */
+.kx-card { gap: 0.6rem; }
+.kx-tag { padding: 0.25rem 0.55rem; border-radius: 99px; background: var(--accent-soft-2); color: var(--accent); font: 800 0.625rem/1 var(--font-mono); letter-spacing: 0.12em; }
+.kx-q { margin: 0; font-size: 1.15rem; line-height: 1.35; text-align: center; }
+.kx-q b { color: var(--accent); }
+.kx-reveal { display: flex; align-items: center; gap: 0.7rem; text-align: left; padding: 0.5rem; border-radius: 0.9rem; background: var(--surface); }
+.kx-reveal p { margin: 0; } .kx-reveal small { color: var(--label-3); font-size: 0.78rem; }

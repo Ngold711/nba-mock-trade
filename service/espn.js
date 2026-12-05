@@ -212,6 +212,18 @@ async function loadLineups(_p, opts) {
   const official = new Map((ratings?.players || []).filter((p) => p.officialPos).map((p) => [String(p.id), p.officialPos]));
   return resolveLineups({ league, stats, official, teams: teams.map((t, i) => ({ team: t, depth: depths[i], lastGame: last[i], starters: last[i] ? boxStarters(sums.get(last[i].id), t.abbr) : null })) });
 }
+/* Official sneaker deals + signature lines (service/sneakers.js): dataset/feed + live deal news from the news pipeline. */
+let sneakersBase = null;               // () => Promise<raw dataset JSON>; the server installs it (feed URL daily / bundled file)
+export function setSneakersProvider(fn) { sneakersBase = fn; }
+async function loadSneakers() {
+  const { parseSneakers, sneakerNews, applySneakerNews } = await import("./sneakers.js");
+  const raw = sneakersBase ? await sneakersBase() : await (await fetch("sneakers.json")).json();
+  const base = parseSneakers(raw);
+  const [tx, league] = await Promise.all([dep("transactions").catch(() => []), dep("league").catch(() => null)]);
+  const names = [...new Set([...base.players.map((p) => p.name), ...(league?.players || []).map((p) => p.name)])];
+  const news = sneakerNews(Array.isArray(tx) ? tx : [], names);
+  return { ...applySneakerNews(base, news), updates: news.filter((n) => n.kind !== "launch").slice(0, 20), syncedAt: new Date().toISOString() };
+}
 /* Transactions: ESPN + NBA.com player movement (server only; NBA.com doesn't allow browser CORS). */
 let txStatus = { syncedAt: null, sources: {} };
 const SOURCE_LABEL = { espn: "ESPN", nba: "NBA.com", espnNews: "ESPN News", shams: "Shams", realgm: "RealGM" };
@@ -291,7 +303,7 @@ async function loadSos(_p, opts) {
   for (const conf of st?.conferences || []) for (const t of conf.teams) winPct[t.team.abbr] = t.pct;
   return { asOf: new Date().toISOString(), teams: scheduleStrength(schedules, winPct) };
 }
-const CUSTOM = { transactions: loadTransactions, teamstats: loadTeamStats, sos: loadSos, college: loadCollege, starts: loadStarts, coaches: loadCoaches, league: loadLeague, ratings: loadRatings, lineups: loadLineups };
+const CUSTOM = { transactions: loadTransactions, teamstats: loadTeamStats, sos: loadSos, college: loadCollege, starts: loadStarts, coaches: loadCoaches, league: loadLeague, ratings: loadRatings, lineups: loadLineups, sneakers: loadSneakers };
 
 /** Fetch + normalize one resource. */
 export async function load(resource, params = {}, opts = {}) {

@@ -46,6 +46,7 @@
     <option value="pg">30 Starting Point Guards</option><option value="sg">30 Starting Shooting Guards</option><option value="sf">30 Starting Small Forwards</option>
     <option value="pf">30 Starting Power Forwards</option><option value="c">30 Starting Centers</option><option value="top25" selected>Top 25 NBA Players Right Now</option>
     <option value="rookies">2026–27 Rookie Class</option>
+    <option value="kicks">Active Signature Sneaker Lines</option>
     <option value="at_pg">All-Time Point Guards</option><option value="at_sg">All-Time Shooting Guards</option><option value="at_sf">All-Time Small Forwards</option>
     <option value="at_pf">All-Time Power Forwards</option><option value="at_c">All-Time Centers</option><option value="top75">All-Time Top 75 Legends</option><option value="teams">All 30 NBA Teams</option></select></label>
   <p class="g-note" id="hint">Tap a player, then tap a tier. Or drag. Tap a ranked player to send them back.</p>
@@ -80,7 +81,7 @@ let data = { ratings: null, league: null, top75: null, starters: null, stats: nu
 /* ---------- categories (live data) ---------- */
 const CATS = { pg: "30 Starting Point Guards", sg: "30 Starting Shooting Guards", sf: "30 Starting Small Forwards", pf: "30 Starting Power Forwards", c: "30 Starting Centers",
   top25: "Top 25 NBA Players Right Now", rookies: "2026–27 Rookie Class", top75: "All-Time Top 75 Legends", teams: "All 30 NBA Teams",
-  at_pg: "All-Time Point Guards", at_sg: "All-Time Shooting Guards", at_sf: "All-Time Small Forwards", at_pf: "All-Time Power Forwards", at_c: "All-Time Centers" };
+  kicks: "Active Signature Sneaker Lines", at_pg: "All-Time Point Guards", at_sg: "All-Time Shooting Guards", at_sf: "All-Time Small Forwards", at_pf: "All-Time Power Forwards", at_c: "All-Time Centers" };
 const nk = (n) => String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’]/g, "").replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z0-9]+/g, "");
 /** Strict de-duplication: by player id, then by normalized full name. */
 function dedupe(list) {
@@ -100,6 +101,11 @@ function build(key) {
   switch (key) {
     case "top25": return dedupe([...L].sort(byOvrThenProd).map(P)).slice(0, 25);
     case "rookies": return dedupe(L.filter((p) => p.experience === 0).sort((a, b) => byOvrThenProd(a, b) || ((st.get(String(b.id))?.pts || 0) - (st.get(String(a.id))?.pts || 0))).map(P)).slice(0, 25);
+    case "kicks": {                                  // every active player with an official signature line, most models first
+      const byName = new Map((data.league?.players || []).map((p) => [nk(p.name), p]));
+      return dedupe((data.kicks?.players || []).filter((k) => k.active && k.status === "signature" && k.models).sort((a, b) => b.models - a.models || a.name.localeCompare(b.name))
+        .map((k) => { const p = byName.get(nk(k.name)); return p ? { ...P(p), n: p.name } : { id: `kicks:${nk(k.name)}`, n: k.name, t: "", img: null }; }));
+    }
     case "top75": return dedupe((data.top75 || []).map((p) => ({ id: String(p.id), n: p.name, t: "", img: p.headshot || null, alt: p.alt || null })));
     case "teams": return Object.values(data.league?.teams || {}).filter((t) => t.displayName).map((t) => ({ id: `team:${t.abbr}`, n: t.displayName, t: t.abbr, img: t.logo, team: true }))
       .sort((a, b) => a.n.localeCompare(b.n));
@@ -109,6 +115,7 @@ function build(key) {
 const SRC = { teams: "From live ESPN team data.", top75: "The NBA's 75th Anniversary Team (76 players).",
   rookies: "Rookies on live ESPN rosters, by official 2K27 OVR where synced, then 2026–27 scoring.",
   top25: "Sorted by official NBA 2K27 OVR where synced, then 2026–27 PTS + REB + AST.",
+  kicks: "Every active player with an official signature shoe line, most models first (brand deals update from sneaker-deal news).",
   pg: "starters", sg: "starters", sf: "starters", pf: "starters", c: "starters",
   at_pg: "alltime", at_sg: "alltime", at_sf: "alltime", at_pf: "alltime", at_c: "alltime" };
 
@@ -216,8 +223,8 @@ $("#cat").addEventListener("change", (e) => { cat = e.target.value; LS.set("tier
 
 /* ---------- data ---------- */
 $("#cat").value = cat;
-const [r, l, t75, sp, pl, at] = await Promise.all(["/api/2k27-ratings", "/api/league", "/api/players/directory?filter=top75&limit=100", "/api/lineups", "/api/players", "/api/alltime-positions"].map((u) => fetch(u).then((x) => x.json()).then((j) => j.data).catch(() => null)));
-data = { ratings: r, league: l, top75: t75?.players || [], starters: sp, stats: pl, alltime: at };
+const [r, l, t75, sp, pl, at, kx] = await Promise.all(["/api/2k27-ratings", "/api/league", "/api/players/directory?filter=top75&limit=100", "/api/lineups", "/api/players", "/api/alltime-positions", "/api/sneakers"].map((u) => fetch(u).then((x) => x.json()).then((j) => j.data).catch(() => null)));
+data = { ratings: r, league: l, top75: t75?.players || [], starters: sp, stats: pl, alltime: at, kicks: kx };
 // opened from the Community Feed: ?item=<id> loads that list read-only into the board
 const itemId = new URLSearchParams(location.search).get("item");
 if (itemId) {

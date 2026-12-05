@@ -137,6 +137,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
           ${fact("Years Pro", p.yearsPro ? `${p.yearsPro}${p.span ? ` <small>(${esc(p.span)})</small>` : ""}` : esc(p.span))}
           ${p.active ? fact("2026–27 Salary", p.salary ? `${money(p.salary.amount)}${p.salary.estimate ? " <small>est.</small>" : ""}` : "—") : ""}
           ${p.active && p.ovr ? fact("NBA 2K27 OVR", `${p.ovr.value}`) : ""}
+          ${p.kicks ? `<div class="enc-fact enc-kicks"><small>Kicks &amp; Deal</small><b>${esc(p.kicks.label)}</b>${p.kicks.range ? `<small class="kx-line">${esc(p.kicks.range)}</small>` : ""}${p.kicks.update ? `<small class="kx-line">${esc(p.kicks.update.source ? `${p.kicks.update.source}: ` : "")}${esc(p.kicks.update.headline)}</small>` : ""}</div>` : ""}
         </div>`;
       const shelf = (p.trophies.length || p.retired.length) ? `<div class="enc-shelf" aria-label="Trophies and honors">
           ${p.trophies.map((t) => `<div class="tro ${t.key}" title="${esc(t.label)}: ${t.years.join(", ")}"><span class="tro-i">${ICON[t.key] || "🏆"}</span><b>${t.count > 1 ? `${t.count}×` : ""} ${esc(t.label)}</b><small>${esc(yearsTxt(t.years))}</small></div>`).join("")}
