@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Shot Clock: Deep Bench · Hooptrax</title>
+<meta name="description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
+<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="color-scheme" content="dark light" />
+<script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
+<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<link rel="manifest" href="public/manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Hooptrax" />
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="public/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" href="public/apple-touch-icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="public/apple-touch-icon.png" />
+<meta property="og:site_name" content="Hooptrax" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Shot Clock: Deep Bench · Hooptrax" />
+<meta property="og:description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
+<meta property="og:url" content="https://hooptrax.com/deepbench.html" />
+<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Shot Clock: Deep Bench · Hooptrax" />
+<meta name="twitter:description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
+<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="ui/base.css" />
+<link rel="stylesheet" href="ui/games.css" />
+</head>
+<body>
+<header class="bar" id="bar"></header>
+<main class="hub-page game deepbench">
+  <h1 class="large-title">Shot Clock: Deep Bench</h1>
+  <div class="g-seg" role="tablist" aria-label="Mode"><button type="button" role="tab" data-dmode="daily" aria-selected="true">Daily</button><button type="button" role="tab" data-dmode="random" aria-selected="false">Unlimited</button><button type="button" role="tab" data-dmode="chapter" aria-selected="false">Chapters</button><button type="button" role="tab" data-dmode="practice" aria-selected="false">Practice</button></div>
+  <div class="db-chapters" id="chapters" hidden></div>
+  <div class="g-score"><span>Round <b id="round">1</b>/7</span><span>Score <b id="score">0</b>/700</span><span>Best <b id="best">0</b></span></div>
+  <div class="wp-clock" aria-hidden="true" id="clockWrap"><i id="clock"></i></div>
+  <div id="stage"><div class="sk" style="height:18rem;border-radius:1.2rem"></div></div>
+  <p class="g-note">Answers are checked against every NBA/BAA player since 1946. The rarer your answer, the more it scores: Common 10 · Familiar 25 · Uncommon 40 · Rare 60 · Deep Bench 80 · Hidden Gem 100.</p>
+</main>
+<script src="data.js"></script>
+<script type="module">
+import { mountShell } from "./ui/shell.js";
+import { esc } from "./ui/avatar.js";
+import { saveFlow } from "./ui/account.js";
+import { face, playerSearch, seen, LS, post } from "./ui/arcade-kit.js";
+const shell = mountShell({ active: "deepbench" });
+const $ = (s) => document.querySelector(s);
+const toast = (m) => shell.toast?.(m);
+const SHOT = 25000;
+let mode = LS.get("db:mode", "daily"), chapter = LS.get("db:chapter", "bench"), RUN = null, i = 0, score = 0, receipts = [], t0 = 0, timer = 0, locked = false, chapters = {};
+const TIER_CLS = ["common", "familiar", "uncommon", "rare", "deep", "gem"];
+
+async function start() {
+  cancelAnimationFrame(timer);
+  const qs = new URLSearchParams({ mode, ...(mode === "chapter" ? { chapter } : {}), ...(mode !== "daily" ? { exclude: seen.get("deepbench").slice(-1500).join(",") } : {}) });
+  RUN = (await fetch(`/api/arcade/deepbench-run?${qs}`).then((r) => r.json())).data;
+  chapters = RUN.chapters; drawChapters();
+  if (mode === "daily") { const done = LS.get(`db:daily:${RUN.date}`, null); if (done) return summary(done); }
+  i = 0; score = 0; receipts = []; $("#score").textContent = 0; $("#best").textContent = LS.get(`db:best:${mode}`, 0);
+  $("#clockWrap").hidden = mode === "practice";
+  if (!RUN.prompts.length) { $("#stage").innerHTML = `<div class="empty">You've seen every prompt in this chapter. Try another chapter or Unlimited.</div>`; return; }
+  round();
+}
+function drawChapters() {
+  $("#chapters").hidden = mode !== "chapter";
+  $("#chapters").innerHTML = Object.entries(chapters).map(([k, l]) => `<button type="button" class="gr-chip press${k === chapter ? " on" : ""}" data-chapter="${k}">${esc(l)}</button>`).join("");
+}
+function round() {
+  const p = RUN.prompts[i]; locked = false;
+  $("#round").textContent = i + 1;
+  $("#stage").innerHTML = `<div class="wp-card db-card"><span class="kx-tag">${esc(chapters[p.chapter] || "Deep Bench")}</span><p class="kx-q">${esc(p.text)}</p><small class="db-meta">${p.answers} valid answers in the database</small></div>
+    <div id="shot"></div><p class="g-note db-msg" id="msg" aria-live="polite"></p><div id="res"></div>`;
+  const s = playerSearch($("#shot"), { placeholder: "Type a player and SHOOT", button: "SHOOT", onPick: shoot });
+  $("#shot").addEventListener("ak-nomatch", () => { $("#msg").textContent = "Pick a player from the list (keep shooting, the clock's still running)."; });
+  s.focus();
+  t0 = performance.now(); if (mode !== "practice") tick();
+}
+function tick() {
+  const left = Math.max(0, SHOT - (performance.now() - t0));
+  $("#clock").style.transform = `scaleX(${left / SHOT})`; $("#clock").classList.toggle("late", left < 6000);
+  if (locked) return;
+  if (left <= 0) return end(null, "Shot clock violation");
+  timer = requestAnimationFrame(tick);
+}
+async function shoot(c) {
+  if (locked) return;
+  const p = RUN.prompts[i];
+  const r = await post("/api/arcade/deepbench-shoot", { key: p.key, playerId: c.id, practice: mode === "practice" }).catch(() => null);
+  if (!r) return;
+  if (!r.ok) { $("#msg").textContent = `${c.name} doesn't fit. Keep shooting!`; document.querySelector(".ak-search")?.classList.add("shake"); setTimeout(() => document.querySelector(".ak-search")?.classList.remove("shake"), 400); return; }
+  end(r);
+}
+async function end(r, why = "") {
+  locked = true; cancelAnimationFrame(timer);
+  const p = RUN.prompts[i];
+  if (r) score += r.points;
+  receipts.push({ key: p.key, text: p.text, player: r?.player?.name || null, points: r?.points || 0, label: r?.label || why });
+  $("#score").textContent = score;
+  $("#shot").innerHTML = "";
+  const rev = (await fetch(`/api/arcade/deepbench-reveal?key=${encodeURIComponent(p.key)}`).then((x) => x.json()).catch(() => null))?.data;
+  $("#msg").textContent = "";
+  $("#res").innerHTML = `<div class="db-hit">${r ? `${face(r.player, "3rem")}<div><b>${esc(r.player.name)}</b><span class="db-tier ${TIER_CLS[r.tier]}">${esc(r.label)} · +${r.points}</span></div>` : `<div><b>${esc(why)}</b><span class="db-tier common">+0</span></div>`}</div>
+    ${rev?.gems?.length ? `<div class="db-gems"><small>100-point Hidden Gems you could have used</small><div>${rev.gems.map((g) => `<span>${face(g, "1.6rem")}${esc(g.name)}</span>`).join("")}</div></div>` : ""}
+    <button class="g-cta press" type="button" id="nextR">${i >= RUN.prompts.length - 1 ? "See results" : "Next round"}</button>`;
+  $("#nextR").onclick = () => { i++; if (i >= RUN.prompts.length) finish(); else round(); };
+}
+function finish() {
+  seen.add("deepbench", ...RUN.prompts.map((p) => p.key));
+  const res = { score, receipts, date: RUN.date, mode };
+  if (mode !== "practice") {
+    const bk = `db:best:${mode}`; if (score > LS.get(bk, 0)) LS.set(bk, score);
+    post("/api/arcade/finish", { game: "deepbench", seed: RUN.seed, score, result: { keys: RUN.prompts.map((p) => p.key), receipts } }).catch(() => {});
+    if (mode === "daily") LS.set(`db:daily:${RUN.date}`, res);
+  }
+  summary(res);
+}
+function summary(res) {
+  $("#clock").style.transform = "scaleX(0)";
+  const icons = res.receipts.map((r) => (r.points >= 100 ? "💎" : r.points >= 60 ? "🟪" : r.points > 0 ? "🟩" : "⬜")).join("");
+  const label = res.mode === "daily" ? `Daily ${res.date}` : res.mode === "chapter" ? chapters[chapter] || "Chapter" : res.mode === "practice" ? "Practice" : "Unlimited";
+  $("#stage").innerHTML = `<div class="wp-final"><b>${res.score}</b><span>out of 700 · ${esc(label)} ${icons}</span></div>
+    <ol class="db-receipts">${res.receipts.map((r) => `<li><small>${esc(r.text)}</small><span>${esc(r.player || "—")}</span><b class="num">+${r.points}</b></li>`).join("")}</ol>
+    <div class="tl-actions"><button class="g-cta ghost press" type="button" id="share">Share</button><button class="g-cta ghost press" type="button" id="board">Leaderboard</button><button class="g-cta press" type="button" id="postIt">Post</button></div>
+    ${res.mode !== "daily" ? `<button class="g-cta press" type="button" id="again">New run</button>` : `<p class="g-note">New daily challenge at midnight ET. Try Unlimited or a Chapter meanwhile.</p>`}`;
+  $("#share").onclick = async () => { const t = `Shot Clock: Deep Bench · ${label}\n${res.score}/700 ${icons}\nHooptrax.com/deepbench`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
+  $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Deep Bench ${label}: ${res.score}/700`, payload: { game: "deepbench", score: res.score, scoreText: `${res.score}/700`, label, lines: [icons, ...res.receipts.map((r) => `${r.points.toString().padStart(3)} · ${r.player || "—"}`)] } }) });
+  $("#board").onclick = async () => { const rows = (await fetch(`/api/arcade/leaderboard?game=deepbench&seed=${encodeURIComponent(RUN.seed)}`).then((r) => r.json())).data || [];
+    $("#stage").insertAdjacentHTML("beforeend", `<ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || `<li class="tl-empty">No scores yet for this run. Sign in to post yours.</li>`}</ol>`); };
+  $("#again")?.addEventListener("click", start);
+}
+document.addEventListener("click", (e) => {
+  const m = e.target.closest("[data-dmode]");
+  if (m && m.dataset.dmode !== mode) { mode = m.dataset.dmode; LS.set("db:mode", mode); document.querySelectorAll("[data-dmode]").forEach((x) => x.setAttribute("aria-selected", String(x === m))); return start(); }
+  const c = e.target.closest("[data-chapter]"); if (c) { chapter = c.dataset.chapter; LS.set("db:chapter", chapter); return start(); }
+});
+document.querySelectorAll("[data-dmode]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.dmode === mode)));
+fetch("/api/arcade/history?game=deepbench").then((r) => r.json()).then((j) => { for (const h of j.data?.items || []) seen.add("deepbench", ...(h.keys || [])); }).catch(() => {});
+start();
+</script>
+</body>
+</html>

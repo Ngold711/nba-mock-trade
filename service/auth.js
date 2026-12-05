@@ -85,8 +85,8 @@ export { cleanText };
 
 /** Saved trade / mock draft payloads: shape-checked and size-limited; stored as JSON, rendered escaped. */
 export function validateItem(body) {
-  const type = ["trade", "draft", "tierlist"].includes(body?.type) ? body.type : null;
-  if (!type) return { error: "type must be trade, draft or tierlist" };
+  const type = ["trade", "draft", "tierlist", "arcade"].includes(body?.type) ? body.type : null;
+  if (!type) return { error: "type must be trade, draft, tierlist or arcade" };
   const visibility = body?.visibility === "public" ? "public" : "private";
   const title = cleanText(body?.title, 140);
   const p = body?.payload;
@@ -97,6 +97,10 @@ export function validateItem(body) {
     if (typeof p.trade !== "string" || !/^[A-Za-z0-9._~-]{4,2000}$/.test(p.trade)) return { error: "trade link code missing" };
     if (!Array.isArray(p.teams) || p.teams.length < 2 || p.teams.length > 5 || !p.teams.every((t) => TEAM_CODES.has(t))) return { error: "2–5 teams" };
     if (!Array.isArray(p.assets) || p.assets.length < 1 || p.assets.length > 50) return { error: "1–50 assets" };
+  } else if (type === "arcade") {
+    if (!["grid", "deepbench", "grid-reverse"].includes(p.game)) return { error: "arcade game" };
+    if (!Number.isFinite(+p.score)) return { error: "arcade score" };
+    if (!Array.isArray(p.lines) || p.lines.length > 12 || p.lines.some((l) => typeof l !== "string" || l.length > 120)) return { error: "arcade result lines" };
   } else if (type === "tierlist") {
     if (typeof p.category !== "string" || !p.category.trim() || p.category.length > 80) return { error: "tier list category" };
     if (!p.tiers || typeof p.tiers !== "object" || Array.isArray(p.tiers)) return { error: "tiers required" };

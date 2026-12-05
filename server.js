@@ -679,7 +679,7 @@ const aiThreadsRoute = requireUser(async (req, res, m, q, user) => {
 async function feedRoute(req, res, m, q) {
   noStore(res);
   const store = await acct();
-  const type = ["trade", "draft", "tierlist"].includes(q.get("type")) ? q.get("type") : null;
+  const type = ["trade", "draft", "tierlist", "arcade"].includes(q.get("type")) ? q.get("type") : null;
   const sort = q.get("sort") === "top" ? "top" : "new";
   const offset = Math.max(0, Math.min(5000, Number(q.get("offset")) || 0));
   const user = await currentUser(req).catch(() => null);
@@ -872,6 +872,127 @@ async function playerFullRoute(req, res, m) {
   return json(res, 200, { data: profile });
 }
 
+/* ---------------- Arcade trivia: HoopGrids + Shot Clock: Deep Bench (player_facts.json, mirrored to Postgres) ---------------- */
+import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
+import { makeRun, promptFromKey, graded, CHAPTERS, TIERS as DB_TIERS } from "./service/deepbench.js";
+let factsP = null;
+const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "utf8").then((t) => {
+  const j = JSON.parse(t); const byId = new Map(j.players.map((p) => [p.id, p]));
+  const fold = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, "");
+  return { ...j, byId, keyed: j.players.map((p) => ({ p, k: fold(p.n), last: fold(p.n).split(" ").pop() })), fold };
+}));
+const head = (p) => ({ nba: p.nba || null, espn: p.espn || null });
+const card = (p) => ({ id: p.id, name: p.n, years: `${p.f}–${p.t}`, teams: Object.entries(p.tm || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t), ...head(p) });
+const easternToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const okDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) && d <= easternToday() && d >= "2026-12-01" ? d : easternToday());
+const gridCache = new Map();
+async function gridFor(seed) {
+  if (gridCache.has(seed)) return gridCache.get(seed);
+  const F = await loadFacts(); const g = makeGrid(F.players, seed);
+  gridCache.set(seed, g); if (gridCache.size > 300) gridCache.delete(gridCache.keys().next().value);
+  return g;
+}
+const arcadeLimiter = createLimiter({ max: 400, windowMs: 10 * 60e3 });
+async function arcadeRoute(req, res, m, q) {
+  noStore(res);
+  const what = m[1], F = await loadFacts(), store = await acct(), user = await currentUser(req).catch(() => null);
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+  if (req.method === "POST" && !arcadeLimiter.hit(user?.id || ip)) return json(res, 429, { error: "Slow down a little and try again" });
+  const body = req.method === "POST" ? await readJson(req, res, 16 * 1024) : null; if (req.method === "POST" && !body) return;
+  switch (what) {
+    case "players": {                                        // predictive search over every NBA/BAA player
+      const k = F.fold(q.get("q") || "").trim(); if (k.length < 2) return json(res, 200, { data: [] });
+      const hits = F.keyed.filter((x) => x.k.includes(k)).map((x) => ({ x, r: x.k.startsWith(k) ? 0 : x.last.startsWith(k) ? 1 : x.k.split(" ").some((w) => w.startsWith(k)) ? 2 : 3 }))
+        .sort((a, b) => a.r - b.r || (b.x.p.aw?.as || 0) - (a.x.p.aw?.as || 0) || b.x.p.g - a.x.p.g).slice(0, 8);
+      return json(res, 200, { data: hits.map(({ x }) => card(x.p)) });
+    }
+    case "grid": {
+      const mode = q.get("mode") === "random" ? "random" : "daily";
+      const date = okDate(q.get("date"));
+      const seed = mode === "daily" ? dailySeed(date) : `rand:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).slice(0, 24)}`;
+      const g = await gridFor(seed);
+      return json(res, 200, { data: { ...g, mode, date: mode === "daily" ? date : null, today: easternToday(), picks: await store.pickCounts(seed).then((c) => Object.fromEntries(Object.entries(c).map(([cell, v]) => [cell, Object.values(v).reduce((a, b) => a + b, 0)]))) } });
+    }
+    case "grid-guess": {
+      const { seed, row, col, playerId } = body || {};
+      if (!/^(daily|rand):/.test(String(seed))) return json(res, 400, { error: "Unknown grid" });
+      const g = await gridFor(seed); const p = F.byId.get(String(playerId));
+      if (!p) return json(res, 400, { error: "Pick a player from the list" });
+      const ok = checkCell(F.players, g, +row, +col, p.id);
+      if (!ok) return json(res, 200, { data: { ok: false, player: card(p) } });
+      const r = await store.recordPick(seed, `${row}${col}`, p.id);
+      return json(res, 200, { data: { ok: true, player: card(p), count: r.count, total: r.total, pct: Math.round((r.count / r.total) * 1000) / 10 } });
+    }
+    case "grid-answers": {                                   // after the game: most-picked and rarest valid answers per cell
+      const seed = String(q.get("seed") || ""); if (!/^(daily|rand):/.test(seed)) return json(res, 400, { error: "Unknown grid" });
+      const g = await gridFor(seed), counts = await store.pickCounts(seed);
+      const cells = g.rows.map((a, i) => g.cols.map((b, j) => {
+        const ids = gridAnswers(F.players, GRID_CAT[a.id], GRID_CAT[b.id]), c = counts[`${i}${j}`] || {}, total = Object.values(c).reduce((x, y) => x + y, 0);
+        const rows = ids.map((id) => ({ ...card(F.byId.get(id)), pct: total ? Math.round(((c[id] || 0) / total) * 1000) / 10 : 0 }));
+        return { total: ids.length, popular: [...rows].sort((x, y) => y.pct - x.pct).slice(0, 3), rarest: rows.filter((r) => r.pct === 0).sort((x, y) => (F.byId.get(x.id).aw?.as || 0) - (F.byId.get(y.id).aw?.as || 0)).slice(0, 3) };
+      }));
+      return json(res, 200, { data: { seed, cells } });
+    }
+    case "grid-reverse": {
+      const seed = `rev:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).slice(0, 24)}`;
+      const { answer, ...puzzle } = makeReverse(F.players, seed);
+      puzzle.board = puzzle.board.map((r) => r.map((c) => ({ ...c, ...card(F.byId.get(c.id)) })));
+      return json(res, 200, { data: puzzle });
+    }
+    case "grid-reverse-check": {
+      const { seed, rows, cols } = body || {};
+      if (!/^rev:/.test(String(seed))) return json(res, 400, { error: "Unknown puzzle" });
+      const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
+      return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
+    }
+    case "deepbench-run": {
+      const mode = ["daily", "random", "chapter", "practice"].includes(q.get("mode")) ? q.get("mode") : "daily";
+      const chapter = CHAPTERS[q.get("chapter")] ? q.get("chapter") : null;
+      const exclude = String(q.get("exclude") || "").split(",").filter(Boolean).slice(0, 2000);
+      if (user && mode !== "daily") for (const h of await store.arcadeFor(user.id, "deepbench")) for (const k of h.result?.keys || []) exclude.push(k);
+      const date = okDate(q.get("date"));
+      const seed = mode === "daily" ? `daily:${date}` : `${mode}:${Math.random().toString(36).slice(2, 10)}`;
+      const run = makeRun(F.players, seed, { chapter: mode === "chapter" ? chapter : null, exclude: mode === "daily" ? [] : exclude });
+      return json(res, 200, { data: { seed, mode, chapter, chapters: CHAPTERS, date: mode === "daily" ? date : null, tiers: DB_TIERS, prompts: run } });
+    }
+    case "deepbench-shoot": {
+      const { key, playerId, practice } = body || {};
+      const pr = promptFromKey(key); const p = F.byId.get(String(playerId));
+      if (!pr) return json(res, 400, { error: "Unknown prompt" });
+      if (!p) return json(res, 200, { data: { ok: false, reason: "unknown" } });
+      if (!pr.test(p)) return json(res, 200, { data: { ok: false, reason: "invalid", player: card(p) } });
+      const picks = (await store.pickCounts(`db:${key}`))["0"] || {};
+      const g = graded(F.players, pr, picks).find((x) => x.id === p.id);
+      if (!practice) await store.recordPick(`db:${key}`, "0", p.id);
+      return json(res, 200, { data: { ok: true, player: card(p), points: g.points, tier: g.tier, label: g.label } });
+    }
+    case "deepbench-reveal": {
+      const pr = promptFromKey(q.get("key")); if (!pr) return json(res, 400, { error: "Unknown prompt" });
+      const all = graded(F.players, pr, (await store.pickCounts(`db:${pr.key}`))["0"] || {});
+      return json(res, 200, { data: { total: all.length, gems: all.filter((a) => a.tier === 5).slice(0, 6).map((a) => ({ ...a, ...card(F.byId.get(a.id)) })), common: all.filter((a) => a.tier === 0).slice(0, 3).map((a) => a.name) } });
+    }
+    case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
+      const { game, seed, score, result } = body || {};
+      if (!["grid", "grid-reverse", "deepbench"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!user) return json(res, 200, { data: { saved: false } });
+      const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
+      await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
+      return json(res, 200, { data: { saved: true, first: prior.length === 0 } });
+    }
+    case "history": {
+      const game = String(q.get("game") || "");
+      if (!user) return json(res, 200, { data: { signedIn: false, items: [] } });
+      const items = await store.arcadeFor(user.id, game);
+      return json(res, 200, { data: { signedIn: true, items: items.map((h) => ({ seed: h.seed, score: h.score, createdAt: h.createdAt, keys: h.result?.keys || undefined })) } });
+    }
+    case "leaderboard": {
+      const game = String(q.get("game") || ""), seed = String(q.get("seed") || "");
+      return json(res, 200, { data: await store.leaderboard(game, seed, { order: game === "grid" ? "asc" : "desc" }) });
+    }
+  }
+  return json(res, 404, { error: "Unknown arcade endpoint" });
+}
+
 const routes = [
   [/^\/api\/nba-chat$/, chatRoute],
   [/^\/api\/auth\/(signup|login|logout|me)$/, authRoute],
@@ -932,6 +1053,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1027,6 +1149,11 @@ export function startPolling() {
   armDaily();
   return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearTimeout(daily); };
 }
+/** Mirror the historical player facts into Postgres (nba_players) when the build changed. */
+async function seedPlayersDb() {
+  try { const [F, s] = await Promise.all([loadFacts(), acct()]); const n = await s.seedPlayers(F.players, F.builtAt); if (n) log(`[db] nba_players: ${n} historical players written`); }
+  catch (e) { log(`[db] nba_players seed skipped (${e.message})`); }
+}
 /** Milliseconds until the next hh:00 in America/New_York (DST-aware). */
 export function msUntilEastern(hour, now = new Date()) {
   const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
@@ -1044,5 +1171,5 @@ export async function dailyRefresh() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // bind first (Render's health check sees the port right away), then start the background sync worker
-  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => startPolling()); });
+  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); }); });
 }

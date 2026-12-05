@@ -60,6 +60,11 @@ export function itemBody(it, { full = false } = {}) {
     const lines = (p.lines || []).map((l) => `<li>${logoImg(l.team)}<b>${esc(l.team)}</b> gets <span>${esc((l.gets || []).join(", ") || "—")}</span></li>`).join("");
     return `<div class="it-trade"><ul class="it-lines">${lines}</ul>${p.verdict?.head ? `<span class="it-verdict ${esc(p.verdict.kind || "")}">${esc(p.verdict.head)}</span>` : ""}</div>`;
   }
+  if (it.type === "arcade") {
+    const G = { grid: "HoopGrids", "grid-reverse": "HoopGrids · Reverse", deepbench: "Shot Clock: Deep Bench" };
+    return `<div class="it-arcade"><span class="it-sub">${esc(G[p.game] || "Arcade")} · ${esc(p.label || "")}</span><b class="it-score num">${esc(String(p.scoreText || p.score))}</b>
+      <pre class="it-lines">${(p.lines || []).map(esc).join("\n")}</pre></div>`;
+  }
   if (it.type === "tierlist") {
     const TIERS = ["S", "A", "B", "C", "D", "F"];
     const rows = TIERS.filter((k) => (p.tiers?.[k] || []).length);
@@ -72,8 +77,8 @@ export function itemBody(it, { full = false } = {}) {
     <ol class="it-picks">${show.map((b) => `<li><span class="num">${b.pick}</span>${logoImg(b.team)}<b>${esc(b.name)}</b><small>${esc([b.pos, b.school].filter(Boolean).join(" · "))}</small></li>`).join("")}</ol>
     ${!full && board.length > show.length ? `<span class="it-more">+${board.length - show.length} more picks</span>` : ""}</div>`;
 }
-export const openHref = (it) => (it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
-export const openLabel = (it) => (it.type === "trade" ? "Open in Trade Machine" : it.type === "tierlist" ? "Open Tier List" : "Open in Mock Draft");
+export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "deepbench" ? "deepbench.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
+export const openLabel = (it) => (it.type === "arcade" ? "Play" : it.type === "trade" ? "Open in Trade Machine" : it.type === "tierlist" ? "Open Tier List" : "Open in Mock Draft");
 
 /* ---------- module state ---------- */
 let me = null, counts = null, loaded = false;
@@ -230,7 +235,7 @@ export function openProfile({ tab = "public" } = {}) {
       <label class="prof-team">Favorite team<select data-team>${teamOptions(me.favoriteTeam || "")}</select></label>
       <div class="auth-seg seg2" role="tablist"><button type="button" role="tab" data-tab="public" aria-selected="${view === "public"}">Public Posts</button><button type="button" role="tab" data-tab="private" aria-selected="${view === "private"}">🔒 Private Saves</button></div>
       <div class="prof-list">${items == null ? `<div class="empty">Loading…</div>` : items.length ? items.map((it) => `<button class="it-row press" type="button" data-item="${esc(it.id)}">
-          <span class="it-type ${it.type}">${it.type === "trade" ? "Trade" : it.type === "tierlist" ? "Tiers" : "Draft"}</span><span class="it-t"><b>${esc(it.title || (it.type === "trade" ? (it.payloadJson?.teams || []).join(" ⇄ ") : `${it.payloadJson?.year} mock draft`))}</b><small>${esc(ago(it.createdAt))}${it.visibility === "public" ? ` · ▲ ${it.likesCount}` : ""}</small></span><span aria-hidden="true">›</span></button>`).join("")
+          <span class="it-type ${it.type}">${it.type === "trade" ? "Trade" : it.type === "tierlist" ? "Tiers" : it.type === "arcade" ? "Arcade" : "Draft"}</span><span class="it-t"><b>${esc(it.title || (it.type === "trade" ? (it.payloadJson?.teams || []).join(" ⇄ ") : `${it.payloadJson?.year} mock draft`))}</b><small>${esc(ago(it.createdAt))}${it.visibility === "public" ? ` · ▲ ${it.likesCount}` : ""}</small></span><span aria-hidden="true">›</span></button>`).join("")
         : `<div class="empty">${view === "public" ? "Nothing posted yet. Use 🌎 Save &amp; Post in the Trade Machine or Mock Draft." : "Nothing saved yet. Use 🔒 Save Privately in the Trade Machine or Mock Draft."}</div>`}</div>`;
   };
   S().open({

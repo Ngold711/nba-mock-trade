@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>HoopGrids · Hooptrax</title>
+<meta name="description" content="HoopGrids: a 3×3 NBA grid with live pick rarity, hint and reverse modes, daily archive and leaderboard. Every NBA player since 1946." />
+<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="color-scheme" content="dark light" />
+<script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
+<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<link rel="manifest" href="public/manifest.json" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Hooptrax" />
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="public/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" href="public/apple-touch-icon.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="public/apple-touch-icon.png" />
+<meta property="og:site_name" content="Hooptrax" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="HoopGrids · Hooptrax" />
+<meta property="og:description" content="HoopGrids: a 3×3 NBA grid with live pick rarity, hint and reverse modes, daily archive and leaderboard. Every NBA player since 1946." />
+<meta property="og:url" content="https://hooptrax.com/grids.html" />
+<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="HoopGrids · Hooptrax" />
+<meta name="twitter:description" content="HoopGrids: a 3×3 NBA grid with live pick rarity, hint and reverse modes, daily archive and leaderboard. Every NBA player since 1946." />
+<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="ui/base.css" />
+<link rel="stylesheet" href="ui/games.css" />
+</head>
+<body>
+<header class="bar" id="bar"></header>
+<main class="hub-page game grids">
+  <h1 class="large-title">HoopGrids</h1>
+  <div class="g-seg" role="tablist" aria-label="Mode"><button type="button" role="tab" data-gmode="normal" aria-selected="true">Normal</button><button type="button" role="tab" data-gmode="hint" aria-selected="false">Hint</button><button type="button" role="tab" data-gmode="reverse" aria-selected="false">Reverse</button></div>
+  <div class="gr-src" id="src"></div>
+  <div class="g-score" id="score"></div>
+  <div id="stage"><div class="sk" style="height:22rem;border-radius:1.2rem"></div></div>
+  <div id="picker" class="gr-picker" hidden><div class="gr-picker-h"><b id="pickTitle"></b><button class="link" type="button" id="pickClose">Close</button></div><div id="pickSearch"></div><p class="g-note" id="pickMsg"></p></div>
+  <div id="after"></div>
+  <p class="g-note">Every square is checked against Basketball-Reference-derived records for all 5,100+ NBA/BAA players (1946–2027). Pick % is live across all Hooptrax players: lower is rarer.</p>
+</main>
+<script src="data.js"></script>
+<script type="module">
+import { mountShell } from "./ui/shell.js";
+import { esc } from "./ui/avatar.js";
+import { saveFlow } from "./ui/account.js";
+import { face, logo, playerSearch, seen, LS, post } from "./ui/arcade-kit.js";
+const shell = mountShell({ active: "grids" });
+const $ = (s) => document.querySelector(s);
+const toast = (m) => shell.toast?.(m);
+let gmode = LS.get("grids:mode", "normal"), src = "daily", date = null, today = null, G = null, S = null, active = null, R = null;
+const key = () => `grids:state:${G.seed}`;
+const blank = () => ({ guesses: 9, cells: {}, done: false });
+
+/* ---------- header controls ---------- */
+function drawSrc() {
+  if (gmode === "reverse") { $("#src").innerHTML = `<button class="btn ghost press" type="button" id="newRev">New reverse grid</button>`; return; }
+  $("#src").innerHTML = `<div class="gr-daily${src === "daily" ? " on" : ""}"><button class="icon-btn press" type="button" id="prev" aria-label="Previous day">‹</button><button class="gr-chip press" type="button" id="dailyBtn">Daily · ${esc(date || "")}</button><button class="icon-btn press" type="button" id="next" aria-label="Next day" ${!date || date >= today ? "disabled" : ""}>›</button></div>
+    <button class="gr-chip press${src === "random" ? " on" : ""}" type="button" id="randBtn">Unlimited</button><button class="gr-chip press" type="button" id="boardBtn">Leaderboard</button>`;
+}
+const shift = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+/* ---------- normal / hint grid ---------- */
+async function loadGrid(opts = {}) {
+  const qs = new URLSearchParams(src === "daily" ? { mode: "daily", ...(opts.date ? { date: opts.date } : {}) } : { mode: "random", seed: opts.seed || newSeed() });
+  const j = await fetch(`/api/arcade/grid?${qs}`).then((r) => r.json());
+  G = j.data; today = G.today; if (G.date) date = G.date;
+  S = LS.get(key(), null) || blank();
+  seen.add("grids", G.seed);
+  drawSrc(); drawGrid();
+}
+function newSeed() {                               // a random grid this player hasn't seen (localStorage + account history)
+  const s = new Set(seen.get("grids")); let k; do { k = Math.random().toString(36).slice(2, 10); } while (s.has(`rand:${k}`)); return k;
+}
+const head = (c) => `<div class="gr-h">${c.team ? `<img src="${logo(c.team)}" alt="" width="34" height="34" referrerpolicy="no-referrer">` : ""}<span>${esc(c.label)}</span></div>`;
+function drawGrid() {
+  const filled = Object.keys(S.cells).length;
+  const rar = Object.values(S.cells).reduce((s, c) => s + c.pct, 0) + (9 - filled) * 100;
+  $("#score").innerHTML = `<span>Guesses <b>${S.guesses}</b>/9</span><span>Filled <b>${filled}</b>/9</span><span>Rarity <b>${Math.round(rar)}</b></span>`;
+  $("#stage").innerHTML = `<div class="gr-grid"><div class="gr-corner">${S.done ? `<b>${Math.round(rar)}</b><small>rarity</small>` : `<b>${S.guesses}</b><small>left</small>`}</div>
+    ${G.cols.map(head).join("")}
+    ${G.rows.map((r, i) => `${head(r)}${G.cols.map((c, j) => { const cell = S.cells[`${i}${j}`];
+      return cell ? `<div class="gr-cell solved">${face(cell.player, "5.5rem")}<span class="gr-name">${esc(cell.player.name)}</span><span class="gr-pct">${cell.pct}%</span></div>`
+        : `<button class="gr-cell press" type="button" data-cell="${i}${j}" ${S.done ? "disabled" : ""}>${gmode === "hint" ? `<span class="gr-hint">${G.counts[i][j]}<small>answers</small></span>` : ""}</button>`; }).join("")}`).join("")}</div>`;
+  if (S.done) finish(); else $("#after").innerHTML = "";
+}
+function openPicker(cell) {
+  active = cell; const [i, j] = cell.split("").map(Number);
+  $("#picker").hidden = false; $("#pickTitle").textContent = `${G.rows[i].label} × ${G.cols[j].label}`; $("#pickMsg").textContent = "";
+  ps.clear(); ps.focus();
+  document.querySelectorAll(".gr-cell").forEach((b) => b.classList.toggle("sel", b.dataset.cell === cell));
+}
+const ps = playerSearch($("#pickSearch"), { placeholder: "Search any NBA player since 1946", onPick: guess });
+async function guess(p) {
+  if (!active || S.done) return;
+  if (Object.values(S.cells).some((c) => c.player.id === p.id)) { $("#pickMsg").textContent = `${p.name} is already on your grid.`; return; }
+  const [i, j] = active.split("").map(Number);
+  const r = await post("/api/arcade/grid-guess", { seed: G.seed, row: i, col: j, playerId: p.id }).catch((e) => ({ error: e.message }));
+  if (r.error) { $("#pickMsg").textContent = r.error; return; }
+  S.guesses--;
+  if (r.ok) { S.cells[active] = { player: r.player, pct: r.pct }; $("#picker").hidden = true; active = null; toast(`${r.player.name}: ${r.pct}% of picks`); }
+  else $("#pickMsg").textContent = `${p.name} doesn't fit both. ${S.guesses} guesses left.`;
+  if (S.guesses <= 0 || Object.keys(S.cells).length === 9) { S.done = true; $("#picker").hidden = true; }
+  LS.set(key(), S); drawGrid();
+}
+async function finish() {
+  const filled = Object.keys(S.cells).length, rar = Math.round(Object.values(S.cells).reduce((s, c) => s + c.pct, 0) + (9 - filled) * 100);
+  if (!S.saved) { S.saved = true; LS.set(key(), S); post("/api/arcade/finish", { game: "grid", seed: G.seed, score: rar, result: { filled, cells: Object.fromEntries(Object.entries(S.cells).map(([k, c]) => [k, { id: c.player.id, pct: c.pct }])) } }).catch(() => {}); }
+  const emoji = G.rows.map((_, i) => G.cols.map((_, j) => (S.cells[`${i}${j}`] ? (S.cells[`${i}${j}`].pct < 5 ? "🟪" : "🟩") : "⬜")).join("")).join("\n");
+  const label = G.date ? `Daily ${G.date}` : "Unlimited";
+  $("#after").innerHTML = `<section class="card gr-end"><b>${filled}/9 · Rarity ${rar}</b><pre class="gr-emoji">${emoji}</pre>
+    <div class="tl-actions"><button class="g-cta ghost press" type="button" id="answers">Answers</button><button class="g-cta ghost press" type="button" id="share">Share</button><button class="g-cta press" type="button" id="postIt">Post to Community</button></div>
+    ${src === "random" ? `<button class="g-cta press" type="button" id="again">New grid</button>` : ""}<div id="ansBox"></div></section>`;
+  $("#share").onclick = async () => { const t = `HoopGrids ${label}\n${filled}/9 · Rarity ${rar}\n${emoji}\nHooptrax.com/grids`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
+  $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `HoopGrids ${label}: rarity ${rar}`, payload: { game: "grid", score: rar, scoreText: `${filled}/9 · ${rar}`, label, lines: emoji.split("\n") } }) });
+  $("#answers").onclick = async () => {
+    const a = (await fetch(`/api/arcade/grid-answers?seed=${encodeURIComponent(G.seed)}`).then((r) => r.json())).data;
+    $("#ansBox").innerHTML = `<div class="gr-ans">${a.cells.flatMap((row, i) => row.map((c, j) => `<div><b>${esc(G.rows[i].label)} × ${esc(G.cols[j].label)}</b><small>${c.total} valid · popular: ${c.popular.map((p) => `${esc(p.name)} ${p.pct}%`).join(", ") || "—"} · rare: ${c.rarest.map((p) => esc(p.name)).join(", ") || "—"}</small></div>`)).join("")}</div>`;
+  };
+  $("#again")?.addEventListener("click", () => loadGrid());
+}
+async function board() {
+  const seed = G?.seed; if (!seed) return;
+  const rows = (await fetch(`/api/arcade/leaderboard?game=grid&seed=${encodeURIComponent(seed)}`).then((r) => r.json())).data || [];
+  $("#after").innerHTML = `<section class="card"><b>Leaderboard · ${esc(G.date ? `Daily ${G.date}` : "this grid")}</b><ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || `<li class="tl-empty">No scores yet. Sign in and finish the grid to set one (lower rarity wins).</li>`}</ol></section>`;
+}
+
+/* ---------- reverse mode ---------- */
+async function loadReverse() {
+  const s = seen.get("grids-rev"); let k; do { k = Math.random().toString(36).slice(2, 10); } while (s.includes(`rev:${k}`));
+  R = (await fetch(`/api/arcade/grid-reverse?seed=${k}`).then((r) => r.json())).data; R.pick = { rows: [null, null, null], cols: [null, null, null] }; R.tries = 3;
+  seen.add("grids-rev", R.seed); drawSrc(); drawReverse();
+}
+function drawReverse(wrong = []) {
+  const sel = (axis, i) => `<select class="gr-sel" data-axis="${axis}" data-i="${i}" aria-label="${axis === "rows" ? "Row" : "Column"} ${i + 1} category"><option value="">${axis === "rows" ? "Row" : "Col"} ${i + 1}…</option>${R[axis === "rows" ? "rowOptions" : "colOptions"].map((o) => `<option value="${esc(o.id)}" ${R.pick[axis][i] === o.id ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`;
+  $("#score").innerHTML = `<span>Checks left <b>${R.tries}</b></span><span>Pick the 3 row and 3 column categories</span>`;
+  $("#stage").innerHTML = `<div class="gr-grid rev"><div class="gr-corner"><b>?</b></div>${[0, 1, 2].map((j) => `<div class="gr-h">${sel("cols", j)}</div>`).join("")}
+    ${R.board.map((row, i) => `<div class="gr-h">${sel("rows", i)}</div>${row.map((c, j) => `<div class="gr-cell solved${wrong.some(([a, b]) => a === i && b === j) ? " bad" : ""}">${face(c, "5.5rem")}<span class="gr-name">${esc(c.name)}</span></div>`).join("")}`).join("")}</div>`;
+  $("#after").innerHTML = `<button class="g-cta press" type="button" id="check" ${R.done ? "disabled" : ""}>Check categories</button>`;
+  $("#check").onclick = checkRev;
+}
+async function checkRev() {
+  if ([...R.pick.rows, ...R.pick.cols].some((x) => !x)) return toast("Pick all six categories first");
+  const r = await post("/api/arcade/grid-reverse-check", { seed: R.seed, rows: R.pick.rows, cols: R.pick.cols });
+  R.tries--;
+  if (r.ok || R.tries <= 0) {
+    R.done = true; const score = r.ok ? R.tries + 1 : 0;
+    post("/api/arcade/finish", { game: "grid-reverse", seed: R.seed, score, result: { solved: r.ok } }).catch(() => {});
+    drawReverse(r.wrong);
+    $("#after").innerHTML = `<section class="card gr-end"><b>${r.ok ? `Solved with ${score} check${score === 1 ? "" : "s"} to spare` : "Out of checks"}</b><button class="g-cta press" type="button" id="newRev2">New reverse grid</button></section>`;
+    $("#newRev2").onclick = loadReverse;
+  } else { drawReverse(r.wrong); toast(`${r.wrong.length} square${r.wrong.length === 1 ? "" : "s"} don't fit · ${R.tries} checks left`); }
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-cell]"); if (c) return openPicker(c.dataset.cell);
+  const m = e.target.closest("[data-gmode]");
+  if (m && m.dataset.gmode !== gmode) {
+    gmode = m.dataset.gmode; LS.set("grids:mode", gmode); document.querySelectorAll("[data-gmode]").forEach((x) => x.setAttribute("aria-selected", String(x === m)));
+    $("#picker").hidden = true; return gmode === "reverse" ? loadReverse() : (G ? (drawSrc(), drawGrid()) : loadGrid());
+  }
+  if (e.target.closest("#pickClose")) { $("#picker").hidden = true; active = null; return; }
+  if (e.target.closest("#prev")) { src = "daily"; return loadGrid({ date: shift(date, -1) }); }
+  if (e.target.closest("#next")) { src = "daily"; return loadGrid({ date: shift(date, 1) }); }
+  if (e.target.closest("#dailyBtn")) { src = "daily"; return loadGrid({ date }); }
+  if (e.target.closest("#randBtn")) { src = "random"; return loadGrid(); }
+  if (e.target.closest("#boardBtn")) return board();
+  if (e.target.closest("#newRev")) return loadReverse();
+});
+document.addEventListener("change", (e) => { const s = e.target.closest(".gr-sel"); if (s) R.pick[s.dataset.axis][+s.dataset.i] = s.value || null; });
+document.querySelectorAll("[data-gmode]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.gmode === gmode)));
+// signed-in players: account history joins the zero-repeat list
+fetch("/api/arcade/history?game=grid").then((r) => r.json()).then((j) => seen.add("grids", ...(j.data?.items || []).map((h) => h.seed))).catch(() => {});
+if (gmode === "reverse") loadReverse(); else loadGrid();
+</script>
+</body>
+</html>

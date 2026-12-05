@@ -22,8 +22,8 @@ export class TakenError extends Error { constructor(field) { super(`${field} tak
 
 /* ------------------------------------------------------------------ JSON file */
 export function createJsonStore(file) {
-  let db = { users: [], items: [], threads: [] }, loaded = null, timer = null, writing = Promise.resolve();
-  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [] }; }).catch(() => {}));
+  let db = { users: [], items: [], threads: [], picks: {}, arcade: [] }, loaded = null, timer = null, writing = Promise.resolve();
+  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [] }; }).catch(() => {}));
   const flush = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -62,6 +62,28 @@ export function createJsonStore(file) {
     },
     async deleteThread(id, userId) { await load(); const n = db.threads.length; db.threads = db.threads.filter((x) => !(x.id === id && x.userId === userId)); if (n !== db.threads.length) flush(); return n !== db.threads.length; },
     async clearThreads(userId) { await load(); const n = db.threads.length; db.threads = db.threads.filter((x) => x.userId !== userId); flush(); return n - db.threads.length; },
+    /* ---- Arcade: global pick counts (grid cells / Deep Bench prompts) and per-user game history ---- */
+    async recordPick(seed, cell, playerId) {
+      await load(); const k = `${seed}|${cell}`; const c = (db.picks[k] ||= {}); c[playerId] = (c[playerId] || 0) + 1; flush();
+      return { count: c[playerId], total: Object.values(c).reduce((a, b) => a + b, 0) };
+    },
+    async pickCounts(seed) {
+      await load(); const out = {};
+      for (const [k, v] of Object.entries(db.picks)) { const [s, cell] = k.split("|"); if (s === seed) out[cell] = { ...v }; }
+      return out;
+    },
+    async addArcade({ userId, game, seed, score, result }) {
+      await load(); const row = { id: newId(), userId, game, seed, score, result, createdAt: new Date().toISOString() };
+      db.arcade.push(row); if (db.arcade.length > 50000) db.arcade.splice(0, db.arcade.length - 50000); flush(); return row;
+    },
+    async arcadeFor(userId, game) { await load(); return db.arcade.filter((r) => r.userId === userId && r.game === game).sort(sortNew).slice(0, 500); },
+    async leaderboard(game, seed, { limit = 20, order = "desc" } = {}) {
+      await load(); const best = new Map();
+      for (const r of db.arcade) if (r.game === game && r.seed === seed && r.userId) { const b = best.get(r.userId); if (!b || (order === "asc" ? r.score < b.score : r.score > b.score)) best.set(r.userId, r); }
+      const users = new Map(db.users.map((u) => [u.id, u.username]));
+      return [...best.values()].sort((a, b) => (order === "asc" ? a.score - b.score : b.score - a.score)).slice(0, limit).map((r) => ({ username: users.get(r.userId) || "fan", score: r.score, createdAt: r.createdAt }));
+    },
+    async seedPlayers() { return 0; },                                 // JSON mode keeps player facts in player_facts.json
     async flushNow() { clearTimeout(timer); const snapshot = JSON.stringify(db); await mkdir(dirname(file), { recursive: true }); await writeFile(file, snapshot); },
     async createUser({ username, email, passwordHash, favoriteTeam = null }) {
       await load();
@@ -136,7 +158,7 @@ CREATE TABLE IF NOT EXISTS saved_items (
   user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   username text NOT NULL,
   favorite_team text,
-  type text NOT NULL CHECK (type IN ('trade', 'draft', 'tierlist')),
+  type text NOT NULL CHECK (type IN ('trade', 'draft', 'tierlist', 'arcade')),
   title text NOT NULL DEFAULT '',
   payload_json jsonb NOT NULL,
   visibility text NOT NULL CHECK (visibility IN ('private', 'public')),
@@ -146,7 +168,7 @@ CREATE TABLE IF NOT EXISTS saved_items (
 );
 -- databases created before tier lists: widen the type check (idempotent)
 ALTER TABLE saved_items DROP CONSTRAINT IF EXISTS saved_items_type_check;
-ALTER TABLE saved_items ADD CONSTRAINT saved_items_type_check CHECK (type IN ('trade', 'draft', 'tierlist'));
+ALTER TABLE saved_items ADD CONSTRAINT saved_items_type_check CHECK (type IN ('trade', 'draft', 'tierlist', 'arcade'));
 CREATE INDEX IF NOT EXISTS saved_items_user ON saved_items (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS saved_items_feed ON saved_items (visibility, created_at DESC);
 CREATE INDEX IF NOT EXISTS saved_items_top ON saved_items (visibility, likes_count DESC, created_at DESC);
@@ -158,6 +180,33 @@ CREATE TABLE IF NOT EXISTS ai_threads (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ai_threads_user ON ai_threads (user_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS grid_pick_counts (
+  grid_seed text NOT NULL,
+  cell text NOT NULL,
+  player_id text NOT NULL,
+  count integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (grid_seed, cell, player_id)
+);
+CREATE TABLE IF NOT EXISTS arcade_history (
+  id text PRIMARY KEY,
+  user_id text REFERENCES users(id) ON DELETE CASCADE,
+  game text NOT NULL,
+  seed text NOT NULL,
+  score integer,
+  result_json jsonb NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS arcade_history_user ON arcade_history (user_id, game, created_at DESC);
+CREATE INDEX IF NOT EXISTS arcade_history_board ON arcade_history (game, seed, score);
+CREATE TABLE IF NOT EXISTS nba_players (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  from_year integer,
+  to_year integer,
+  facts jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS nba_players_name ON nba_players (lower(name));
 `;
 const userRow = (r) => r && { id: r.id, username: r.username, email: r.email, passwordHash: r.password_hash, favoriteTeam: r.favorite_team, bio: r.bio, createdAt: new Date(r.created_at).toISOString() };
 const itemRow = (r) => r && {
@@ -201,6 +250,42 @@ export async function createPgStore(url, { Pool } = {}) {
     async clearThreads(userId) { const r = await q("DELETE FROM ai_threads WHERE user_id = $1", [userId]); return r.rowCount; },
     async flushNow() {},
     async close() { await pool.end(); },
+    async recordPick(seed, cell, playerId) {
+      const { rows } = await q(`INSERT INTO grid_pick_counts (grid_seed, cell, player_id, count) VALUES ($1, $2, $3, 1)
+        ON CONFLICT (grid_seed, cell, player_id) DO UPDATE SET count = grid_pick_counts.count + 1 RETURNING count`, [seed, cell, playerId]);
+      const t = await q("SELECT COALESCE(SUM(count), 0)::int AS total FROM grid_pick_counts WHERE grid_seed = $1 AND cell = $2", [seed, cell]);
+      return { count: rows[0].count, total: t.rows[0].total };
+    },
+    async pickCounts(seed) {
+      const { rows } = await q("SELECT cell, player_id, count FROM grid_pick_counts WHERE grid_seed = $1", [seed]);
+      const out = {}; for (const r of rows) (out[r.cell] ||= {})[r.player_id] = r.count; return out;
+    },
+    async addArcade({ userId, game, seed, score, result }) {
+      const id = newId();
+      await q("INSERT INTO arcade_history (id, user_id, game, seed, score, result_json) VALUES ($1, $2, $3, $4, $5, $6)", [id, userId || null, game, seed, score ?? null, JSON.stringify(result || {})]);
+      return { id, userId, game, seed, score, result };
+    },
+    async arcadeFor(userId, game) {
+      const { rows } = await q("SELECT * FROM arcade_history WHERE user_id = $1 AND game = $2 ORDER BY created_at DESC LIMIT 500", [userId, game]);
+      return rows.map((r) => ({ id: r.id, userId: r.user_id, game: r.game, seed: r.seed, score: r.score, result: r.result_json, createdAt: new Date(r.created_at).toISOString() }));
+    },
+    async leaderboard(game, seed, { limit = 20, order = "desc" } = {}) {
+      const { rows } = await q(`SELECT u.username, ${order === "asc" ? "MIN" : "MAX"}(a.score) AS score, MIN(a.created_at) AS created_at FROM arcade_history a JOIN users u ON u.id = a.user_id
+        WHERE a.game = $1 AND a.seed = $2 AND a.score IS NOT NULL GROUP BY u.username ORDER BY score ${order === "asc" ? "ASC" : "DESC"} LIMIT $3`, [game, seed, limit]);
+      return rows.map((r) => ({ username: r.username, score: r.score, createdAt: new Date(r.created_at).toISOString() }));
+    },
+    /** Mirror the historical player facts into Postgres (only when the build changed). Returns rows written. */
+    async seedPlayers(players, builtAt) {
+      const { rows } = await q("SELECT COUNT(*)::int AS n, MAX(updated_at) AS at FROM nba_players");
+      if (rows[0].n === players.length && rows[0].at && new Date(rows[0].at) >= new Date(builtAt)) return 0;
+      for (let i = 0; i < players.length; i += 500) {
+        const chunk = players.slice(i, i + 500), vals = [], args = [];
+        chunk.forEach((p, j) => { vals.push(`($${j * 5 + 1}, $${j * 5 + 2}, $${j * 5 + 3}, $${j * 5 + 4}, $${j * 5 + 5})`); args.push(p.id, p.n, p.f, p.t, JSON.stringify(p)); });
+        await q(`INSERT INTO nba_players (id, name, from_year, to_year, facts) VALUES ${vals.join(",")}
+          ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, from_year = EXCLUDED.from_year, to_year = EXCLUDED.to_year, facts = EXCLUDED.facts, updated_at = now()`, args);
+      }
+      return players.length;
+    },
     async createUser({ username, email, passwordHash, favoriteTeam = null }) {
       try {
         const { rows } = await q("INSERT INTO users (id, username, email, password_hash, favorite_team) VALUES ($1,$2,$3,$4,$5) RETURNING *", [newId(), username, lower(email), passwordHash, favoriteTeam]);

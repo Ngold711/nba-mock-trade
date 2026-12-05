@@ -828,3 +828,39 @@ Built by an offline generator that cross-checks editorial data against ESPN:
 Every prompt includes the current America/New_York date and time, the 2026–27 season and today's slate. Empty lookups return "That stat or game data isn't available yet". Up to 3 tool rounds run (7 s budget), then the answer streams with tool calls off. `GEMINI_TOOLS=0` reverts to the old DATA block + search grounding.
 
 **Trade Machine:** 2–5 teams (UI, share links, saved posts).
+
+## Round 29: HoopGrids + Shot Clock: Deep Bench, historical player facts in Postgres
+
+**Historical data** (`scripts/build-player-facts.ts` → `player_facts.json`, mirrored to Postgres `nba_players`)
+- Covers 5,163 NBA/BAA players through the current season, built from the open Basketball-Reference-derived dataset (sumitrodatta/bball-reference-datasets). Champions and Finals MVPs come from `nba_history.json`.
+- Per player:
+  - franchise stints mapped to today's 30 franchises
+  - career totals and qualifying season bests (40+ games)
+  - 50/40/90 seasons
+  - MVP, DPOY, ROY, 6MOY and MIP
+  - All-Star, All-NBA and All-Defensive selections
+  - titles and Finals MVPs
+  - draft slot and round, college, decades, active flag
+  - per-team season lines
+- The server loads the file into memory for instant lookups. On start-up, with `DATABASE_URL` set, the same rows are upserted into `nba_players` (only when the build changes).
+- Rebuild: `node --experimental-strip-types scripts/build-player-facts.ts --refresh`.
+- No birth-country data, so there is no "International Player" category.
+
+**HoopGrids** (`grids.html`, `service/grid.js`, `/api/arcade/grid*`)
+- **Grid:** 3×3, 9 guesses. 60 categories: all 30 teams, tenure, eras, career and season stats, awards, draft slots and 8 colleges. Every cell is validated server-side to have 3+ answers. Grids are deterministic per seed.
+- **Pick %:** every correct pick increments `grid_pick_counts`. Each square shows the player's face (NBA.com → ESPN → team-colored monogram) and his live pick %. Rarity = sum of pick % (+100 per empty square); lower is better.
+- **Modes:** Normal, Hint (valid-answer counts per square) and Reverse (9 players are given; pick the 3 row and 3 column categories, 3 checks).
+- **Grids:** Daily with ‹ › archive arrows, Unlimited (never repeats a seen seed: localStorage plus account history), leaderboard, answers reveal, emoji share and Post to Community.
+
+**Shot Clock: Deep Bench** (`deepbench.html`, `service/deepbench.js`, `/api/arcade/deepbench-*`)
+- 7 rounds, a 25-second clock, up to 700 points. Prompts come from 22 templates with explicit era bounds.
+- Wrong guesses never end a round; the round ends on a valid answer or the buzzer.
+- **Scoring:** answers are ranked by fame (All-Star/All-NBA/MVP/titles/longevity) within each prompt's answer pool into Common 10 · Familiar 25 · Uncommon 40 · Rare 60 · Deep Bench 80 · Hidden Gem 100. Stars are capped at Familiar, and a pick chosen by 25%+ of players drops a tier. Every prompt has at least one Hidden Gem, and the gems are revealed after each round.
+- **Modes:**
+  - Daily
+  - Unlimited (zero repeats via localStorage plus account history)
+  - 6 Themed Chapters: Bench Mob, Rim Protectors, Draft Night Steals, Beyond the Arc, Finals Flashback, Team Journeys
+  - Untimed Practice Lab (not saved)
+- Round-by-round receipts, personal bests, the first completion and the leaderboard are saved in `arcade_history`. Share and Post to Community.
+
+**Postgres tables:** `grid_pick_counts`, `arcade_history`, `nba_players`. The JSON fallback store mirrors the same methods. Saved posts get a new `arcade` type.

@@ -1143,3 +1143,15 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: 0; }
 .kx-tagart b { font: 900 1.05rem/1 var(--font-mono); } .kx-tagart small { font: 800 0.42rem/1 var(--font-mono); letter-spacing: 0.12em; color: #16A34A; margin-top: -0.35rem; }
 .kx-tagart .hole { position: absolute; top: 0.22rem; left: 0.22rem; width: 0.32rem; height: 0.32rem; border-radius: 50%; background: #15803D; }
 .kx-swoosh { position: absolute; bottom: 10%; right: 6%; width: 46%; fill: rgba(255,255,255,.9); }
+.it-arcade { display: grid; gap: 0.3rem; }
+.it-score { font-size: 1.5rem; color: var(--accent); }
+.it-lines { margin: 0; font: 600 0.95rem/1.25 var(--font-mono); white-space: pre-wrap; letter-spacing: 0.04em; }
+.game-card .ga.grid3 { background: linear-gradient(135deg, #1E293B, #334155); }
+.g3 { display: grid; grid-template-columns: repeat(3, 0.95rem); gap: 0.16rem; }
+.g3 i { width: 0.95rem; height: 0.95rem; border-radius: 0.22rem; background: rgba(255,255,255,.16); }
+.g3 i.f { background: #22C55E; } .g3 i.r { background: linear-gradient(135deg, #A78BFA, #F472B6); }
+.g3p { position: absolute; right: 6%; bottom: 6%; padding: 0.08rem 0.28rem; border-radius: 99px; background: #0B0E14; color: #F472B6; font: 800 0.5rem var(--font-mono); }
+.game-card .ga.dbench { background: linear-gradient(135deg, #7C3AED, #DB2777); }
+.db25 { display: grid; place-items: center; width: 62%; aspect-ratio: 1; border-radius: 50%; background: #0B0E14; box-shadow: 0 0 0 3px #FDE68A, 0 0 14px rgba(253,230,138,.7); color: #FDE68A; }
+.db25 b { font: 900 1.05rem/1 var(--font-mono); } .db25 small { font: 800 0.4rem/1 var(--font-mono); margin-top: -0.3rem; letter-spacing: 0.1em; }
+.dbgem { position: absolute; right: 7%; bottom: 5%; font-size: 1rem; }
