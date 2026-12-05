@@ -246,6 +246,12 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .trend { margin: 0 0 0.9rem; }
 .trend-head { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.45rem; min-width: 0; }
 .trend-title { font: 800 0.75rem/1 var(--font); letter-spacing: 0.06em; color: var(--accent); white-space: nowrap; flex: none; }
+.ai-trade-btn { flex: none; min-height: 2rem; padding: 0 0.75rem; border: 0; border-radius: 99px; background: linear-gradient(135deg, #7C3AED, #DB2777); color: #fff; font: 800 0.75rem var(--font-sans); cursor: pointer; }
+.ai-block { display: grid; gap: 0.5rem; } .ai-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem; border-radius: 0.9rem; background: var(--surface-2); }
+.ai-row .ai-who { flex: 1; min-width: 0; display: grid; } .ai-row .ai-who small { color: var(--label-3); font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-row select { max-width: 6.5rem; min-height: 2.4rem; border-radius: 0.6rem; border: 1px solid var(--sep); background: var(--surface); color: var(--label); font: 600 0.8rem var(--font-sans); }
+.ai-res { display: grid; gap: 0.6rem; } .ai-team { padding: 0.6rem 0.7rem; border-radius: 0.9rem; background: var(--surface-2); } .ai-team b { display: block; margin-bottom: 0.2rem; }
+.ai-team small { display: block; color: var(--label-2); font-size: 0.8rem; } .ai-ok { color: var(--good); font-weight: 800; } .ai-src { font-size: 0.75rem; color: var(--label-3); }
 .trend-sub { font-size: 0.6875rem; color: var(--label-3); font-weight: 600; margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trend-row { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 calc(-1 * var(--space, 1rem)); padding: 0.1rem var(--space, 1rem) 0.4rem; scrollbar-width: none; overscroll-behavior-x: contain; }
 .trend-row::-webkit-scrollbar { display: none; }
@@ -271,7 +277,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 
 <main>
   <section class="trend" id="trend" aria-label="Most traded and rumored players" hidden>
-    <div class="trend-head"><span class="trend-title">🔥 MOST TRADED &amp; RUMORED</span><span class="trend-sub" id="trendSub">Live</span></div>
+    <div class="trend-head"><span class="trend-title">🔥 MOST TRADED &amp; RUMORED</span><span class="trend-sub" id="trendSub">Live</span><button class="ai-trade-btn press" type="button" id="aiTradeBtn">✨ AI Trade</button></div>
     <div class="trend-row" id="trendRow" role="list"></div>
   </section>
   <div class="page-head">
@@ -890,6 +896,35 @@ function loadTrendPlayer(p) {
   $("#board").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
   toast(state.teams[1] ? `${p.name} is on the block` : `${p.name} is on the block. Now pick Team B`);
 }
+/* ---------- ✨ AI Trade: rumored players → Gemini proposal → CBA engine (server) → load into the machine ---------- */
+async function openAiTrade() {
+  const rum = (await fetch("/api/trade-rumors").then((r) => r.json()).catch(() => null))?.data?.players || [];
+  const list = rum.length ? rum.map((r) => ({ id: r.playerId, name: r.name, team: r.team, note: r.latest?.headline, src: r.latest?.source, interested: r.interested }))
+    : TREND.map((p) => ({ id: p.id, name: p.name, team: p.team.code, note: "Most traded on Hooptrax", interested: [] }));
+  const teamOpts = (sel) => `<option value="">Auto partner</option>${Object.keys(TEAMS).sort().map((c) => `<option ${c === sel ? "selected" : ""}>${c}</option>`).join("")}`;
+  sheet.open({ title: "✨ AI Trade Generator", render(body) {
+    body.innerHTML = `<p class="ai-src" style="margin-top:0">Built from live 2026–27 rosters, salaries and owned picks, prioritizing real trade rumors. Every deal is checked by the CBA engine before you see it; trade-restricted players are left out.</p>
+      <div id="aiOut"></div><div class="ai-block">${list.slice(0, 15).map((p) => `<div class="ai-row">${teamLogo({ abbr: p.team, logo: logoUrl(p.team) }, { size: "1.8rem" })}<span class="ai-who"><b>${esc(p.name)}</b><small>${esc(p.note || "")}${p.src ? ` · ${esc(p.src)}` : ""}</small></span>
+        <select data-partner="${esc(p.id)}" aria-label="Trade partner">${teamOpts(p.interested?.[0] || "")}</select><button class="btn primary press" type="button" data-ai="${esc(p.id)}">Generate</button></div>`).join("") || `<div class="empty">No rumored players right now.</div>`}</div>`;
+    body.onclick = async (e) => {
+      const b = e.target.closest("[data-ai]"); if (!b) return;
+      const partner = body.querySelector(`[data-partner="${b.dataset.ai}"]`)?.value || null;
+      const out = body.querySelector("#aiOut"); out.innerHTML = `<div class="empty">Building a cap-legal deal with ${esc(b.closest(".ai-row").querySelector("b").textContent)}…</div>`; body.scrollTop = 0;
+      b.disabled = true;
+      try {
+        const r = await fetch("/api/ai-trade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ playerId: b.dataset.ai, partner }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error || "AI trade failed");
+        const d = j.data;
+        out.innerHTML = `<div class="ai-res"><span class="ai-ok">✓ Trade passes the 2026–27 CBA check${d.attempts.length > 1 ? ` (fixed after ${d.attempts.length - 1} rejected draft${d.attempts.length > 2 ? "s" : ""})` : ""}</span>
+          ${d.teams.map((t) => `<div class="ai-team"><b>${esc(t.abbr)} receives</b><small>${t.receives.map(esc).join(", ") || "—"}</small><small>Sends ${t.sends.map(esc).join(", ") || "—"} · ${money(t.out)} out, ${money(t.inc)} in</small><small>${esc(t.rule || "")}</small></div>`).join("")}
+          <p>${esc(d.summary)}</p>${d.rumors?.length ? `<p class="ai-src">Rumor context: ${d.rumors.map((x) => esc(x.headline)).join(" · ")}</p>` : ""}
+          <a class="btn primary press" href="${esc(d.link)}">Load into Trade Machine</a></div>`;
+      } catch (x) { out.innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
+      b.disabled = false;
+    };
+  } });
+}
+$("#aiTradeBtn").addEventListener("click", openAiTrade);
 $("#trendRow").addEventListener("click", (e) => { const b = e.target.closest("[data-trend]"); if (!b) return; const p = TREND.find((x) => x.id === b.dataset.trend); if (p) loadTrendPlayer(p); });
 loadTrending();
 

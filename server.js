@@ -446,7 +446,7 @@ async function chatRoute(req, res) {
 
 /* Most Traded & Rumored: HoopsHype + ESPN news trade mentions (refreshed every 30 min), blended with what
    Hooptrax users put into mock trades (rolling 7 days, flushed to data/trade-adds.json). */
-import { parseFeed, parseEspnNews, playerMatcher, countMentions, rankTrending, createTradeCounter } from "./service/trending.js";
+import { parseFeed, parseEspnNews, playerMatcher, countMentions, rankTrending, createTradeCounter, TRADE_WORDS } from "./service/trending.js";
 const HOOPSHYPE_FEEDS = (process.env.HOOPSHYPE_FEEDS || "https://hoopshype.com/rumors/feed/,https://hoopshype.com/feed/").split(",").map((x) => x.trim()).filter(Boolean);
 const ESPN_NEWS = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=100";
 const FEED_UA = "Hooptrax/1.0 (+https://hooptrax.com)";
@@ -497,6 +497,87 @@ async function trendingRoute(req, res) {
   res.setHeader("cache-control", "public, max-age=60");
   return json(res, 200, { data: trendMemo.body });
 }
+/* ---------------- Live trade rumors → Postgres trade_rumors (every 2 hours) ---------------- */
+const RUMOR_FEEDS = (process.env.RUMOR_FEEDS || "https://www.hoopsrumors.com/feed,https://www.cbssports.com/rss/headlines/nba/,https://sports.yahoo.com/nba/rss/").split(",").map((x) => x.trim()).filter(Boolean);
+const NICKS = { Hawks: "ATL", Celtics: "BOS", Nets: "BKN", Hornets: "CHA", Bulls: "CHI", Cavaliers: "CLE", Cavs: "CLE", Mavericks: "DAL", Mavs: "DAL", Nuggets: "DEN", Pistons: "DET", Warriors: "GSW",
+  Rockets: "HOU", Pacers: "IND", Clippers: "LAC", Lakers: "LAL", Grizzlies: "MEM", Heat: "MIA", Bucks: "MIL", Timberwolves: "MIN", Wolves: "MIN", Pelicans: "NOP", Knicks: "NYK", Thunder: "OKC",
+  Magic: "ORL", "76ers": "PHI", Sixers: "PHI", Suns: "PHX", "Trail Blazers": "POR", Blazers: "POR", Kings: "SAC", Spurs: "SAS", Raptors: "TOR", Jazz: "UTA", Wizards: "WAS" };
+const ESPN_TO_CODE = { GS: "GSW", NO: "NOP", NY: "NYK", SA: "SAS", UTAH: "UTA", WSH: "WAS" };
+export async function syncRumors() {
+  const league = (await store.get("league").catch(() => null))?.data; if (!league?.players?.length) return 0;
+  const match = playerMatcher(league.players), byId = new Map(league.players.map((p) => [String(p.id), p]));
+  const items = [];
+  const feeds = [...RUMOR_FEEDS, ...HOOPSHYPE_FEEDS];
+  await Promise.all(feeds.map(async (url) => { try { for (const it of parseFeed(await fetchText(url, { ms: 10000 }))) items.push({ ...it, source: new URL(url).hostname.replace(/^www\./, "") }); } catch {} }));
+  for (const it of rumorCache.espnItems || []) items.push({ ...it, source: "ESPN" });
+  for (const m of (await store.get("transactions").then((r) => r.data).catch(() => [])) || []) if (m.category === "rumor") items.push({ title: m.description, text: m.detail || "", date: Date.parse(m.date), link: m.url, source: m.sourceAttribution || m.source });
+  const rows = [], { createHash } = await import("node:crypto");
+  for (const it of items) {
+    const text = `${it.title} ${it.text || ""}`;
+    if (!TRADE_WORDS.test(text) || !it.date || Date.now() - it.date > 21 * 864e5) continue;
+    for (const pid of (it.athleteIds?.length ? it.athleteIds : match(text)).slice(0, 4)) {
+      const p = byId.get(String(pid)); if (!p) continue;
+      const team = ESPN_TO_CODE[p.teamAbbr] || p.teamAbbr;
+      const interested = [...new Set(Object.entries(NICKS).filter(([n]) => new RegExp(`\\b${n}\\b`).test(it.title)).map(([, c]) => c))].filter((c) => c !== team);
+      rows.push({ id: createHash("sha1").update(`${it.title}|${p.id}`).digest("hex").slice(0, 20), playerId: String(p.id), playerName: p.name, team, interested,
+        headline: String(it.title).slice(0, 300), source: String(it.source || "").slice(0, 60), url: it.link || null, publishedAt: new Date(it.date).toISOString() });
+    }
+  }
+  const n = await (await acct()).saveRumors(rows);
+  log(`[rumors] ${n} trade-rumor rows saved from ${items.length} items`);
+  return n;
+}
+async function tradeRumorsRoute(req, res) {
+  const rows = await (await acct()).listRumors({ days: 14 });
+  const by = new Map();
+  for (const r of rows) { const e = by.get(r.playerId) || { playerId: r.playerId, name: r.playerName, team: r.team, mentions: 0, interested: new Set(), latest: r }; e.mentions++; r.interested.forEach((t) => e.interested.add(t)); by.set(r.playerId, e); }
+  res.setHeader("cache-control", "public, max-age=120");
+  return json(res, 200, { data: { players: [...by.values()].sort((a, b) => b.mentions - a.mentions).slice(0, 20).map((e) => ({ ...e, interested: [...e.interested], latest: { headline: e.latest.headline, source: e.latest.source, url: e.latest.url, publishedAt: e.latest.publishedAt } })) } });
+}
+
+/* ---------------- AI Trade Generator (service/ai-trade.js): live rosters + rumors → Gemini → CBA engine → retry ---------------- */
+import { generateTrade, teamContext, tradeLocks, CODE as AI_CODE } from "./service/ai-trade.js";
+const aiTradeLimiter = createLimiter({ max: 12, windowMs: 3600e3 });
+async function geminiJson(prompt) {
+  const key = process.env.GEMINI_API_KEY; if (!key) throw new Error("no-key");
+  for (const model of GEMINI_MODELS) {
+    if (modelDownUntil.get(model) > Date.now()) continue;
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, responseMimeType: "application/json", maxOutputTokens: 1500 } }), signal: AbortSignal.timeout(15000) }).catch(() => null);
+    if (!r?.ok) { if (r) modelDownUntil.set(model, Date.now() + (r.status === 404 ? 6 * 3600e3 : 60e3)); continue; }
+    const j = await r.json(); const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+    if (text) return text;
+  }
+  throw new Error("model-unavailable");
+}
+async function aiTradeRoute(req, res) {
+  noStore(res);
+  const body = await readJson(req, res, 4096); if (!body) return;
+  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "AI trades need GEMINI_API_KEY on the server" });
+  const user = await currentUser(req).catch(() => null);
+  if (!aiTradeLimiter.hit(user?.id || clientIp(req))) return json(res, 429, { error: "AI trade limit reached for this hour" });
+  const [league, stats, moves, d] = await Promise.all([store.get("league").then((r) => r.data), store.get("players").then((r) => r.data).catch(() => null), store.get("transactions").then((r) => r.data).catch(() => []), chatData()]);
+  const pickCfg = JSON.parse(await readFile(join(ROOT, "draft_picks_2027_2029.json"), "utf8"));
+  const locks = body.override ? new Map() : tradeLocks(moves);
+  const lp = body.playerId ? league.players.find((p) => String(p.id) === String(body.playerId)) : null;
+  const teamA = lp ? (AI_CODE[lp.teamAbbr] || lp.teamAbbr) : String(body.team || "").toUpperCase();
+  if (!TEAM_CODES.has(teamA)) return json(res, 400, { error: "Pick a player or a team" });
+  const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
+  let teamB = TEAM_CODES.has(String(body.partner || "").toUpperCase()) ? String(body.partner).toUpperCase() : null;
+  if (!teamB && lp) teamB = rumors.filter((r) => r.playerId === String(lp.id)).flatMap((r) => r.interested).find((t) => t !== teamA && TEAM_CODES.has(t)) || null;
+  if (!teamB) { const opts = [...TEAM_CODES].filter((t) => t !== teamA); teamB = opts[Math.floor(Math.random() * opts.length)]; }
+  const ctxArgs = { league, book: d.book, stats, pickCfg, locks };
+  const ctx = [teamContext(teamA, ctxArgs), teamContext(teamB, ctxArgs)];
+  const focus = lp ? { id: String(lp.id), name: lp.name, team: teamA } : null;
+  if (focus && ctx[0].players.find((p) => p.id === focus.id)?.locked) return json(res, 409, { error: `${lp.name} is trade-restricted right now (${ctx[0].players.find((p) => p.id === focus.id).locked}).` });
+  const relevant = rumors.filter((r) => r.team === teamA || r.team === teamB || r.interested.includes(teamA) || r.interested.includes(teamB));
+  try {
+    const out = await generateTrade({ ctx, focus, rumors: relevant, cba: d.book.cba, ask: geminiJson });
+    log(`[ai-trade] ${teamA}↔${teamB}${focus ? ` (${focus.name})` : ""}: ${out.ok ? "legal" : "no legal version"} after ${out.attempts.length} attempt(s)`);
+    if (!out.ok) return json(res, 422, { error: "The AI couldn't find a cap-legal version of this deal. Try another partner.", attempts: out.attempts });
+    return json(res, 200, { data: { ...out, teams: out.teams, partner: teamB, rumors: relevant.slice(0, 3).map((r) => ({ headline: r.headline, source: r.source, url: r.url })) } });
+  } catch (e) { return json(res, 503, { error: e.message === "no-key" ? "AI trades need GEMINI_API_KEY" : "The AI is busy. Try again in a minute." }); }
+}
 async function tradeAddsRoute(req, res) {
   if (req.method !== "POST") { res.writeHead(405); return res.end(); }
   let body; try { body = JSON.parse(await readBody(req, 4096)); } catch { return json(res, 400, { error: "Send JSON: { ids }" }); }
@@ -515,7 +596,9 @@ async function tradeAddsRoute(req, res) {
    Sessions: HS256 JWT in an HTTP-only, SameSite=Lax cookie; JWT_SECRET env (falls back to data/.session-secret).
    ===================================================================== */
 import { openStore, publicItem, publicUser, TakenError } from "./service/accounts-store.js";
-import { COOKIE, hashPassword, checkPassword, burnPasswordCheck, signJwt, verifyJwt, readCookie, sessionCookie, sameOrigin, validateSignup, validateItem, createLimiter, cleanText, TEAM_CODES } from "./service/auth.js";
+import { COOKIE, hashPassword, checkPassword, burnPasswordCheck, signJwt, verifyJwt, readCookie, sessionCookie, sameOrigin, validateSignup, validateItem, createLimiter, cleanText, TEAM_CODES, USERNAME } from "./service/auth.js";
+import { clean } from "./service/moderation.js";
+const cleanModerated = (s, max) => { const r = clean(s, { max }); return r.ok ? { text: r.text } : { error: r.error }; };
 import { randomBytes } from "node:crypto";
 let accounts = null;
 async function acct() {
@@ -552,9 +635,41 @@ async function readJson(req, res, max = 64 * 1024) {
 }
 const noStore = (res) => res.setHeader("cache-control", "no-store");
 
+import { googleConfig, googleStart, googleFinish, makeHandle, STATE_COOKIE } from "./service/google-auth.js";
+/** Continue with Google: /api/auth/google (start) and /api/auth/google/callback. Falls back gracefully when unset. */
+async function googleRoute(req, res, m, q) {
+  noStore(res);
+  const cfg = googleConfig();
+  const back = (err) => { res.writeHead(302, { location: `/live.html?auth_error=${encodeURIComponent(err)}` }); res.end(); };
+  if (!cfg) return back("google_not_configured");
+  if (!m[1]) {
+    if (!authLimiter.hit(clientIp(req))) return back("too_many_attempts");
+    const s = googleStart(cfg, String(q.get("next") || "/live.html"), cfg.app.startsWith("https://"));
+    res.writeHead(302, { location: s.url, "set-cookie": s.cookie }); return res.end();
+  }
+  const clearState = `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`;
+  if (q.get("error")) { res.setHeader("set-cookie", clearState); return back("google_cancelled"); }
+  let got;
+  try { got = await googleFinish(cfg, { code: q.get("code"), state: q.get("state"), cookieValue: readCookie(req, STATE_COOKIE) }); }
+  catch (e) { log(`[auth] google sign-in failed (${e.message})`); res.setHeader("set-cookie", clearState); return back("google_failed"); }
+  const store = await acct(), g = got.profile;
+  let user = await store.findUserByGoogle(g.sub);
+  if (!user) {
+    user = await store.findUserByEmail(g.email);
+    if (user) user = await store.updateUser(user.id, { googleSub: g.sub, ...(user.avatarUrl ? {} : { avatarUrl: g.picture }), ...(user.displayName ? {} : { displayName: g.name }) });
+    else {
+      const username = await makeHandle(g, async (h) => !!(await store.findUserByName(h)));
+      user = await store.createUser({ username, email: g.email, passwordHash: await hashPassword(randomBytesHex(32)), displayName: g.name, avatarUrl: g.picture, googleSub: g.sub });
+    }
+  }
+  const session = sessionCookie(req, signJwt({ sub: user.id }, await secret()));
+  res.writeHead(302, { location: got.next, "set-cookie": [session, clearState] }); return res.end();
+}
+const randomBytesHex = (n) => randomBytes(n).toString("hex");
 async function authRoute(req, res, m) {
   noStore(res);
   const action = m[1];
+  if (action === "providers") return json(res, 200, { data: { google: !!googleConfig(), email: true } });
   if (action === "me") {
     const u = await currentUser(req).catch(() => null);
     return json(res, 200, { data: { user: publicUser(u), counts: u ? await (await acct()).counts(u.id) : null } });
@@ -605,7 +720,15 @@ async function meRoute(req, res, m) {
   const patch = {};
   if ("favoriteTeam" in body) patch.favoriteTeam = TEAM_CODES.has(body.favoriteTeam) ? body.favoriteTeam : null;
   if ("bio" in body) patch.bio = cleanText(body.bio, 160);
-  return json(res, 200, { data: { user: publicUser(await store.updateUser(user.id, patch)) } });
+  if ("displayName" in body) { const d = cleanModerated(body.displayName, 40); if (d.error) return json(res, 400, { error: d.error }); patch.displayName = d.text; }
+  if ("username" in body) {
+    const h = String(body.username || "").trim().replace(/^@/, "");
+    if (!USERNAME.test(h)) return json(res, 400, { error: "Handles are 3–20 letters, numbers or _" });
+    if (!clean(h).ok) return json(res, 400, { error: "Pick a different handle" });
+    patch.username = h;
+  }
+  try { return json(res, 200, { data: { user: publicUser(await store.updateUser(user.id, patch)) } }); }
+  catch (e) { if (e.code === "taken") return json(res, 409, { error: "That handle is taken" }); throw e; }
 }
 
 async function itemsRoute(req, res, m) {
@@ -619,18 +742,26 @@ async function itemsRoute(req, res, m) {
     const body = await readJson(req, res); if (!body) return;
     if (!writeLimiter.hit(user.id)) return json(res, 429, { error: "Slow down a little and try again" });
     const v = validateItem(body); if (v.error) return json(res, 400, { error: v.error });
-    const it = await store.createItem({ userId: user.id, username: user.username, favoriteTeam: user.favoriteTeam || null, type: v.value.type, title: v.value.title, payloadJson: v.value.payload, visibility: v.value.visibility });
+    if (v.value.title && !clean(v.value.title, { max: 140 }).ok) return json(res, 400, { error: clean(v.value.title, { max: 140 }).error });
+    const title = v.value.title ? clean(v.value.title, { max: 140 }).text : v.value.title;
+    let parentId = null;                                  // Counter Trade / Remix Draft: link to the public post it answers
+    if (body.parentId) { const p = await store.getItem(String(body.parentId)); if (p && p.visibility === "public" && p.type === v.value.type) parentId = p.id; }
+    const it = await store.createItem({ userId: user.id, username: user.username, favoriteTeam: user.favoriteTeam || null, type: v.value.type, title, payloadJson: v.value.payload, visibility: v.value.visibility, parentId });
     return json(res, 201, { data: { item: publicItem(it, user.id) } });
   }
   const it = await store.getItem(id);
   const mine = it && user && it.userId === user.id;
   if (!it || (it.visibility !== "public" && !mine)) return json(res, 404, { error: "Not found" });
-  if (req.method === "GET" && !action) return json(res, 200, { data: { item: publicItem(it, user?.id) } });
+  if (req.method === "GET" && !action) {
+    const parent = it.parentId ? await store.getItem(it.parentId) : null;
+    return json(res, 200, { data: { item: { ...publicItem(it, user?.id), myVote: user ? await store.myVote(it.id, user.id) : 0, parent: parent && parent.visibility === "public" ? { id: parent.id, title: parent.title, username: parent.username, type: parent.type } : null } } });
+  }
   if (req.method !== "POST") { res.writeHead(405); return res.end(); }
   if (!user) return json(res, 401, { error: "Create a free Hooptrax account to upvote posts" });
   const body = await readJson(req, res, 2048); if (!body) return;
   if (!writeLimiter.hit(user.id)) return json(res, 429, { error: "Slow down a little and try again" });
   if (action === "like") { const r = await store.toggleLike(id, user.id); return r ? json(res, 200, { data: r }) : json(res, 404, { error: "Not found" }); }
+  if (action === "vote") { const v = [1, -1, 0].includes(+body.value) ? +body.value : 0; const r = await store.vote(id, user.id, v); return r ? json(res, 200, { data: r }) : json(res, 404, { error: "Not found" }); }
   if (!mine) return json(res, 403, { error: "Only the owner can change this" });
   if (action === "delete") { await store.deleteItem(id, user.id); return json(res, 200, { data: { ok: true } }); }
   const patch = {};
@@ -638,6 +769,103 @@ async function itemsRoute(req, res, m) {
   if (typeof body.title === "string") patch.title = cleanText(body.title, 140);
   const up = await store.updateItem(id, user.id, patch);
   return json(res, 200, { data: { item: publicItem(up, user.id) } });
+}
+
+/* ---------- Comments: post threads ("item:<id>") and live game threads ("game:<espnEventId>") ---------- */
+const commentLimiter = createLimiter({ max: 8, windowMs: 60e3 });            // per user: 8 comments a minute
+const commentDayLimiter = createLimiter({ max: 300, windowMs: 24 * 3600e3 });
+const TARGET = /^(item:[A-Za-z0-9_-]{6,24}|game:\d{6,12})$/;
+async function commentsRoute(req, res, m, q) {
+  noStore(res);
+  const store = await acct();
+  if (req.method === "GET") {
+    const target = String(q.get("target") || "");
+    if (!TARGET.test(target)) return json(res, 400, { error: "Unknown thread" });
+    const since = /^\d{4}-\d\d-\d\dT/.test(q.get("since") || "") ? q.get("since") : null;
+    return json(res, 200, { data: { target, comments: await store.listComments(target, { since }) } });
+  }
+  if (req.method !== "POST") { res.writeHead(405); return res.end(); }
+  const user = await currentUser(req).catch(() => null);
+  if (!user) return json(res, 401, { error: "Create a free Hooptrax account to join the conversation" });
+  const body = await readJson(req, res, 4096); if (!body) return;
+  if (m[2] === "delete") return json(res, 200, { data: { ok: await store.deleteComment(m[1], user.id) } });
+  const target = String(body.target || "");
+  if (!TARGET.test(target)) return json(res, 400, { error: "Unknown thread" });
+  if (target.startsWith("item:")) { const it = await store.getItem(target.slice(5)); if (!it || it.visibility !== "public") return json(res, 404, { error: "Post not found" }); }
+  if (!commentLimiter.hit(user.id) || !commentDayLimiter.hit(user.id)) return json(res, 429, { error: "You're commenting fast. Give it a minute." });
+  const recent = (await store.recentCommentsBy(user.id, 10 * 60e3)).map((c) => c.body);
+  const c = clean(body.body, { recent, max: 500 });
+  if (!c.ok) return json(res, 400, { error: c.error });
+  const parentId = body.parentId && /^[A-Za-z0-9_-]{6,24}$/.test(body.parentId) ? body.parentId : null;
+  return json(res, 201, { data: { comment: await store.addComment({ target, parentId, userId: user.id, username: user.username, body: c.text }) } });
+}
+/** Public profile: handle, display name, favorite team, avatar and arcade badges (best HoopGrids / Deep Bench, daily streak). */
+async function userProfileRoute(req, res, m) {
+  noStore(res);
+  const store = await acct();
+  const u = await store.findUserByName(m[1]); if (!u) return json(res, 404, { error: "No Hooptrax user with that handle" });
+  const [grid, deep, posts] = await Promise.all([store.arcadeFor(u.id, "grid"), store.arcadeFor(u.id, "deepbench"), store.listItems({ userId: u.id, visibility: "public", limit: 30 })]);
+  const days = new Set([...grid, ...deep].filter((h) => /^daily:/.test(h.seed)).map((h) => h.seed.slice(6)));
+  let streak = 0; for (let d = new Date(); days.has(d.toLocaleDateString("en-CA", { timeZone: "America/New_York" })); d.setDate(d.getDate() - 1)) streak++;
+  const p = publicUser(u);
+  return json(res, 200, { data: { user: { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl, favoriteTeam: p.favoriteTeam, bio: p.bio, createdAt: p.createdAt },
+    badges: { bestGrid: grid.length ? Math.min(...grid.map((h) => h.score)) : null, bestDeepBench: deep.length ? Math.max(...deep.map((h) => h.score)) : null, dailyStreak: streak },
+    posts: posts.map((it) => publicItem(it)) } });
+}
+/** My Team strip: record/seed, next + last game, injuries, payroll and apron status. All from the warm caches. */
+async function myTeamRoute(req, res, m, q) {
+  const code = String(q.get("team") || "").toUpperCase();
+  if (!TEAM_CODES.has(code)) return json(res, 400, { error: "team" });
+  const espn = ({ GSW: "GS", NOP: "NO", NYK: "NY", SAS: "SA", UTA: "UTAH", WAS: "WSH" })[code] || code;
+  const get = (r, p) => store.get(r, p || {}).then((x) => x.data).catch(() => null);
+  const [league, standings, injuries, stats, d] = await Promise.all([get("league"), get("standings"), get("injuries"), get("players"), chatData().catch(() => ({}))]);
+  const t = league?.teams?.[espn]; if (!t) return json(res, 503, { error: "Rosters are still loading" });
+  const sched = await get("schedule", { team: t.id });
+  const games = sched?.games || [];
+  const conf = (standings?.conferences || []).find((c) => c.teams.some((x) => x.team.abbr === espn)), row = conf?.teams.find((x) => x.team.abbr === espn);
+  const roster = (league.players || []).filter((p) => p.teamAbbr === espn);
+  const st = new Map((stats?.players || []).map((p) => [String(p.id), p.stats]));
+  const payroll = roster.reduce((s, p) => s + salaryOf(p, { book: d.book, stats: st.get(String(p.id)), cba: d.book?.cba }).salary, 0) + (d.book?.teams?.[espn]?.deadMoney || 0);
+  const cba = d.book?.cba || {};
+  const tier = payroll >= cba.secondApron ? "2nd Apron" : payroll >= cba.firstApron ? "1st Apron" : payroll >= cba.taxLine ? "Tax" : payroll > cba.salaryCap ? "Over Cap" : "Cap Space";
+  // normalized schedule rows: { id, date, home (bool), opponent: { abbr }, state: pre|in|post, result, score }
+  const g = (x) => x && { id: x.id, date: x.date, name: `${x.home ? "vs" : "@"} ${x.opponent?.abbr || ""}`.trim(), state: x.state, score: x.score ? `${x.result || ""} ${x.score}`.trim() : null };
+  res.setHeader("cache-control", "public, max-age=60");
+  return json(res, 200, { data: { code, name: t.displayName, logo: t.logo, color: t.color,
+    record: row ? `${row.wins}-${row.losses}` : t.record, seed: row?.seed ?? null, conference: conf?.abbr || t.conference, streak: row?.streak || null, last10: row?.lastTen || null,
+    next: g(games.filter((x) => x.state !== "post").sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0]), last: g(games.filter((x) => x.state === "post").sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0]),
+    injuries: (injuries || []).filter((i) => roster.some((p) => String(p.id) === String(i.athlete?.id))).map((i) => ({ name: i.athlete?.name, status: i.status })),
+    payroll: Math.round(payroll * 10) / 10, tier } });
+}
+/** Shareable post link with rich previews (iMessage / X / Discord read the OG tags, people get redirected to the post). */
+async function sharePostRoute(req, res, m) {
+  const store = await acct(), it = await store.getItem(m[1]);
+  const ok = it && it.visibility === "public";
+  const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const kind = { trade: "Trade", draft: "Mock Draft", tierlist: "Tier List", arcade: "Arcade" }[it?.type] || "Post";
+  const title = ok ? `${it.title || `@${it.username}'s ${kind}`} · Hooptrax` : "Hooptrax";
+  const p = it?.payloadJson || {};
+  const desc = !ok ? "Live NBA scores, trade machine, mock drafts and arcade games." : it.type === "trade" ? `${(p.lines || []).map((l) => `${l.team} gets ${(l.gets || []).join(", ")}`).join(" · ")}`.slice(0, 200)
+    : it.type === "draft" ? `${p.year} mock draft: ${(p.board || []).slice(0, 3).map((b) => `${b.pick}. ${b.name}`).join(", ")}` : it.type === "arcade" ? `${p.scoreText || p.score} · ${p.label || ""}` : `${p.category || ""} tier list by @${it.username}`;
+  const dest = ok ? (it.type === "trade" ? `/index.html?trade=${encodeURIComponent(p.trade || "")}` : it.type === "draft" ? `/draft.html?item=${it.id}` : it.type === "tierlist" ? `/tierlist.html?item=${it.id}` : `/live.html#feed`) : "/live.html#feed";
+  const base = String(process.env.APP_URL || "https://hooptrax.com").replace(/\/+$/, "");
+  res.writeHead(ok ? 200 : 404, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" });
+  return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Hooptrax"><meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(`${base}/p/${m[1]}`)}"><meta property="og:image" content="${esc(`${base}/public/og-image.png`)}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(`${base}/public/og-image.png`)}">
+<meta http-equiv="refresh" content="0;url=${esc(dest)}"></head><body style="background:#0B0E14;color:#E8ECF3;font-family:-apple-system,system-ui,sans-serif;padding:2rem"><a href="${esc(dest)}" style="color:#F59E0B">Open on Hooptrax</a></body></html>`);
+}
+/** Full data backup (users without password hashes, posts, votes, comments, arcade history, rumors). ADMIN_SECRET only. */
+async function adminExportRoute(req, res) {
+  noStore(res);
+  const secret = process.env.ADMIN_SECRET, given = String(req.headers["x-admin-secret"] || "");
+  const { timingSafeEqual } = await import("node:crypto");
+  const ok = secret && secret.length >= 16 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+  if (!ok) return json(res, 401, { error: "Admin secret required (x-admin-secret header)" });
+  const store = await acct();
+  res.setHeader("content-disposition", `attachment; filename="hooptrax-export-${new Date().toISOString().slice(0, 10)}.json"`);
+  return json(res, 200, { exportedAt: new Date().toISOString(), storage: store.kind, data: await store.exportAll() });
 }
 
 /** Auth middleware: resolves the session user or answers 401. Every per-user query below filters by user.id. */
@@ -684,7 +912,9 @@ async function feedRoute(req, res, m, q) {
   const offset = Math.max(0, Math.min(5000, Number(q.get("offset")) || 0));
   const user = await currentUser(req).catch(() => null);
   const rows = await store.listFeed({ type, sort, limit: 25, offset });
-  return json(res, 200, { data: { items: rows.map((it) => publicItem(it, user?.id)), next: rows.length === 25 ? offset + 25 : null, storage: store.kind } });
+  const ids = rows.map((r) => r.id);
+  const [votes, counts] = await Promise.all([user ? store.myVotes(user.id, ids) : {}, store.commentCounts(ids.map((id) => `item:${id}`))]);
+  return json(res, 200, { data: { items: rows.map((it) => ({ ...publicItem(it, user?.id), myVote: votes[it.id] || 0, comments: counts[`item:${it.id}`] || 0 })), next: rows.length === 25 ? offset + 25 : null, storage: store.kind } });
 }
 
 
@@ -995,9 +1225,15 @@ async function arcadeRoute(req, res, m, q) {
 
 const routes = [
   [/^\/api\/nba-chat$/, chatRoute],
-  [/^\/api\/auth\/(signup|login|logout|me)$/, authRoute],
+  [/^\/api\/auth\/(signup|login|logout|me|providers)$/, authRoute],
+  [/^\/api\/auth\/google(?:\/(callback))?$/, googleRoute],
   [/^\/api\/me(?:\/(items)(?:\/(public|private))?)?$/, meRoute],
-  [/^\/api\/items(?:\/([A-Za-z0-9_-]{6,24})(?:\/(like|delete|update))?)?$/, itemsRoute],
+  [/^\/api\/items(?:\/([A-Za-z0-9_-]{6,24})(?:\/(like|vote|delete|update))?)?$/, itemsRoute],
+  [/^\/api\/comments(?:\/([A-Za-z0-9_-]{6,24})\/(delete))?$/, commentsRoute],
+  [/^\/api\/users\/@?([A-Za-z0-9_]{3,20})$/, userProfileRoute],
+  [/^\/api\/admin\/export$/, adminExportRoute],
+  [/^\/api\/my-team$/, myTeamRoute],
+  [/^\/p\/([A-Za-z0-9_-]{6,24})$/, sharePostRoute],
   [/^\/api\/feed$/, feedRoute],
   [/^\/api\/players\/search$/, playerSearchRoute],
   [/^\/api\/players\/directory$/, playerDirectoryRoute],
@@ -1010,6 +1246,8 @@ const routes = [
   [/^\/api\/saved-items(?:\/(public|private))?$/, (req, res, m, q) => (req.method === "POST" ? itemsRoute(req, res, [m[0]]) : meRoute(req, res, [m[0], "items", m[1] || q.get("visibility") || undefined]))],
   [/^\/api\/profile$/, (req, res, m) => meRoute(req, res, [m[0]])],
   [/^\/api\/trending-trades$/, trendingRoute],
+  [/^\/api\/trade-rumors$/, tradeRumorsRoute],
+  [/^\/api\/ai-trade$/, aiTradeRoute],
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
@@ -1142,6 +1380,10 @@ export function startPolling() {
   setTimeout(() => refreshRumors().catch(() => {}), 8000).unref?.();
   const rumors = setInterval(() => refreshRumors().catch(() => {}), 30 * 60 * 1000);
   rumors.unref?.();
+  // Trade rumors → Postgres trade_rumors every 2 hours (first pass a minute after start)
+  setTimeout(() => syncRumors().catch((e) => log(`[rumors] sync failed (${e.message})`)), 60e3).unref?.();
+  const rumorDb = setInterval(() => syncRumors().catch((e) => log(`[rumors] sync failed (${e.message})`)), 2 * 3600e3);
+  rumorDb.unref?.();
   // Daily full refresh at 7:00 AM US Eastern (matching Basketball-Reference): standings, season averages, injuries,
   // transactions, rosters, salaries-driven views, ratings, lineups and sneaker deals, regardless of their TTLs.
   let daily = null;
@@ -1171,5 +1413,6 @@ export async function dailyRefresh() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // bind first (Render's health check sees the port right away), then start the background sync worker
-  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); }); });
+  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); });
+    const g = googleConfig(); log(g ? `[auth] Google sign-in on. Authorized redirect URI: ${g.redirect}` : "[auth] Google sign-in off (set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL)"); });
 }

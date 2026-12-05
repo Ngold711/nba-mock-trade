@@ -237,6 +237,7 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 <header class="bar" id="bar"></header>
 
 <main>
+  <div id="myTeam" hidden></div>
   <div id="ledBoard"></div>
   <div class="toolbar">
     <h2 id="viewTitle">Games</h2>
@@ -496,6 +497,63 @@ function effChips(t) {
   return `<div class="eff-chips"><span title="Offensive rating (points per 100 possessions)">${rk("ortg")} ORtg <b>${e.ortg}</b></span><span title="Defensive rating (lower is better)">${rk("drtg")} DRtg <b>${e.drtg}</b></span><span class="${e.net >= 0 ? "pos" : "neg"}">Net <b>${e.net > 0 ? "+" : ""}${e.net}</b></span><span>Pace <b>${e.pace}</b></span></div>`;
 }
 
+/* ---------- Game companion: ESPN win probability chart, milestone watches, live game thread ---------- */
+function wpChart(d) {
+  const wp = d.winProb || [], g = d.game;
+  if (wp.length < 2 || !g.home || !g.away) return "";
+  const W = 320, H = 96, x = (i) => (i / (wp.length - 1)) * W, y = (p) => H - p * H;
+  const line = wp.map((w, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(w.p).toFixed(1)}`).join("");
+  const last = wp.at(-1), home = last.p >= 0.5, pct = Math.round((home ? last.p : 1 - last.p) * 100);
+  const q = [1, 2, 3, 4].map((per) => wp.findIndex((w) => w.period > per)).filter((i) => i > 0);
+  return `<div class="wp-box"><div class="wp-top"><span>Win probability</span><b style="color:${esc((home ? g.home : g.away).color || "var(--accent)")}">${esc((home ? g.home : g.away).abbr)} ${pct}%</b></div>
+    <svg class="wp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Win probability over the game: ${esc((home ? g.home : g.away).abbr)} ${pct}%">
+      <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="wp-mid"/>${q.map((i) => `<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${H}" class="wp-q"/>`).join("")}
+      <path d="${line}L${W},${H / 2}L0,${H / 2}Z" class="wp-fill" style="fill:${esc(g.home.color || "#F59E0B")}"/>
+      <path d="${line}" class="wp-line"/></svg>
+    <div class="wp-ax"><span>${esc(g.home.abbr)} 100%</span><span>Q1 · Q2 · Q3 · Q4</span><span>${esc(g.away.abbr)} 100%</span></div></div>`;
+}
+function watches(d) {
+  const live = d.game?.status?.state === "in", final = d.game?.status?.state === "post";
+  if (!live && !final) return "";
+  const out = [];
+  for (const t of d.teams) for (const p of t.players) {
+    const s = p.stats || {}, pts = +s.PTS || 0, reb = +s.REB || 0, ast = +s.AST || 0, stl = +s.STL || 0, blk = +s.BLK || 0;
+    const cats = [pts, reb, ast, stl, blk].sort((a, b) => b - a);
+    if (cats[2] >= 10) out.push({ k: "td", done: true, p, t, txt: `${pts}/${reb}/${ast}` });
+    else if (live && cats[0] >= 10 && cats[1] >= 10 && cats[2] >= 7) out.push({ k: "td", p, t, txt: `${pts}/${reb}/${ast}` });
+    if (pts >= 40) out.push({ k: "40", done: true, p, t, txt: `${pts} pts` });
+    else if (live && pts >= 30) out.push({ k: "40", p, t, txt: `${pts} pts` });
+  }
+  if (!out.length) return "";
+  return `<div class="watch-row">${out.slice(0, 6).map((w) => `<span class="watch ${w.k}${w.done ? " done" : ""}" data-player="${esc(w.p.id || "")}">${w.k === "td" ? (w.done ? "Triple-double" : "Triple-Double Watch") : (w.done ? "40-point game" : "40-Point Watch")} · <b>${esc(w.p.shortName)}</b> ${esc(w.txt)}</span>`).join("")}</div>`;
+}
+let thread = { id: null, items: [], me: undefined, timer: 0, err: "" };
+async function loadThread(id) {
+  if (thread.id !== id) thread = { id, items: [], me: thread.me, timer: 0, err: "" };
+  if (thread.me === undefined) thread.me = (await fetch("/api/auth/me").then((r) => r.json()).catch(() => null))?.data?.user || null;
+  const j = await fetch(`/api/comments?target=game:${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null);
+  if (j?.data) thread.items = j.data.comments;
+  const el = document.getElementById("gthread"); if (el) el.outerHTML = threadView();
+}
+function threadView() {
+  const rows = thread.items.filter((c) => !c.deleted).slice(-80);
+  return `<section class="gthread" id="gthread"><h4>Game Thread <small>${rows.length} comment${rows.length === 1 ? "" : "s"}</small></h4>
+    <ul class="gt-list">${rows.map((c) => `<li><b>@${esc(c.username)}</b> <span>${esc(c.body)}</span><small>${esc(new Date(c.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}</small></li>`).join("") || `<li class="gt-empty">No comments yet. Start the thread.</li>`}</ul>
+    ${thread.me ? `<form class="gt-form" data-gt><input name="body" maxlength="500" placeholder="React to the game…" autocomplete="off" /><button class="btn primary press" type="submit">Post</button></form><p class="gt-err" ${thread.err ? "" : "hidden"}>${esc(thread.err)}</p>`
+      : `<button class="btn ghost press" type="button" data-gt-join>Sign in to join the thread</button>`}</section>`;
+}
+document.addEventListener("submit", async (e) => {
+  if (!e.target.matches("[data-gt]")) return;
+  e.preventDefault();
+  const input = e.target.querySelector("input"), body = input.value;
+  const r = await fetch("/api/comments", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ target: `game:${thread.id}`, body }) });
+  const j = await r.json().catch(() => ({}));
+  thread.err = r.ok ? "" : j.error || "Couldn't post";
+  if (r.ok) { thread.items.push(j.data.comment); input.value = ""; }
+  const el = document.getElementById("gthread"); if (el) el.outerHTML = threadView();
+});
+document.addEventListener("click", async (e) => { if (e.target.closest("[data-gt-join]")) { const { openAuth } = await import("./ui/account.js"); openAuth({ mode: "signup", message: "Create a free account to join live game threads.", then: () => { thread.me = undefined; loadThread(thread.id); } }); } });
+
 /* Game Center sheet: linescore header + Box Score / Team Stats / Play-by-Play; polls every 15s while live */
 let openGame = null;
 function openBox(id) {
@@ -510,8 +568,9 @@ function openBox(id) {
       body.querySelectorAll("[data-side]").forEach((b) => b.addEventListener("click", () => { side = +b.dataset.side; sheet.refresh(); }));
       body.querySelectorAll("[data-gtab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.gtab; sheet.refresh(); }));
     },
-    onClose() { stop?.(); openGame = null; },
+    onClose() { stop?.(); openGame = null; clearInterval(thread.timer); },
   });
+  loadThread(id); clearInterval(thread.timer); thread.timer = setInterval(() => { if (openGame === id) loadThread(id); }, 12000);
   stop = client.watch("summary", { id }, (d, meta) => {
     data = d; err = meta?.error || null;
     if (!sideSet) { const ai = d.teams.findIndex((t) => t.team.id === d.game.away?.id); side = ai >= 0 ? ai : 0; sideSet = true; }
@@ -532,11 +591,12 @@ function gameCenter(d, side, tab) {
     const line = (t, arr) => `<tr><td class="ls-t">${teamLogo(t, { size: "1.2rem" })}${esc(t.abbr)}</td>${head.map((_, i) => `<td>${arr[i] ?? "–"}</td>`).join("")}<td class="ls-tot">${t.score ?? "–"}</td></tr>`;
     html += `<div class="ls-wrap"><table class="ls"><thead><tr><th></th>${head.map((h) => `<th>${h}</th>`).join("")}<th>T</th></tr></thead><tbody>${line(g.away, la)}${line(g.home, lh)}</tbody></table></div>`;
   }
+  html += wpChart(d) + watches(d);
   html += `<div class="seg gc-tabs" role="tablist" style="--n:3"><span class="thumb" style="transform:translateX(${["box", "team", "pbp"].indexOf(tab) * 100}%)"></span>
     ${[["box", "Box Score"], ["team", "Team Stats"], ["pbp", "Play-by-Play"]].map(([k, l]) => `<button type="button" role="tab" data-gtab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>`;
-  if (!d.teams.length) return html + `<div class="empty">The box score appears once the game tips off.</div>`;
-  if (tab === "team") return html + teamStatsView(d);
-  if (tab === "pbp") return html + playsView(d);
+  if (!d.teams.length) return html + `<div class="empty">The box score appears once the game tips off.</div>` + threadView();
+  if (tab === "team") return html + teamStatsView(d) + threadView();
+  if (tab === "pbp") return html + playsView(d) + threadView();
   const order = [d.teams.findIndex((t) => t.team.id === g.away?.id), d.teams.findIndex((t) => t.team.id === g.home?.id)].map((i, k) => (i >= 0 ? i : k));
   html += `<div class="seg box-seg" role="group" aria-label="Team" style="--n:2"><span class="thumb" style="transform:translateX(${order.indexOf(side) * 100}%)"></span>
     ${order.map((i) => `<button type="button" data-side="${i}" aria-pressed="${i === side}">${esc(d.teams[i].team.displayName)}</button>`).join("")}</div>`;
@@ -551,7 +611,7 @@ function gameCenter(d, side, tab) {
     ${played.map(rowFor).join("")}
     <tr><td><b>Team</b></td>${cols.map((c) => `<td><b>${esc(tm.totals[c] ?? "")}</b></td>`).join("")}</tr></tbody></table></div></div>`;
   if (dnp.length) html += `<div class="dnp">Did not play: ${dnp.map((p) => `${esc(p.shortName)}${p.reason ? ` (${esc(p.reason.toLowerCase())})` : ""}`).join(", ")}</div>`;
-  return html;
+  return html + threadView();
 }
 function teamStatsView(d) {
   const g = d.game;
@@ -715,6 +775,8 @@ createClient().then((c) => {
   if (deep && /^\d+$/.test(deep)) openBox(deep);
   paintSync();
 });
+
+import("./ui/myteam.js").then((m) => m.mountMyTeam(document.getElementById("myTeam"))).catch(() => {});
 </script>
 </body>
 </html>

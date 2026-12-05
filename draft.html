@@ -872,16 +872,18 @@ function prospectLine(st, mode) {
   return { cells: [["PTS", f(m.pts)], ["REB", f(m.reb)], ["AST", f(m.ast)], ["STL", f(m.stl)], ["BLK", f(m.blk)]], short: `<b>${f(m.pts)}</b>p <b>${f(m.reb)}</b>r <b>${f(m.ast)}</b>a<br>${mode === "p40" ? "per 40" : `${f(st.min)} min`}` };
 }
 const needCache = new Map();
+const FIVE = fetch("/api/positions").then((r) => r.json()).then((j) => j.data?.positions || {}).catch(() => ({}));
 /** Positional need from the team's live roster: groups below a 6 guard / 6 forward / 3 center balance. */
 async function teamNeed(code) {
   if (needCache.has(code)) return needCache.get(code);
   let need = [];
   try {
-    const { data } = await client.get("roster", { team: TEAMS[code]?.espn || code });
-    const n = { G: 0, F: 0, C: 0 };
-    for (const a of data.athletes) { const g = (a.position || "F")[0]; if (n[g] != null) n[g]++; }
-    const gap = [["G", 6 - n.G, ["PG", "SG"]], ["F", 6 - n.F, ["SF", "PF"]], ["C", 3 - n.C, ["C"]]].sort((a, b) => b[1] - a[1]);
-    need = gap.filter((g, i) => i === 0 || g[1] > 0).slice(0, 2).flatMap((g) => g[2]);
+    const [{ data }, five] = await Promise.all([client.get("roster", { team: TEAMS[code]?.espn || code }), FIVE]);
+    // five-slot positions from the site-wide resolver (latest starting fives + depth charts), ESPN's G/F/C as fallback
+    const slot = { PG: 0, SG: 0, SF: 0, PF: 0, C: 0 };
+    for (const a of data.athletes) { const p = five[String(a.id)]; if (p && slot[p] != null) slot[p]++; else { const g = (a.position || "F")[0]; if (g === "G") { slot.PG += 0.5; slot.SG += 0.5; } else if (g === "C") slot.C++; else { slot.SF += 0.5; slot.PF += 0.5; } } }
+    const want = { PG: 3, SG: 3, SF: 3, PF: 3, C: 3 };
+    need = Object.keys(want).map((k) => [k, want[k] - slot[k]]).sort((a, b) => b[1] - a[1]).filter((g, i) => i === 0 || g[1] > 0).slice(0, 2).map((g) => g[0]);
   } catch {}
   needCache.set(code, need);
   return need;

@@ -864,3 +864,52 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
 - Round-by-round receipts, personal bests, the first completion and the leaderboard are saved in `arcade_history`. Share and Post to Community.
 
 **Postgres tables:** `grid_pick_counts`, `arcade_history`, `nba_players`. The JSON fallback store mirrors the same methods. Saved posts get a new `arcade` type.
+
+
+## Round 30: AI trade generator, social layer, Google sign-in, live game companion, My Team, Daily Gauntlet
+
+**AI Trade Generator** (`service/ai-trade.js`, `POST /api/ai-trade`, the ✨ AI Trade button on the Trade Machine strip)
+- **Inputs to Gemini:**
+  - Live 2026–27 rosters, resolved salaries, payroll and apron tier, and owned picks (2027–2033) for both teams.
+  - Trade restrictions from the live transactions feed. Offseason signings are locked until Dec 15, in-season signings for 3 months, and players acquired by trade in the last 60 days are left out. `override: true` lifts the restrictions.
+  - Real trade rumors involving either team.
+- **Validation:** every proposal is mapped onto real roster ids and owned picks, then run through the 2026–27 CBA engine:
+  - salary matching
+  - first and second apron rules
+  - the second-apron aggregation ban
+  - the Stepien Rule
+- **Retries:** a failure is sent back to the model with the exact errors, up to 3 retries. Only a legal deal is returned, as a Trade Machine link.
+- **Limits:** 12 AI trades per hour per user or IP.
+- **Trade rumors:** stored in the `trade_rumors` table every 2 hours from HoopsRumors, CBS and Yahoo RSS (`RUMOR_FEEDS`), HoopsHype, ESPN news, Shams and RealGM. Readable at `GET /api/trade-rumors`.
+
+**Community**
+- **Votes:** ▲/▼ on every post (`item_votes`). Upvotes stay in `likes_count`, so "Top" sorting is unchanged.
+- **Comments:** threads with one level of replies (`comments` table, target `item:<id>`). Authors can delete their own.
+- **Counter Trade / Remix Draft:** opens the deal with `?counter=<id>`. Posting from there saves `parent_id` and shows "↪ Counter".
+- **Badges:** tap a `@handle` to see their favorite team, daily arcade streak, and best HoopGrids and Deep Bench scores (`GET /api/users/:handle`).
+- **Share:** ↗ copies `/p/<id>`, a page with dynamic Open Graph and Twitter tags for iMessage, X and Discord previews that redirects to the post.
+- **Moderation** (`service/moderation.js`) for posts, comments, game threads and display names:
+  - Slurs are blocked and common profanity is masked.
+  - It rejects link-stuffing, character floods and repeated messages.
+  - Comments are rate-limited to 8 a minute and 300 a day per user.
+
+**Google sign-in** (`service/google-auth.js`)
+- Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `APP_URL`. The authorized redirect URI is `${APP_URL}/api/auth/google/callback`, and the server logs the exact URI at start-up.
+- It links accounts by Google id, then by verified email; otherwise it creates an account with a unique `@handle`, display name and avatar.
+- Without those variables the button is hidden and email sign-in works as before.
+- The profile sheet edits `@handle`, display name and favorite team.
+
+**Live game companion** (Game Center sheet)
+- A win-probability chart from ESPN's own per-play home win %.
+- Triple-Double Watch (two stats at 10+ and the third at 7+) and 40-Point Watch (30+ live) pills.
+- A live **Game Thread** (`game:<eventId>` comments) that refreshes every 12 s.
+
+**My Team and Daily Gauntlet**
+- **My Team** (signed-in users with a favorite team, at the top of Live; `GET /api/my-team`): record and seed, streak, L10, next and last game, injuries, and cap/apron status.
+- **Daily Gauntlet** (Arcade): today's HoopGrids, Deep Bench and McConnell (Mystery Player), with a combined streak and a shareable recap.
+
+**Mock Draft CPU:** team needs now come from the site-wide PG/SG/SF/PF/C resolver, not ESPN's G/F/C.
+
+**Ops**
+- `GET /api/admin/export` with header `x-admin-secret: $ADMIN_SECRET` (16+ characters) downloads users (no password hashes), posts, votes, comments, arcade history and rumors.
+- Public APIs read the warm caches. No visitor request triggers its own ESPN fetch except first views of a not-yet-cached player, game or team, and those are then cached.

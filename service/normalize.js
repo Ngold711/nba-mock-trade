@@ -209,7 +209,13 @@ export function normalizeSummary(json, { maxPlays = 60 } = {}) {
     homeAway: str(get(t, "homeAway"), ""),
     stats: Object.fromEntries(arr(get(t, "statistics")).map((x) => [str(get(x, "name")), str(get(x, "displayValue"), "")])),
   }));
-  return { game, teams, plays, linescore, teamStats, playCount: arr(get(json, "plays")).length };
+  // Win probability (ESPN's own per-play home win %), downsampled to ≤ 120 points: { p: home win 0–1, period, clock, h, a }
+  const allPlays = arr(get(json, "plays")), byPlay = new Map(allPlays.map((p) => [str(get(p, "id"), ""), p]));
+  const wpRaw = arr(get(json, "winprobability")).map((w) => { const p = byPlay.get(str(get(w, "playId"), "")); return { p: num(get(w, "homeWinPercentage"), null), period: num(get(p, "period.number"), 0), clock: str(get(p, "clock.displayValue"), ""), h: num(get(p, "homeScore"), null), a: num(get(p, "awayScore"), null) }; })
+    .filter((x) => x.p != null);
+  const step = Math.max(1, Math.ceil(wpRaw.length / 120));
+  const winProb = wpRaw.filter((_, i) => i % step === 0 || i === wpRaw.length - 1);
+  return { game, teams, plays, linescore, teamStats, winProb, playCount: allPlays.length };
 }
 
 /* ------------------------------------------------------------------ rosters */

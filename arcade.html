@@ -44,6 +44,7 @@
 <header class="bar" id="bar"></header>
 <main class="hub-page">
   <h1 class="large-title">Arcade</h1>
+  <div id="gauntlet"></div>
   <a class="feature press" href="mcconnell.html">
     <span class="feature-art mc-art" aria-hidden="true"><span class="mc-row"><i></i><i class="y"></i><i></i><i class="g"></i><i></i></span><span class="mc-row"><i class="g"></i><i class="y"></i><i class="g"></i><i class="g"></i><i class="y"></i></span><span class="mc-row"><i class="g">?</i><i class="g">?</i><i class="g">?</i><i class="g">?</i><i class="g">?</i></span></span>
     <span class="feature-body">
@@ -66,6 +67,7 @@
 <script type="module">
 import { mountShell } from "./ui/shell.js";
 mountShell({ active: "arcade" });
+import("./ui/gauntlet.js").then((m) => m.renderGauntlet(document.getElementById("gauntlet"))).catch(() => {});
 try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `🔥 Streak ${s.streak || 0} · Best ${s.maxStreak || 0}`; } catch {}
 </script>
 </body>

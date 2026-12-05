@@ -13,17 +13,18 @@ const lower = (s) => String(s || "").trim().toLowerCase();
 /** Public shape of a saved item (never exposes who liked it, only whether *you* did). */
 export function publicItem(it, viewerId = null) {
   if (!it) return null;
-  const { likedByUserIds = [], ...rest } = it;
+  const { likedByUserIds = [], votes = {}, ...rest } = it;              // never expose who voted
   return { ...rest, likedByMe: !!viewerId && likedByUserIds.includes(viewerId) };
 }
-export const publicUser = (u) => (u ? { id: u.id, username: u.username, favoriteTeam: u.favoriteTeam || null, bio: u.bio || "", createdAt: u.createdAt } : null);
+export const publicUser = (u) => (u ? { id: u.id, username: u.username, displayName: u.displayName || "", avatarUrl: u.avatarUrl || null, favoriteTeam: u.favoriteTeam || null, bio: u.bio || "", google: !!u.googleSub, createdAt: u.createdAt } : null);
+const publicComment = (c) => ({ id: c.id, target: c.target, parentId: c.parentId || null, userId: c.userId, username: c.username, body: c.deleted ? "" : c.body, deleted: !!c.deleted, createdAt: c.createdAt });
 
 export class TakenError extends Error { constructor(field) { super(`${field} taken`); this.code = "taken"; this.field = field; } }
 
 /* ------------------------------------------------------------------ JSON file */
 export function createJsonStore(file) {
-  let db = { users: [], items: [], threads: [], picks: {}, arcade: [] }, loaded = null, timer = null, writing = Promise.resolve();
-  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [] }; }).catch(() => {}));
+  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [] }, loaded = null, timer = null, writing = Promise.resolve();
+  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [] }; }).catch(() => {}));
   const flush = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -85,24 +86,35 @@ export function createJsonStore(file) {
     },
     async seedPlayers() { return 0; },                                 // JSON mode keeps player facts in player_facts.json
     async flushNow() { clearTimeout(timer); const snapshot = JSON.stringify(db); await mkdir(dirname(file), { recursive: true }); await writeFile(file, snapshot); },
-    async createUser({ username, email, passwordHash, favoriteTeam = null }) {
+    async createUser({ username, email, passwordHash, favoriteTeam = null, displayName = "", avatarUrl = null, googleSub = null }) {
       await load();
       if (db.users.some((u) => lower(u.username) === lower(username))) throw new TakenError("username");
       if (db.users.some((u) => lower(u.email) === lower(email))) throw new TakenError("email");
-      const u = { id: newId(), username, email: lower(email), passwordHash, favoriteTeam, bio: "", createdAt: new Date().toISOString() };
+      const u = { id: newId(), username, email: lower(email), passwordHash, favoriteTeam, bio: "", displayName, avatarUrl, googleSub, createdAt: new Date().toISOString() };
       db.users.push(u); flush(); return u;
     },
     async findUserByLogin(login) { await load(); const k = lower(login).replace(/^@/, ""); return db.users.find((u) => lower(u.username) === k || u.email === k) || null; },
     async getUser(id) { await load(); return db.users.find((u) => u.id === id) || null; },
+    async findUserByGoogle(sub) { await load(); return db.users.find((u) => u.googleSub === sub) || null; },
+    async findUserByEmail(email) { await load(); return db.users.find((u) => u.email === lower(email)) || null; },
+    async findUserByName(name) { await load(); return db.users.find((u) => lower(u.username) === lower(String(name).replace(/^@/, ""))) || null; },
     async updateUser(id, patch) {
       await load(); const u = db.users.find((x) => x.id === id); if (!u) return null;
       if ("favoriteTeam" in patch) { u.favoriteTeam = patch.favoriteTeam; db.items.forEach((it) => { if (it.userId === id) it.favoriteTeam = patch.favoriteTeam; }); }
       if ("bio" in patch) u.bio = patch.bio;
+      if ("displayName" in patch) u.displayName = patch.displayName;
+      if ("avatarUrl" in patch) u.avatarUrl = patch.avatarUrl;
+      if ("googleSub" in patch) u.googleSub = patch.googleSub;
+      if ("username" in patch && patch.username !== u.username) {
+        if (db.users.some((x) => x.id !== id && lower(x.username) === lower(patch.username))) throw new TakenError("username");
+        u.username = patch.username; for (const it of db.items) if (it.userId === id) it.username = patch.username;
+        for (const c of db.comments) if (c.userId === id) c.username = patch.username;
+      }
       flush(); return u;
     },
     async createItem(it) {
       await load();
-      const row = { id: newId(), likesCount: 0, likedByUserIds: [], createdAt: new Date().toISOString(), ...it };
+      const row = { id: newId(), likesCount: 0, likedByUserIds: [], downsCount: 0, votes: {}, parentId: null, createdAt: new Date().toISOString(), ...it };
       db.items.push(row); flush(); return row;
     },
     async getItem(id) { await load(); return db.items.find((x) => x.id === id) || null; },
@@ -126,6 +138,37 @@ export function createJsonStore(file) {
       await load(); const n = db.items.length; db.items = db.items.filter((x) => !(x.id === id && x.userId === userId));
       if (db.items.length !== n) { flush(); return true; } return false;
     },
+    /** Up/down vote: value 1, -1 or 0 (clear). Keeps likesCount = upvotes for the existing feed sort. */
+    async vote(id, userId, value) {
+      await load(); const it = db.items.find((x) => x.id === id && x.visibility === "public"); if (!it) return null;
+      it.votes ||= {}; if (value) it.votes[userId] = value; else delete it.votes[userId];
+      const vals = Object.entries(it.votes);
+      it.likedByUserIds = vals.filter(([, v]) => v > 0).map(([u]) => u); it.likesCount = it.likedByUserIds.length; it.downsCount = vals.filter(([, v]) => v < 0).length;
+      flush(); return { myVote: value, likesCount: it.likesCount, downsCount: it.downsCount };
+    },
+    async myVote(id, userId) { await load(); return db.items.find((x) => x.id === id)?.votes?.[userId] || 0; },
+    async myVotes(userId, ids) { await load(); const out = {}; for (const it of db.items) if (ids.includes(it.id) && it.votes?.[userId]) out[it.id] = it.votes[userId]; return out; },
+    /* ---- comments: posts ("item:<id>") and live game threads ("game:<espnId>"), one level of replies ---- */
+    async addComment({ target, parentId = null, userId, username, body }) {
+      await load(); const c = { id: newId(), target, parentId, userId, username, body, deleted: false, createdAt: new Date().toISOString() };
+      db.comments.push(c); if (db.comments.length > 100000) db.comments.splice(0, 10000); flush(); return publicComment(c);
+    },
+    async listComments(target, { limit = 300, since = null } = {}) {
+      await load(); return db.comments.filter((c) => c.target === target && (!since || c.createdAt > since)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)).slice(-limit).map(publicComment);
+    },
+    async commentCounts(targets) { await load(); const out = {}; for (const c of db.comments) if (!c.deleted && targets.includes(c.target)) out[c.target] = (out[c.target] || 0) + 1; return out; },
+    async deleteComment(id, userId) { await load(); const c = db.comments.find((x) => x.id === id && x.userId === userId); if (!c) return false; c.deleted = true; c.body = ""; flush(); return true; },
+    async recentCommentsBy(userId, sinceMs) { await load(); const t = new Date(Date.now() - sinceMs).toISOString(); return db.comments.filter((c) => c.userId === userId && c.createdAt > t).map(publicComment); },
+    async saveRumors(rows) {
+      await load(); const by = new Map(db.rumors.map((r) => [r.id, r]));
+      for (const r of rows) by.set(r.id, { ...(by.get(r.id) || {}), ...r, fetchedAt: new Date().toISOString() });
+      const cut = Date.now() - 30 * 864e5; db.rumors = [...by.values()].filter((r) => Date.parse(r.publishedAt) > cut); flush(); return rows.length;
+    },
+    async listRumors({ days = 14, limit = 400 } = {}) {
+      await load(); const cut = Date.now() - days * 864e5;
+      return db.rumors.filter((r) => Date.parse(r.publishedAt) > cut).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, limit);
+    },
+    async exportAll() { await load(); return { users: db.users.map(({ passwordHash, ...u }) => u), items: db.items, comments: db.comments, arcade: db.arcade }; },
     async toggleLike(id, userId) {
       await load(); const it = db.items.find((x) => x.id === id && x.visibility === "public"); if (!it) return null;
       const i = it.likedByUserIds.indexOf(userId);
@@ -207,11 +250,49 @@ CREATE TABLE IF NOT EXISTS nba_players (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS nba_players_name ON nba_players (lower(name));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub text;
+CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users (google_sub) WHERE google_sub IS NOT NULL;
+ALTER TABLE saved_items ADD COLUMN IF NOT EXISTS downs_count integer NOT NULL DEFAULT 0;
+ALTER TABLE saved_items ADD COLUMN IF NOT EXISTS parent_id text;
+CREATE TABLE IF NOT EXISTS item_votes (
+  item_id text NOT NULL REFERENCES saved_items(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  value smallint NOT NULL CHECK (value IN (-1, 1)),
+  PRIMARY KEY (item_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS comments (
+  id text PRIMARY KEY,
+  target text NOT NULL,
+  parent_id text,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  username text NOT NULL,
+  body text NOT NULL,
+  deleted boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS comments_target ON comments (target, created_at);
+CREATE INDEX IF NOT EXISTS comments_user ON comments (user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS trade_rumors (
+  id text PRIMARY KEY,
+  player_id text,
+  player_name text NOT NULL,
+  team text,
+  interested text[] NOT NULL DEFAULT '{}',
+  headline text NOT NULL,
+  source text,
+  url text,
+  published_at timestamptz NOT NULL,
+  fetched_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS trade_rumors_recent ON trade_rumors (published_at DESC);
 `;
-const userRow = (r) => r && { id: r.id, username: r.username, email: r.email, passwordHash: r.password_hash, favoriteTeam: r.favorite_team, bio: r.bio, createdAt: new Date(r.created_at).toISOString() };
+const userRow = (r) => r && { id: r.id, username: r.username, email: r.email, passwordHash: r.password_hash, favoriteTeam: r.favorite_team, bio: r.bio, displayName: r.display_name || "", avatarUrl: r.avatar_url || null, googleSub: r.google_sub || null, createdAt: new Date(r.created_at).toISOString() };
+const commentRow = (r) => r && publicComment({ id: r.id, target: r.target, parentId: r.parent_id, userId: r.user_id, username: r.username, body: r.body, deleted: r.deleted, createdAt: new Date(r.created_at).toISOString() });
 const itemRow = (r) => r && {
   id: r.id, userId: r.user_id, username: r.username, favoriteTeam: r.favorite_team, type: r.type, title: r.title,
-  payloadJson: r.payload_json, visibility: r.visibility, likesCount: r.likes_count, likedByUserIds: r.liked_by_user_ids || [],
+  payloadJson: r.payload_json, visibility: r.visibility, likesCount: r.likes_count, likedByUserIds: r.liked_by_user_ids || [], downsCount: r.downs_count || 0, parentId: r.parent_id || null,
   createdAt: new Date(r.created_at).toISOString(),
 };
 
@@ -286,9 +367,10 @@ export async function createPgStore(url, { Pool } = {}) {
       }
       return players.length;
     },
-    async createUser({ username, email, passwordHash, favoriteTeam = null }) {
+    async createUser({ username, email, passwordHash, favoriteTeam = null, displayName = "", avatarUrl = null, googleSub = null }) {
       try {
-        const { rows } = await q("INSERT INTO users (id, username, email, password_hash, favorite_team) VALUES ($1,$2,$3,$4,$5) RETURNING *", [newId(), username, lower(email), passwordHash, favoriteTeam]);
+        const { rows } = await q("INSERT INTO users (id, username, email, password_hash, favorite_team, display_name, avatar_url, google_sub) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",
+          [newId(), username, lower(email), passwordHash, favoriteTeam, displayName || "", avatarUrl, googleSub]);
         return userRow(rows[0]);
       } catch (e) { return taken(e); }
     },
@@ -298,19 +380,28 @@ export async function createPgStore(url, { Pool } = {}) {
       return userRow(rows[0]) || null;
     },
     async getUser(id) { const { rows } = await q("SELECT * FROM users WHERE id = $1", [id]); return userRow(rows[0]) || null; },
+    async findUserByGoogle(sub) { const { rows } = await q("SELECT * FROM users WHERE google_sub = $1", [sub]); return userRow(rows[0]) || null; },
+    async findUserByEmail(email) { const { rows } = await q("SELECT * FROM users WHERE lower(email) = $1", [lower(email)]); return userRow(rows[0]) || null; },
+    async findUserByName(name) { const { rows } = await q("SELECT * FROM users WHERE lower(username) = $1", [lower(String(name).replace(/^@/, ""))]); return userRow(rows[0]) || null; },
     async updateUser(id, patch) {
       const sets = [], vals = [id];
+      if ("displayName" in patch) { vals.push(patch.displayName); sets.push(`display_name = $${vals.length}`); }
+      if ("avatarUrl" in patch) { vals.push(patch.avatarUrl); sets.push(`avatar_url = $${vals.length}`); }
+      if ("googleSub" in patch) { vals.push(patch.googleSub); sets.push(`google_sub = $${vals.length}`); }
+      if ("username" in patch) { vals.push(patch.username); sets.push(`username = $${vals.length}`); }
       if ("favoriteTeam" in patch) { vals.push(patch.favoriteTeam); sets.push(`favorite_team = $${vals.length}`); }
       if ("bio" in patch) { vals.push(patch.bio); sets.push(`bio = $${vals.length}`); }
       if (!sets.length) return this.getUser(id);
-      const { rows } = await q(`UPDATE users SET ${sets.join(", ")} WHERE id = $1 RETURNING *`, vals);
+      let rows;
+      try { ({ rows } = await q(`UPDATE users SET ${sets.join(", ")} WHERE id = $1 RETURNING *`, vals)); } catch (e) { return taken(e); }
+      if ("username" in patch) { await q("UPDATE saved_items SET username = $2 WHERE user_id = $1", [id, patch.username]); await q("UPDATE comments SET username = $2 WHERE user_id = $1", [id, patch.username]); }
       if ("favoriteTeam" in patch) await q("UPDATE saved_items SET favorite_team = $2 WHERE user_id = $1", [id, patch.favoriteTeam]);
       return userRow(rows[0]) || null;
     },
     async createItem(it) {
       const { rows } = await q(
-        "INSERT INTO saved_items (id, user_id, username, favorite_team, type, title, payload_json, visibility) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",
-        [newId(), it.userId, it.username, it.favoriteTeam || null, it.type, it.title || "", JSON.stringify(it.payloadJson), it.visibility]);
+        "INSERT INTO saved_items (id, user_id, username, favorite_team, type, title, payload_json, visibility, parent_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *",
+        [newId(), it.userId, it.username, it.favoriteTeam || null, it.type, it.title || "", JSON.stringify(it.payloadJson), it.visibility, it.parentId || null]);
       return itemRow(rows[0]);
     },
     async getItem(id) { const { rows } = await q("SELECT * FROM saved_items WHERE id = $1", [id]); return itemRow(rows[0]) || null; },
@@ -332,6 +423,50 @@ export async function createPgStore(url, { Pool } = {}) {
       return itemRow(rows[0]) || null;
     },
     async deleteItem(id, userId) { const r = await q("DELETE FROM saved_items WHERE id = $1 AND user_id = $2", [id, userId]); return r.rowCount > 0; },
+    async vote(id, userId, value) {
+      const it = await this.getItem(id); if (!it || it.visibility !== "public") return null;
+      if (value) await q("INSERT INTO item_votes (item_id, user_id, value) VALUES ($1,$2,$3) ON CONFLICT (item_id, user_id) DO UPDATE SET value = EXCLUDED.value", [id, userId, value]);
+      else await q("DELETE FROM item_votes WHERE item_id = $1 AND user_id = $2", [id, userId]);
+      const { rows } = await q(`UPDATE saved_items s SET
+          likes_count = (SELECT count(*) FROM item_votes v WHERE v.item_id = s.id AND v.value = 1),
+          downs_count = (SELECT count(*) FROM item_votes v WHERE v.item_id = s.id AND v.value = -1),
+          liked_by_user_ids = ARRAY(SELECT user_id FROM item_votes v WHERE v.item_id = s.id AND v.value = 1)
+        WHERE id = $1 RETURNING likes_count, downs_count`, [id]);
+      return { myVote: value, likesCount: rows[0].likes_count, downsCount: rows[0].downs_count };
+    },
+    async myVote(id, userId) { const { rows } = await q("SELECT value FROM item_votes WHERE item_id = $1 AND user_id = $2", [id, userId]); return rows[0]?.value || 0; },
+    async myVotes(userId, ids) { if (!ids.length) return {}; const { rows } = await q("SELECT item_id, value FROM item_votes WHERE user_id = $1 AND item_id = ANY($2)", [userId, ids]); return Object.fromEntries(rows.map((r) => [r.item_id, r.value])); },
+    async addComment({ target, parentId = null, userId, username, body }) {
+      const { rows } = await q("INSERT INTO comments (id, target, parent_id, user_id, username, body) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *", [newId(), target, parentId, userId, username, body]);
+      return commentRow(rows[0]);
+    },
+    async listComments(target, { limit = 300, since = null } = {}) {
+      const { rows } = await q(`SELECT * FROM (SELECT * FROM comments WHERE target = $1 ${since ? "AND created_at > $3" : ""} ORDER BY created_at DESC LIMIT $2) t ORDER BY created_at`, since ? [target, limit, since] : [target, limit]);
+      return rows.map(commentRow);
+    },
+    async commentCounts(targets) {
+      if (!targets.length) return {};
+      const { rows } = await q("SELECT target, count(*)::int AS n FROM comments WHERE target = ANY($1) AND NOT deleted GROUP BY target", [targets]);
+      return Object.fromEntries(rows.map((r) => [r.target, r.n]));
+    },
+    async deleteComment(id, userId) { const r = await q("UPDATE comments SET deleted = true, body = '' WHERE id = $1 AND user_id = $2", [id, userId]); return r.rowCount > 0; },
+    async recentCommentsBy(userId, sinceMs) { const { rows } = await q("SELECT * FROM comments WHERE user_id = $1 AND created_at > now() - ($2 || ' milliseconds')::interval", [userId, String(sinceMs)]); return rows.map(commentRow); },
+    /** Upsert rumor rows (id = hash of headline + player); prune anything older than 30 days. */
+    async saveRumors(rows) {
+      for (const r of rows) await q(`INSERT INTO trade_rumors (id, player_id, player_name, team, interested, headline, source, url, published_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        ON CONFLICT (id) DO UPDATE SET fetched_at = now(), interested = EXCLUDED.interested`, [r.id, r.playerId, r.playerName, r.team, r.interested || [], r.headline, r.source, r.url, r.publishedAt]);
+      await q("DELETE FROM trade_rumors WHERE published_at < now() - interval '30 days'");
+      return rows.length;
+    },
+    async listRumors({ days = 14, limit = 400 } = {}) {
+      const { rows } = await q("SELECT * FROM trade_rumors WHERE published_at > now() - ($1 || ' days')::interval ORDER BY published_at DESC LIMIT $2", [String(days), limit]);
+      return rows.map((r) => ({ id: r.id, playerId: r.player_id, playerName: r.player_name, team: r.team, interested: r.interested, headline: r.headline, source: r.source, url: r.url, publishedAt: new Date(r.published_at).toISOString() }));
+    },
+    async exportAll() {
+      const t = async (sql) => (await q(sql)).rows;
+      return { users: await t("SELECT id, username, email, favorite_team, bio, display_name, avatar_url, google_sub, created_at FROM users"), items: await t("SELECT * FROM saved_items"),
+        votes: await t("SELECT * FROM item_votes"), comments: await t("SELECT * FROM comments"), arcade: await t("SELECT * FROM arcade_history"), rumors: await t("SELECT * FROM trade_rumors") };
+    },
     async toggleLike(id, userId) {
       // single statement: add or remove the id atomically, keep the count in step
       const { rows } = await q(`UPDATE saved_items SET

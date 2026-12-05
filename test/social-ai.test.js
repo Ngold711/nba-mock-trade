@@ -1,0 +1,91 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { clean } from "../service/moderation.js";
+import { googleConfig, googleStart, googleFinish, makeHandle } from "../service/google-auth.js";
+import { generateTrade, toTrade, tradeLocks } from "../service/ai-trade.js";
+import { createJsonStore, publicItem } from "../service/accounts-store.js";
+
+test("moderation: masks profanity, blocks spam and repeats, keeps normal talk", () => {
+  assert.deepEqual(clean("Great trade for Boston"), { ok: true, text: "Great trade for Boston" });
+  assert.equal(clean("that's shit").text, "that's s***");
+  assert.equal(clean("go to www.a.com and www.b.com").ok, false);
+  assert.equal(clean("!!!!!!!!!!!!!!!!!!").ok, false);
+  assert.equal(clean("same take", { recent: ["Same take!"] }).ok, false);
+  assert.equal(clean("x".repeat(600)).ok, false);
+  assert.equal(clean("   ").ok, false);
+});
+
+test("Google sign-in: config gate, state check, code exchange, unique handle", async () => {
+  assert.equal(googleConfig({}), null, "falls back when env vars are missing");
+  const cfg = googleConfig({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "sec", APP_URL: "https://hooptrax.com/" });
+  assert.equal(cfg.redirect, "https://hooptrax.com/api/auth/google/callback");
+  const s = googleStart(cfg, "/arcade.html");
+  assert.match(s.url, /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
+  assert.match(s.url, /redirect_uri=https%3A%2F%2Fhooptrax\.com%2Fapi%2Fauth%2Fgoogle%2Fcallback/);
+  assert.match(s.cookie, /HttpOnly/);
+  assert.equal(googleStart(cfg, "//evil.com").cookie.includes("evil"), false, "no open redirect");
+  const cookieValue = decodeURIComponent(s.cookie.split(";")[0].split("=")[1]);
+  const fake = async (url, opts) => ({ ok: true, json: async () => (url.includes("token") ? (assert.match(String(opts.body), /client_secret=sec/), { access_token: "at" }) : { sub: "g123", email: "Fan@Gmail.com", email_verified: true, name: "Jalen Fan", picture: "https://lh3.googleusercontent.com/x" }) });
+  const got = await googleFinish(cfg, { code: "c", state: s.state, cookieValue: encodeURIComponent(cookieValue) }, fake);
+  assert.deepEqual([got.profile.sub, got.profile.email, got.next], ["g123", "fan@gmail.com", "/arcade.html"]);
+  await assert.rejects(googleFinish(cfg, { code: "c", state: "forged", cookieValue: encodeURIComponent(cookieValue) }, fake), /state/);
+  const taken = new Set(["jalenfan", "jalenfan2"]);
+  assert.equal(await makeHandle(got.profile, async (h) => taken.has(h)), "jalenfan3");
+});
+
+test("AI trades: invented players and over-the-limit deals are fed back; only a CBA-legal deal is returned", async () => {
+  const cba = JSON.parse(readFileSync(new URL("../salaries_2026_27.json", import.meta.url), "utf8")).cba;
+  const ctx = [
+    { code: "SAC", name: "Kings", payroll: 160, tier: "under", holdings: {}, picks: [{ year: 2028, round: 2, origin: "SAC" }], players: [{ id: "1", name: "Star Big", salary: 40 }, { id: "2", name: "Locked Guy", salary: 5, locked: "signed 2026-07-08" }] },
+    { code: "MIL", name: "Bucks", payroll: 190, tier: "over", holdings: {}, picks: [{ year: 2029, round: 2, origin: "MIL" }], players: [{ id: "3", name: "Vet A", salary: 20 }, { id: "4", name: "Vet B", salary: 15 }, { id: "5", name: "Min Guy", salary: 2 }] },
+  ];
+  assert.match(toTrade({ moves: [{ type: "player", id: "99", from: "SAC", to: "MIL" }] }, ctx).errors[0], /not on SAC's current roster/);
+  assert.match(toTrade({ moves: [{ type: "player", id: "2", from: "SAC", to: "MIL" }] }, ctx).errors[0], /trade-restricted/);
+  const replies = [
+    JSON.stringify({ moves: [{ type: "player", id: "1", from: "SAC", to: "MIL" }, { type: "player", id: "5", from: "MIL", to: "SAC" }], summary: "too much salary" }),
+    JSON.stringify({ moves: [{ type: "player", id: "1", from: "SAC", to: "MIL" }, { type: "player", id: "3", from: "MIL", to: "SAC" }, { type: "player", id: "4", from: "MIL", to: "SAC" }], summary: "Bucks consolidate" }),
+  ];
+  const prompts = [];
+  const out = await generateTrade({ ctx, focus: { id: "1", name: "Star Big", team: "SAC" }, cba, ask: async (p) => { prompts.push(p); return replies.shift(); } });
+  assert.equal(out.ok, true);
+  assert.equal(out.attempts.length, 2);
+  assert.match(prompts[1], /FAILED the CBA check/);
+  assert.match(out.link, /^index\.html\?trade=/);
+  const fail = await generateTrade({ ctx, cba, maxRetries: 1, ask: async () => "not json" });
+  assert.equal(fail.ok, false);
+});
+
+test("trade locks: offseason signings until Dec 15, recent trades for 60 days", () => {
+  const now = new Date("2026-12-05T12:00:00Z");
+  const locks = tradeLocks([
+    { date: "2026-07-10T00:00Z", description: "Signed G Pat Guard to a 3-year contract.", category: "move" },
+    { date: "2026-11-20T00:00Z", description: "Acquired F Fresh Face from the Hawks.", category: "move" },
+    { date: "2026-08-01T00:00Z", description: "Signed G Two Way to a two-way contract.", category: "move" },
+    { date: "2026-11-30T00:00Z", description: "Rumor: Signed? Not Real might be traded", category: "rumor" },
+  ], now);
+  assert.match(locks.get("pat guard").reason, /tradable 2026-12-15/);
+  assert.ok(locks.get("fresh face"));
+  assert.equal(locks.get("two way"), undefined);
+  assert.equal(locks.size, 2);
+});
+
+test("votes + comments (JSON store): up/down counts, nested replies, soft delete, no voter ids leak", async () => {
+  const s = createJsonStore(join(mkdtempSync(join(tmpdir(), "soc-")), "a.json")); await s.init();
+  const a = await s.createUser({ username: "aa", email: "a@x.co", passwordHash: "h" }), b = await s.createUser({ username: "bb", email: "b@x.co", passwordHash: "h" });
+  const it = await s.createItem({ userId: a.id, username: "aa", type: "trade", title: "t", payloadJson: {}, visibility: "public" });
+  await s.vote(it.id, a.id, 1); const r = await s.vote(it.id, b.id, -1);
+  assert.deepEqual(r, { myVote: -1, likesCount: 1, downsCount: 1 });
+  assert.deepEqual(await s.myVotes(b.id, [it.id]), { [it.id]: -1 });
+  assert.equal("votes" in publicItem(await s.getItem(it.id)), false);
+  const c1 = await s.addComment({ target: `item:${it.id}`, userId: a.id, username: "aa", body: "first" });
+  await s.addComment({ target: `item:${it.id}`, parentId: c1.id, userId: b.id, username: "bb", body: "reply" });
+  assert.deepEqual((await s.listComments(`item:${it.id}`)).map((c) => [c.username, c.parentId === c1.id]), [["aa", false], ["bb", true]]);
+  assert.equal(await s.deleteComment(c1.id, b.id), false, "only the author deletes");
+  assert.equal(await s.deleteComment(c1.id, a.id), true);
+  assert.deepEqual(await s.commentCounts([`item:${it.id}`]), { [`item:${it.id}`]: 1 });
+  await s.updateUser(a.id, { username: "aa2", displayName: "A Two" });
+  assert.equal((await s.listComments(`item:${it.id}`))[0].username, "aa2", "handle change follows comments");
+});

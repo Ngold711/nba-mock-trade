@@ -28,7 +28,8 @@ export function parseFeed(xml) {
     const title = tag(b, "title");
     const text = [tag(b, "description"), tag(b, "summary"), tag(b, "content:encoded"), tag(b, "content")].filter(Boolean).join(" ").slice(0, 4000);
     const date = Date.parse(tag(b, "pubDate") || tag(b, "updated") || tag(b, "published") || tag(b, "dc:date")) || null;
-    if (title || text) out.push({ title, text, date });
+    const link = tag(b, "link") || (/<link\b[^>]*href="([^"]+)"/i.exec(b) || [])[1] || "";
+    if (title || text) out.push({ title, text, date, link: /^https?:\/\//.test(link.trim()) ? link.trim() : "" });
   }
   return out;
 }

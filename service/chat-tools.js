@@ -47,8 +47,8 @@ export function makeTools({ get, chatData, salaryOf }) {
     if (!list.length) {
       if (t) {                                                   // no game that day: give the team's next and last game
         const sch = await get("schedule", { team: d.league?.teams?.[t.abbr]?.id || t.abbr });
-        const ev = (sch?.games || sch?.events || []);
-        const past = ev.filter((g) => g.status?.completed).slice(-1)[0], next = ev.find((g) => !g.status?.completed);
+        const ev = [...(sch?.games || [])].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));       // normalized: state pre|in|post
+        const past = ev.filter((g) => g.state === "post").slice(-1)[0], next = ev.find((g) => g.state !== "post");
         return { date: day, team: t.name, gamesOnDate: 0, lastGame: past || null, nextGame: next || null };
       }
       return { date: day, gamesOnDate: 0, ...NONE(`no NBA games on ${day}`) };
