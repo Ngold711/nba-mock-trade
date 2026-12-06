@@ -143,3 +143,13 @@ test("AI trades: a summary naming a player who isn't in the deal is replaced by 
   assert.equal(checkedSummary("Charlotte adds Kyle Kuzma; Milwaukee gets Naz Reid.", ctx, v), "Charlotte adds Kyle Kuzma; Milwaukee gets Naz Reid.");
   assert.equal(checkedSummary("Charlotte lands Myles Turner.", ctx, v), "CHA gets Kyle Kuzma; MIL gets Naz Reid.");
 });
+
+test("Google config strips whitespace, newlines and trailing slashes from APP_URL and credentials", async () => {
+  const { googleConfig } = await import("../service/google-auth.js");
+  const cfg = googleConfig({ GOOGLE_CLIENT_ID: "  cid.apps.googleusercontent.com\n", GOOGLE_CLIENT_SECRET: "sec\r\n", APP_URL: " https://nba-mock-trade.onrender.com/\n" });
+  assert.equal(cfg.id, "cid.apps.googleusercontent.com"); assert.equal(cfg.secret, "sec");
+  assert.equal(cfg.redirect, "https://nba-mock-trade.onrender.com/api/auth/google/callback");
+  const { googleStart } = await import("../service/google-auth.js");
+  assert.doesNotMatch(googleStart(cfg).url, /%0A|%0D|%20/);
+  assert.equal(googleConfig({ GOOGLE_CLIENT_ID: " \n", GOOGLE_CLIENT_SECRET: "x", APP_URL: "https://a.b" }), null, "blank after trimming = off");
+});

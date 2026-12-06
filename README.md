@@ -992,3 +992,9 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
 - **Compression + static cache:** JSON and text assets are gzipped (`/api/league` 297 KB → 32 KB); static files are held in memory with ETags (304 on revalidation).
 - **DB warm-up:** `pg.Pool` uses `keepAlive: true`, `idleTimeoutMillis: 30000`, `connectionTimeoutMillis: 10000`, and ignores idle-client drops. `GET /api/health` runs `SELECT 1` and reports `db` and `dbMs`, so a 5-minute uptime ping keeps the service and the database warm.
 - **Tab prefetch:** once a page is idle, `ui/shell.js` prefetches the other three tabs' HTML, modulepreloads the shared modules and warms their first API calls (skipped on Save-Data / 2G).
+
+## Round 36: OAuth env hygiene, Top Performers on Live, search-first Almanac
+
+- **Google sign-in:** `APP_URL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` go through `cleanEnv()` (`.trim().replace(/\/+$/, "")`) before `redirect_uri` is built, so a pasted trailing newline (`%0A`), spaces or slash can't cause `redirect_uri_mismatch`. A value that is blank after trimming turns Google sign-in off.
+- **Live:** the League Leaders snapshot is replaced by **Today's Top Performers**: the top scoring line from every live or finished game on the day shown (ESPN game leaders, ESPN headshots), with REB/AST when the same player leads his team in them, a matchup badge with both logos (live games highlighted) and the game clock. Before tonight's tip-off it shows last night's.
+- **Almanac:** both leaderboard boxes are gone; the page is the search bar, the All / Players / Coaches / GMs / Owners / Teams filters and the four quick picks, sitting in the upper third. The orange quick-links are now pills and include **2026–27 League Leaders** (the full per-game / per-36 / totals board, moved to `ui/leaders.js`) next to All-Time Leaders, Champions & Awards, Retired Jerseys and Draft History.

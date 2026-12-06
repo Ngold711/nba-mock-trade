@@ -2,8 +2,10 @@
 // Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL (e.g. https://nba-mock-trade.onrender.com). Redirect URI: ${APP_URL}/api/auth/google/callback
 import { randomBytes } from "node:crypto";
 
+/** Env values pasted into a dashboard often carry a trailing newline or spaces ("%0A" in the redirect_uri → redirect_uri_mismatch). */
+export const cleanEnv = (v) => String(v ?? "").trim().replace(/\/+$/, "");
 export const googleConfig = (env = process.env) => {
-  const id = env.GOOGLE_CLIENT_ID, secret = env.GOOGLE_CLIENT_SECRET, app = String(env.APP_URL || "").replace(/\/+$/, "");
+  const id = cleanEnv(env.GOOGLE_CLIENT_ID), secret = cleanEnv(env.GOOGLE_CLIENT_SECRET), app = cleanEnv(env.APP_URL);
   return id && secret && /^https?:\/\//.test(app) ? { id, secret, app, redirect: `${app}/api/auth/google/callback` } : null;
 };
 export const STATE_COOKIE = "htx_oauth";

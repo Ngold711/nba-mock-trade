@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Almanac · Hooptrax</title>
-<meta name="description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
+<meta name="description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, season and career leaders, champions, awards, retired jerseys and draft history." />
 <meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Almanac · Hooptrax" />
-<meta property="og:description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
+<meta property="og:description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, season and career leaders, champions, awards, retired jerseys and draft history." />
 <meta property="og:url" content="https://nba-mock-trade.onrender.com/archive.html" />
 <meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
@@ -29,7 +29,7 @@
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Almanac · Hooptrax" />
-<meta name="twitter:description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
+<meta name="twitter:description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, season and career leaders, champions, awards, retired jerseys and draft history." />
 <meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -57,13 +57,9 @@
       <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="exec" aria-selected="false" title="General managers &amp; front-office executives">GMs</button><button type="button" role="tab" data-role="owner" aria-selected="false">Owners</button><button type="button" data-teams aria-haspopup="dialog">Teams</button>
     </div>
   </div>
-  <div class="alm-bento" id="almBento">
-    <section class="alm-card" aria-labelledby="almTopH"><div class="alm-ch"><h2 id="almTopH">Today's Top Performers</h2><small id="almTopSub" class="num"></small></div><ol class="alm-list" id="almTop"></ol></section>
-    <section class="alm-card" aria-labelledby="almAllH"><div class="alm-ch"><h2 id="almAllH">All-Time Leaders</h2><button type="button" class="alm-more" data-browse="leaders">See all ›</button></div><div class="alm-cats" id="almCats" role="tablist" aria-label="Category"></div><ol class="alm-list" id="almAll"></ol></section>
-  </div>
   <div class="arch-quick" id="archQuick"></div>
   <nav class="arch-links" aria-label="Browse the Almanac">
-    <button type="button" data-browse="leaders">All-Time Leaders</button><button type="button" data-browse="awards">Champions &amp; Awards</button><button type="button" data-browse="retired">Retired Jerseys</button><button type="button" data-browse="draft">Draft History</button>
+    <button type="button" data-browse="season">2026–27 League Leaders</button><button type="button" data-browse="leaders">All-Time Leaders</button><button type="button" data-browse="awards">Champions &amp; Awards</button><button type="button" data-browse="retired">Retired Jerseys</button><button type="button" data-browse="draft">Draft History</button>
   </nav>
   </div>
   <ul class="list enc-results ref-results" id="refResults" hidden></ul>
@@ -77,6 +73,7 @@ import { renderHistory } from "./ui/history.js";
 import { createSheet } from "./ui/motion.js";
 import { sget, sset, sdel } from "./ui/scoped.js";
 import { TEAMS } from "./ui/myteam.js";
+import { openLeagueLeaders } from "./ui/leaders.js";
 const shell = mountShell({ active: "archive" });
 const sheet = createSheet();
 const $ = (s) => document.querySelector(s);
@@ -274,44 +271,13 @@ let historyP = null;
 const historyData = () => (historyP ||= fetch("nba_history.json").then((r) => r.json()));
 /** All four sections open the same sheet (same four tabs inside), on the tab that was tapped. */
 async function browseOpen(kind) {
+  if (kind === "season") return openLeagueLeaders(sheet);
   const TITLE = { leaders: "All-Time Leaders", awards: "Champions & Awards", retired: "Retired Jerseys", draft: "Draft History" };
   if (!TITLE[kind]) return;
   sheet.open({ title: "NBA History", render(body) { body.classList.add("ref-sheet"); renderHistory(body, { history: null }); } });
   const h = await historyData(); if (sheet.isOpen) renderHistory(sheet.body, { history: h, tab: kind, cat: kind === "leaders" ? "pts" : null });
 }
 
-/* ---------- Almanac bento: Today's Top Performers (live ESPN box scores) + All-Time Leaders (nba_history.json) ---------- */
-const HS = (id) => `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${encodeURIComponent(id)}.png&w=96&h=70&scale=crop&cquality=80&location=origin`;
-const skRows = (n) => Array.from({ length: n }, () => `<li class="alm-row"><span class="sk" style="width:2.6rem;height:2.6rem;border-radius:99px"></span><span class="sk" style="height:.9rem;flex:1"></span></li>`).join("");
-$("#almTop").innerHTML = skRows(3); $("#almAll").innerHTML = skRows(5);
-const etDay = (offset) => new Date(Date.now() + offset * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
-async function topPerformers() {
-  const box = $("#almTop");
-  const lines = (sb) => (sb?.games || []).filter((g) => g.status?.state !== "pre").flatMap((g) => [g.home, g.away].map((t) => {
-    const l = (t.leaders || []).find((x) => /^pts$|points/i.test(x.category)); if (!l?.athlete) return null;
-    const opp = t === g.home ? g.away : g.home;
-    return { a: l.athlete, pts: Number(l.value) || 0, team: t, opp, live: g.status.state === "in" };
-  })).filter(Boolean);
-  try {
-    let sb = (await fetch("/api/scoreboard").then((r) => r.json())).data, rows = lines(sb), label = "Tonight";
-    if (!rows.length) { sb = (await fetch(`/api/scoreboard?date=${etDay(-1)}`).then((r) => r.json())).data; rows = lines(sb); label = "Last night"; }
-    rows.sort((x, y) => y.pts - x.pts);
-    $("#almTopSub").textContent = rows.length ? label : "";
-    box.innerHTML = rows.length ? rows.slice(0, 3).map((r, i) => `<li><button type="button" class="alm-row press" data-enc="${esc(r.a.id)}"><span class="alm-rank num">${i + 1}</span>${pdFace({ name: r.a.name, headshot: r.a.headshotSmall || HS(r.a.id) })}
-      <span class="dir-who"><b>${esc(r.a.name)}</b><small><img class="dir-badge" src="${esc(logo(r.team.abbr))}" alt="" width="16" height="16" loading="lazy" referrerpolicy="no-referrer">${esc(r.team.abbr)} vs ${esc(r.opp.abbr)}${r.live ? " · Live" : ""}</small></span>
-      <span class="alm-val num"><b>${r.pts}</b><small>PTS</small></span></button></li>`).join("") : `<li class="alm-empty">No games in the last day. Check back at tip-off.</li>`;
-  } catch { box.innerHTML = `<li class="alm-empty">Box scores are unavailable right now.</li>`; }
-}
-let almCat = "pts";
-async function allTime() {
-  const h = await historyData().catch(() => null); if (!h?.careerLeaders) { $("#almAll").innerHTML = `<li class="alm-empty">Leaders are unavailable right now.</li>`; return; }
-  const SHORT = { pts: "PTS", reb: "REB", ast: "AST", stl: "STL", blk: "BLK", tpm: "3PM" };
-  $("#almCats").innerHTML = h.careerCategories.slice(0, 4).map(([k, label]) => `<button type="button" role="tab" aria-selected="${k === almCat}" data-cat="${k}" title="${esc(label)}">${SHORT[k] || k}</button>`).join("");
-  $("#almAll").innerHTML = (h.careerLeaders[almCat] || []).slice(0, 5).map((p, i) => `<li><button type="button" class="alm-row press" data-enc="${esc(p.id)}"><span class="alm-rank num">${i + 1}</span>${pdFace({ name: p.name, headshot: HS(p.id) })}
-    <span class="dir-who"><b>${esc(p.name)}</b><small>${p.active ? "Active · " : ""}${esc(p.gp)} games</small></span><span class="alm-val num"><b>${Number(p.total).toLocaleString()}</b><small>${SHORT[almCat]}</small></span></button></li>`).join("");
-}
-$("#almCats").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { almCat = b.dataset.cat; allTime(); } });
-topPerformers(); allTime();
 /* Teams pill: all 30 franchises, each opens the team hub */
 document.querySelector("[data-teams]").addEventListener("click", () => sheet.open({ title: "Teams", render(body) {
   body.innerHTML = `<div class="alm-teams">${Object.entries(TEAMS).map(([c, n]) => `<button type="button" class="alm-team press" data-team="${c}"><img src="${esc(logo(c))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer"><small>${esc(n)}</small></button>`).join("")}</div>`;

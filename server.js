@@ -868,7 +868,7 @@ async function readJson(req, res, max = 64 * 1024) {
 }
 const noStore = (res) => res.setHeader("cache-control", "no-store");
 
-import { googleConfig, googleStart, googleFinish, makeHandle, STATE_COOKIE } from "./service/google-auth.js";
+import { googleConfig, googleStart, googleFinish, makeHandle, STATE_COOKIE, cleanEnv } from "./service/google-auth.js";
 /** Continue with Google: /api/auth/google (start) and /api/auth/google/callback. Falls back gracefully when unset. */
 async function googleRoute(req, res, m, q) {
   noStore(res);
@@ -1081,7 +1081,7 @@ async function sharePostRoute(req, res, m) {
   const desc = !ok ? "Live NBA scores, trade machine, mock drafts and arcade games." : it.type === "trade" ? `${(p.lines || []).map((l) => `${l.team} gets ${(l.gets || []).join(", ")}`).join(" · ")}`.slice(0, 200)
     : it.type === "draft" ? `${p.year} mock draft: ${(p.board || []).slice(0, 3).map((b) => `${b.pick}. ${b.name}`).join(", ")}` : it.type === "arcade" ? `${p.scoreText || p.score} · ${p.label || ""}` : `${p.category || ""} tier list by @${it.username}`;
   const dest = ok ? (it.type === "trade" ? `/index.html?trade=${encodeURIComponent(p.trade || "")}` : it.type === "draft" ? `/draft.html?item=${it.id}` : it.type === "tierlist" ? `/tierlist.html?item=${it.id}` : `/live.html#feed`) : "/live.html#feed";
-  const base = String(process.env.APP_URL || "https://nba-mock-trade.onrender.com").replace(/\/+$/, "");
+  const base = cleanEnv(process.env.APP_URL) || "https://nba-mock-trade.onrender.com";
   res.writeHead(ok ? 200 : 404, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" });
   return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Hooptrax"><meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}">
