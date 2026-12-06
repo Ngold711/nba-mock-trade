@@ -962,3 +962,6 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
   - A Detective Trax hero card for Mystery Player (McConnell).
   - Color-blocked tiles: cream, navy, orange and green.
 - **Player photos.** All photos are real NBA.com or ESPN headshots. When one is missing, the fallback is a team-colored circle with the player's initials.
+- **Home Screen icons (iOS/Android).** `public/apple-touch-icon.png` (180×180, opaque), `public/icon-192.png` and `public/icon-512.png` are static PNGs (green court squircle, cream H, orange ball) built by `scripts/build-brand-icons.mjs`. The server also serves them from the site root (`/apple-touch-icon.png`, `/apple-touch-icon-precomposed.png`, `/icon-192.png`, `/icon-512.png`), which is where iOS looks for them. Every page links `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3">`, and the manifest lists only root-path PNGs. `test/brand.test.js` checks the sizes and links.
+- **Header favorite-team button.** It shows your team's logo (from your profile, or a guest's My Team pick) and opens that team's page. With no team chosen, it opens the 30-team picker.
+- **Arcade hero.** Detective Trax's card leads with Mystery Player and also links Zoom In and Deep Bench.

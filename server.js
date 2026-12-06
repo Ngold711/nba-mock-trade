@@ -1575,6 +1575,13 @@ async function serveStatic(req, res, pathname) {
     const d = await chatData().catch(() => null);
     if (d?.history) { res.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=300" }); return res.end(JSON.stringify(withNbaIds(d.history, await loadAllPlayers()))); }
   }
+  // Home Screen / PWA icons live in public/ but are also served from the root, where iOS Safari looks for them
+  const ROOT_ICON = { "/apple-touch-icon.png": 1, "/apple-touch-icon-precomposed.png": "apple-touch-icon.png", "/icon-192.png": 1, "/icon-512.png": 1, "/icon-maskable-512.png": 1, "/favicon-32.png": 1 };
+  if (ROOT_ICON[pathname]) {
+    const name = ROOT_ICON[pathname] === 1 ? pathname.slice(1) : ROOT_ICON[pathname];
+    try { const buf = await readFile(join(ROOT, "public", name)); res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }); return res.end(buf); }
+    catch { res.writeHead(404); return res.end("Not found"); }
+  }
   const rel = pathname === "/" ? "/index.html" : pathname;
   const file = normPath(join(ROOT, decodeURIComponent(rel)));
   if (!file.startsWith(ROOT) || file.slice(ROOT.length).split(sep).some((p) => p.startsWith(".") || p === "node_modules" || p === "test" || p === "data") || !TYPES[extname(file)] || DENY.has(file.slice(ROOT.length).replace(/^[\\/]/, ""))) {

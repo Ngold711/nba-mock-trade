@@ -1,5 +1,5 @@
 {
- "name": "Hooptrax — Live NBA Trade Machine & Draft Hub",
+ "name": "Hooptrax \u2014 Live NBA Trade Machine & Draft Hub",
  "short_name": "Hooptrax",
  "description": "Live NBA trade machine, 3-2-1 lottery simulator, mock drafts, awards and live scores.",
  "id": "/",
@@ -11,23 +11,25 @@
  "theme_color": "#1B4332",
  "icons": [
   {
-   "src": "/public/icon-192.png",
+   "src": "/icon-192.png?v=3",
    "sizes": "192x192",
-   "type": "image/png"
+   "type": "image/png",
+   "purpose": "any"
   },
   {
-   "src": "/public/icon-512.png",
+   "src": "/icon-512.png?v=3",
    "sizes": "512x512",
-   "type": "image/png"
+   "type": "image/png",
+   "purpose": "any"
   },
   {
-   "src": "/public/icon-maskable-512.png",
+   "src": "/icon-maskable-512.png?v=3",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
   },
   {
-   "src": "/public/apple-touch-icon.png",
+   "src": "/apple-touch-icon.png?v=3",
    "sizes": "180x180",
    "type": "image/png"
   }
@@ -38,8 +40,9 @@
    "url": "/index.html",
    "icons": [
     {
-     "src": "/public/icon-192.png",
-     "sizes": "192x192"
+     "src": "/icon-192.png?v=3",
+     "sizes": "192x192",
+     "type": "image/png"
     }
    ]
   },
@@ -48,8 +51,9 @@
    "url": "/live.html",
    "icons": [
     {
-     "src": "/public/icon-192.png",
-     "sizes": "192x192"
+     "src": "/icon-192.png?v=3",
+     "sizes": "192x192",
+     "type": "image/png"
     }
    ]
   },
@@ -58,8 +62,9 @@
    "url": "/draft.html",
    "icons": [
     {
-     "src": "/public/icon-192.png",
-     "sizes": "192x192"
+     "src": "/icon-192.png?v=3",
+     "sizes": "192x192",
+     "type": "image/png"
     }
    ]
   }

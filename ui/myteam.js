@@ -10,7 +10,7 @@ export const TEAMS = { ATL: "Atlanta Hawks", BOS: "Boston Celtics", BKN: "Brookl
   PHX: "Phoenix Suns", POR: "Portland Trail Blazers", SAC: "Sacramento Kings", SAS: "San Antonio Spurs", TOR: "Toronto Raptors", UTA: "Utah Jazz", WAS: "Washington Wizards" };
 const LS_KEY = "htx:myteam";
 const lsGet = () => { try { return localStorage.getItem(LS_KEY) || ""; } catch { return ""; } };
-const lsSet = (v) => { try { v ? localStorage.setItem(LS_KEY, v) : localStorage.removeItem(LS_KEY); } catch {} };
+const lsSet = (v) => { try { v ? localStorage.setItem(LS_KEY, v) : localStorage.removeItem(LS_KEY); } catch {} dispatchEvent(new Event("htx:myteam")); };
 const ord = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
 
 const TILE = {

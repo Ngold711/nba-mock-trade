@@ -1597,3 +1597,14 @@ body { font-variant-numeric: tabular-nums; }
 .alm-card, .alm-teams { text-align: left; }
 .archive.is-hero .alm-hero .arch-sub { white-space: normal; margin-bottom: 0; }
 .hub-page h2.large-title, .live-hub h2.large-title { font-family: var(--display); font-style: italic; font-weight: 900; letter-spacing: -0.03em; }
+
+/* Header favorite-team button */
+.fav-btn { border: 0; background: var(--fill); border-radius: 999px; width: 2.25rem; height: 2.25rem; display: grid; place-items: center; cursor: pointer; color: var(--leather, #D95D24); flex: none; padding: 0; overflow: hidden; }
+.fav-btn svg { width: 1.1rem; height: 1.1rem; } .fav-btn img { width: 1.55rem; height: 1.55rem; object-fit: contain; }
+.fav-btn:hover { background: var(--fill-strong); }
+@media (max-width: 520px) { .app-bar .bar-right .fav-btn { width: 2rem; height: 2rem; min-width: 2rem; } .fav-btn img { width: 1.35rem; height: 1.35rem; } }
+@media (max-width: 400px) { .app-bar .bar-right { gap: 0.2rem; } .app-bar .bar-right > button, .app-bar .bar-right .fav-btn { width: 1.85rem !important; height: 1.85rem !important; min-width: 1.85rem !important; } .app-bar .brand-rule { display: none; } }
+
+.ax-hero .hw-cta { text-decoration: none; }
+.ax-cases { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.4rem; max-width: 62%; }
+.ax-cases a { padding: 0.3rem 0.7rem; border-radius: 99px; background: rgba(246,243,235,.12); box-shadow: inset 0 0 0 1px rgba(246,243,235,.22); color: #F6F3EB; font-size: 0.75rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
