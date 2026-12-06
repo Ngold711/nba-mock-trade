@@ -114,7 +114,7 @@ export async function renderReceipt({ teams, status = "legal", date = new Date()
   x.fillStyle = C.hair; x.fillRect(PAD, fy - 24, W - PAD * 2, 1);
   if (logo) x.drawImage(logo, PAD, fy - 4, 40, 40);
   x.font = `600 22px ${SANS}`; x.fillStyle = C.sub;
-  x.fillText("Built on Hooptrax.com • Live NBA Trade Machine & Draft Hub", PAD + 56, fy + 24);
+  x.fillText("Built on Hooptrax • nba-mock-trade.onrender.com • Live NBA Trade Machine & Draft Hub", PAD + 56, fy + 24);
   x.font = `500 16px ${MONO}`; x.fillStyle = C.dim; x.textAlign = "right"; x.fillText("2026–27 · salaries: ESPN", W - PAD, fy + 24); x.textAlign = "left";
   return canvas;
 }

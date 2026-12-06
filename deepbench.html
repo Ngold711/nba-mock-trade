@@ -22,15 +22,15 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Shot Clock: Deep Bench · Hooptrax" />
 <meta property="og:description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
-<meta property="og:url" content="https://hooptrax.com/deepbench.html" />
-<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/deepbench.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Shot Clock: Deep Bench · Hooptrax" />
 <meta name="twitter:description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
-<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -133,7 +133,7 @@ function summary(res) {
     <ol class="db-receipts">${res.receipts.map((r) => `<li><small>${esc(r.text)}</small><span>${esc(r.player || "—")}</span><b class="num">+${r.points}</b></li>`).join("")}</ol>
     <div class="tl-actions"><button class="g-cta ghost press" type="button" id="share">Share</button><button class="g-cta ghost press" type="button" id="board">Leaderboard</button><button class="g-cta press" type="button" id="postIt">Post</button></div>
     ${res.mode !== "daily" ? `<button class="g-cta press" type="button" id="again">New run</button>` : `<p class="g-note">New daily challenge at midnight ET. Try Unlimited or a Chapter meanwhile.</p>`}`;
-  $("#share").onclick = async () => { const t = `Shot Clock: Deep Bench · ${label}\n${res.score}/700 ${icons}\nHooptrax.com/deepbench`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
+  $("#share").onclick = async () => { const t = `Shot Clock: Deep Bench · ${label}\n${res.score}/700 ${icons}\nnba-mock-trade.onrender.com/deepbench.html`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
   $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Deep Bench ${label}: ${res.score}/700`, payload: { game: "deepbench", score: res.score, scoreText: `${res.score}/700`, label, lines: [icons, ...res.receipts.map((r) => `${r.points.toString().padStart(3)} · ${r.player || "—"}`)] } }) });
   $("#board").onclick = async () => { const rows = (await fetch(`/api/arcade/leaderboard?game=deepbench&seed=${encodeURIComponent(RUN.seed)}`).then((r) => r.json())).data || [];
     $("#stage").insertAdjacentHTML("beforeend", `<ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || `<li class="tl-empty">No scores yet for this run. Sign in to post yours.</li>`}</ol>`); };

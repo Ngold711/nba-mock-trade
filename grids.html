@@ -22,15 +22,15 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="HoopGrids · Hooptrax" />
 <meta property="og:description" content="HoopGrids: a 3×3 NBA grid with live pick rarity, hint and reverse modes, daily archive and leaderboard. Every NBA player since 1946." />
-<meta property="og:url" content="https://hooptrax.com/grids.html" />
-<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/grids.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="HoopGrids · Hooptrax" />
 <meta name="twitter:description" content="HoopGrids: a 3×3 NBA grid with live pick rarity, hint and reverse modes, daily archive and leaderboard. Every NBA player since 1946." />
-<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -121,7 +121,7 @@ async function finish() {
   $("#after").innerHTML = `<section class="card gr-end"><b>${filled}/9 · Rarity ${rar}</b><pre class="gr-emoji">${emoji}</pre>
     <div class="tl-actions"><button class="g-cta ghost press" type="button" id="answers">Answers</button><button class="g-cta ghost press" type="button" id="share">Share</button><button class="g-cta press" type="button" id="postIt">Post to Community</button></div>
     ${src === "random" ? `<button class="g-cta press" type="button" id="again">New grid</button>` : ""}<div id="ansBox"></div></section>`;
-  $("#share").onclick = async () => { const t = `HoopGrids ${label}\n${filled}/9 · Rarity ${rar}\n${emoji}\nHooptrax.com/grids`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
+  $("#share").onclick = async () => { const t = `HoopGrids ${label}\n${filled}/9 · Rarity ${rar}\n${emoji}\nnba-mock-trade.onrender.com/grids.html`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
   $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `HoopGrids ${label}: rarity ${rar}`, payload: { game: "grid", score: rar, scoreText: `${filled}/9 · ${rar}`, label, lines: emoji.split("\n") } }) });
   $("#answers").onclick = async () => {
     const a = (await fetch(`/api/arcade/grid-answers?seed=${encodeURIComponent(G.seed)}`).then((r) => r.json())).data;

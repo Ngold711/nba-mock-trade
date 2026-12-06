@@ -452,7 +452,7 @@ async function chatRoute(req, res) {
 import { parseFeed, parseEspnNews, playerMatcher, countMentions, rankRumors, createTradeCounter, TRADE_WORDS, RUMOR_WINDOW_MS } from "./service/trending.js";
 const HOOPSHYPE_FEEDS = (process.env.HOOPSHYPE_FEEDS || "https://hoopshype.com/rumors/feed/,https://hoopshype.com/feed/").split(",").map((x) => x.trim()).filter(Boolean);
 const ESPN_NEWS = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=100";
-const FEED_UA = "Hooptrax/1.0 (+https://hooptrax.com)";
+const FEED_UA = "Hooptrax/1.0 (+https://nba-mock-trade.onrender.com)";
 const ADDS_FILE = join(ROOT, "data", "trade-adds.json");
 const tradeAdds = createTradeCounter();
 try { tradeAdds.load(JSON.parse(await readFile(ADDS_FILE, "utf8"))); } catch {}
@@ -1032,7 +1032,7 @@ async function sharePostRoute(req, res, m) {
   const desc = !ok ? "Live NBA scores, trade machine, mock drafts and arcade games." : it.type === "trade" ? `${(p.lines || []).map((l) => `${l.team} gets ${(l.gets || []).join(", ")}`).join(" · ")}`.slice(0, 200)
     : it.type === "draft" ? `${p.year} mock draft: ${(p.board || []).slice(0, 3).map((b) => `${b.pick}. ${b.name}`).join(", ")}` : it.type === "arcade" ? `${p.scoreText || p.score} · ${p.label || ""}` : `${p.category || ""} tier list by @${it.username}`;
   const dest = ok ? (it.type === "trade" ? `/index.html?trade=${encodeURIComponent(p.trade || "")}` : it.type === "draft" ? `/draft.html?item=${it.id}` : it.type === "tierlist" ? `/tierlist.html?item=${it.id}` : `/live.html#feed`) : "/live.html#feed";
-  const base = String(process.env.APP_URL || "https://hooptrax.com").replace(/\/+$/, "");
+  const base = String(process.env.APP_URL || "https://nba-mock-trade.onrender.com").replace(/\/+$/, "");
   res.writeHead(ok ? 200 : 404, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" });
   return res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${esc(desc)}"><meta property="og:site_name" content="Hooptrax"><meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}">

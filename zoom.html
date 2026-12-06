@@ -22,15 +22,15 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Zoom In · Hooptrax" />
 <meta property="og:description" content="Zoom In: name the NBA player from a 4.5x close-up of his headshot. Each miss zooms out. Daily, unlimited streak and a 600+ player deep pool." />
-<meta property="og:url" content="https://hooptrax.com/zoom.html" />
-<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/zoom.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Zoom In · Hooptrax" />
 <meta name="twitter:description" content="Zoom In: name the NBA player from a 4.5x close-up of his headshot. Each miss zooms out. Daily, unlimited streak and a 600+ player deep pool." />
-<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -131,7 +131,7 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#zplay")) { document.querySelector('[data-zmode="unlimited"]').click(); return; }
   if (e.target.closest("#zshare")) {
     const x = mode === "daily" ? LS.get(dayKey(), null) : null;
-    const t = `Hooptrax Zoom In${x ? ` ${x.date}` : ""}${deep ? " · Deep Pool" : ""}\n${document.querySelector(".zm-tiles")?.textContent || ""}${mode === "unlimited" ? `\nStreak ${streak}` : ""}\nHooptrax.com/zoom`;
+    const t = `Hooptrax Zoom In${x ? ` ${x.date}` : ""}${deep ? " · Deep Pool" : ""}\n${document.querySelector(".zm-tiles")?.textContent || ""}${mode === "unlimited" ? `\nStreak ${streak}` : ""}\nnba-mock-trade.onrender.com/zoom.html`;
     try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); shell.toast?.("Copied"); } } catch {}
   }
 });

@@ -37,7 +37,7 @@ export function renderGauntlet(el) {
     <div class="gx-grid">${tile("grids.html", "HoopGrids", s.grids)}${tile("deepbench.html", "Deep Bench", s.deep)}${tile("mcconnell.html", "NBA Wordle", s.mc)}</div>
     ${done === 3 ? `<button class="btn ghost press gx-share" type="button">Share today's recap</button>` : ""}</section>`;
   el.querySelector(".gx-share")?.addEventListener("click", async () => {
-    const t = `Hooptrax Daily Gauntlet ${date} ✅✅✅\nHoopGrids ${s.grids.label}\nDeep Bench ${s.deep.label}\nNBA Wordle ${s.mc.label}\n🔥 ${streak}-day streak · Hooptrax.com`;
+    const t = `Hooptrax Daily Gauntlet ${date} ✅✅✅\nHoopGrids ${s.grids.label}\nDeep Bench ${s.deep.label}\nNBA Wordle ${s.mc.label}\n🔥 ${streak}-day streak · nba-mock-trade.onrender.com`;
     try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); el.querySelector(".gx-share").textContent = "Copied!"; } } catch {}
   });
 }

@@ -22,15 +22,15 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="NBA Wordle — Daily NBA Player Guessing Game · Hooptrax" />
 <meta property="og:description" content="Guess the mystery NBA player in eight tries. A new player every day, plus unlimited mode." />
-<meta property="og:url" content="https://hooptrax.com/mcconnell.html" />
-<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/mcconnell.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="NBA Wordle — Daily NBA Player Guessing Game · Hooptrax" />
 <meta name="twitter:description" content="Guess the mystery NBA player in eight tries. A new player every day, plus unlimited mode." />
-<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -306,7 +306,7 @@ function showResults() {
   const look = teamLook(m.team);
   const st = stats[m.id];
   const results = state.guesses.map((id) => compare(byId[id], m));
-  const text = shareText({ results, won: state.won, game: mode === "daily" ? game : null, url: "Hooptrax.com/mcconnell" });   // brand watermark on the shared grid
+  const text = shareText({ results, won: state.won, game: mode === "daily" ? game : null, url: "nba-mock-trade.onrender.com/mcconnell.html" });   // brand watermark on the shared grid
   const s = mode === "daily" ? store.get("mc:stats", emptyStats()) : null;
   const u = mode === "unlimited" ? store.get("mc:unlStats", { played: 0, wins: 0 }) : null;
   sheet.open({

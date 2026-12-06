@@ -1,5 +1,5 @@
 // "Continue with Google": OAuth 2.0 authorization-code flow, no extra dependencies.
-// Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL (e.g. https://hooptrax.com). Redirect URI: ${APP_URL}/api/auth/google/callback
+// Env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, APP_URL (e.g. https://nba-mock-trade.onrender.com). Redirect URI: ${APP_URL}/api/auth/google/callback
 import { randomBytes } from "node:crypto";
 
 export const googleConfig = (env = process.env) => {

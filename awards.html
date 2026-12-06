@@ -22,15 +22,15 @@
 <meta property="og:type" content="website" />
 <meta property="og:title" content="All-Star Voting, NBA Awards, and 2K27 Ratings · Hooptrax" />
 <meta property="og:description" content="Live All-Star rosters, MVP and award ladders, All-NBA teams and the 65-game rule, built on ESPN stats." />
-<meta property="og:url" content="https://hooptrax.com/awards.html" />
-<meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/awards.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="All-Star Voting, NBA Awards, and 2K27 Ratings · Hooptrax" />
 <meta name="twitter:description" content="Live All-Star rosters, MVP and award ladders, All-NBA teams and the 65-game rule, built on ESPN stats." />
-<meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
@@ -657,7 +657,7 @@ async function ballotCanvas() {
   if (logo) g.drawImage(logo, 56, H - 112, 56, 56);
   g.font = font(800, 36); g.fillStyle = "#FFFFFF"; g.fillText("Hoop", 124, H - 70);
   const hw = g.measureText("Hoop").width; g.fillStyle = "#D95D24"; g.fillText("trax", 124 + hw - 1, H - 70);
-  g.fillStyle = "#94A3B8"; g.font = mono(500, 20); g.textAlign = "right"; g.fillText("Hooptrax.com · stats: ESPN", W - 56, H - 74); g.textAlign = "left";
+  g.fillStyle = "#94A3B8"; g.font = mono(500, 20); g.textAlign = "right"; g.fillText("nba-mock-trade.onrender.com · stats: ESPN", W - 56, H - 74); g.textAlign = "left";
   return cv;
 }
 $("#viewBallot").addEventListener("click", async () => {

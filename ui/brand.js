@@ -4,8 +4,8 @@
 // same markup works on cream, navy and forest-green surfaces:
 //   --logo-h (letter), --logo-edge (letter outline), --logo-ball, --logo-seam, --logo-t1/t2/t3 (tracks).
 
-export const SITE = "Hooptrax.com";
-export const SITE_URL = "https://hooptrax.com";
+export const SITE = "Hooptrax";
+export const SITE_URL = "https://nba-mock-trade.onrender.com";
 
 let uid = 0;
 /** Emblem artwork (viewBox 0 0 112 64). `fixed` bakes in colors (for PNG/canvas exports where CSS vars don't exist). */
@@ -44,11 +44,11 @@ export const wordmark = () => `<span class="htx-word"><span class="hoop">Hoop</s
 /** <HooptraxLogo /> — emblem + wordmark lockup. */
 export const HooptraxLogo = ({ cls = "htx-logo" } = {}) => `<span class="${cls}">${logoMark("htx-logo-mark")}${wordmark()}</span>`;
 
-/** <HooptraxWatermark /> — [Icon] Hooptrax.com */
+/** <HooptraxWatermark /> — [Icon] Hooptrax */
 export function HooptraxWatermark({ link = true } = {}) {
   const inner = `${logoMark("htx-wm-mark")}<span>${SITE}</span>`;
   return link
-    ? `<a class="htx-wm" href="${SITE_URL}" target="_blank" rel="noopener" aria-label="Hooptrax.com">${inner}</a>`
+    ? `<a class="htx-wm" href="${SITE_URL}" target="_blank" rel="noopener" aria-label="Hooptrax (opens nba-mock-trade.onrender.com)">${inner}</a>`
     : `<span class="htx-wm">${inner}</span>`;
 }
 

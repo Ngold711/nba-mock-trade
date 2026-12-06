@@ -20,11 +20,11 @@ test("moderation: masks profanity, blocks spam and repeats, keeps normal talk", 
 
 test("Google sign-in: config gate, state check, code exchange, unique handle", async () => {
   assert.equal(googleConfig({}), null, "falls back when env vars are missing");
-  const cfg = googleConfig({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "sec", APP_URL: "https://hooptrax.com/" });
-  assert.equal(cfg.redirect, "https://hooptrax.com/api/auth/google/callback");
+  const cfg = googleConfig({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "sec", APP_URL: "https://nba-mock-trade.onrender.com/" });
+  assert.equal(cfg.redirect, "https://nba-mock-trade.onrender.com/api/auth/google/callback");
   const s = googleStart(cfg, "/arcade.html");
   assert.match(s.url, /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
-  assert.match(s.url, /redirect_uri=https%3A%2F%2Fhooptrax\.com%2Fapi%2Fauth%2Fgoogle%2Fcallback/);
+  assert.match(s.url, /redirect_uri=https%3A%2F%2Fnba-mock-trade\.onrender\.com%2Fapi%2Fauth%2Fgoogle%2Fcallback/);
   assert.match(s.cookie, /HttpOnly/);
   assert.equal(googleStart(cfg, "//evil.com").cookie.includes("evil"), false, "no open redirect");
   const cookieValue = decodeURIComponent(s.cookie.split(";")[0].split("=")[1]);

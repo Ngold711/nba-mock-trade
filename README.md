@@ -973,3 +973,7 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
 - **✨ AI Trade Generator:** build around any player or any team; four types (Contender Role-Player Upgrade, Star Blockbuster, Salary Dump / Apron Relief, Multi-Team with 3 or 4 teams). Archetype rules go into the prompt and are re-checked after the CBA check inside the same 3-retry budget. Auto-chosen partners skip second-apron teams. `GET /api/ai-trade/players` feeds the search box. Summaries naming a player who isn't in the deal are replaced.
 - **NBA Wordle:** "Mystery Player"/McConnell titles renamed to NBA Wordle; it has its own featured hero at the top of Arcade with a clue-grid preview (colors only, no answer).
 - **Card previews (`ui/previews.js`):** every Arcade and GM Lab card shows a mini UI render with real data: HoopGrids (today's headers + your solved cells and rarity), Zoom In (4.5× crop), Whose Kicks?, Who He Play For? (masked card + 10s clock), Deep Bench (round card, 25s ring, 100 PT HIDDEN GEM), Tier List (real headshots), Higher or Lower, Trade Machine (salaries + green CAP LEGAL pill), Lottery (top-4 live odds) and All-Star (top 5 by 2K27 OVR, labeled as such).
+
+## Round 33b: live URL
+
+- Until a custom domain exists, every absolute link (canonical, `og:url`, `og:image`, share text, watermark link, Google OAuth default `APP_URL`, feed user agent) points at `https://nba-mock-trade.onrender.com`. Watermarks read "Hooptrax".

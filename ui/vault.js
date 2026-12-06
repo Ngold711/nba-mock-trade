@@ -368,7 +368,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
     }
     x.textAlign = "left";
     if (logo) x.drawImage(logo, 60, H - 84, 40, 40);
-    x.font = `600 22px ${SANS}`; x.fillStyle = "rgba(203,213,225,.74)"; x.fillText("Built on Hooptrax.com • Player Comparison", 112, H - 56);
+    x.font = `600 22px ${SANS}`; x.fillStyle = "rgba(203,213,225,.74)"; x.fillText("Built on Hooptrax • nba-mock-trade.onrender.com • Player Comparison", 112, H - 56);
     x.font = `500 15px ${MONO}`; x.fillStyle = "rgba(148,163,184,.6)"; x.textAlign = "right"; x.fillText("stats: ESPN · 2K27 OVR (est. where noted)", W - 60, H - 56);
     return c;
   }
