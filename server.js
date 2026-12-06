@@ -73,7 +73,7 @@ async function resolveTeam(input) {
 const RCACHE = new Map();               // key → { at, ttl, body: Buffer, gz: Buffer|null }
 const SEC = 1000;
 const RCACHE_RULES = [
-  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
+  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
   [/^\/api\/(standings|players|team-stats|sos|lineups|starters|positions|league|teams|coaches|starts)$/, 5 * 60 * SEC],
   [/^\/api\/(injuries|news|transactions)$/, 2 * 60 * SEC],
   [/^\/api\/(2k27-ratings|2k-ratings|alltime-positions|sneakers|front-offices)$/, 10 * 60 * SEC],
@@ -1335,6 +1335,59 @@ async function playerFullRoute(req, res, m) {
   return json(res, 200, { data: profile });
 }
 
+
+/* ---------------- Standings hub: Regular Season / NBA Cup / Playoffs (+ brackets) from ESPN scoreboard days ---------------- */
+import { slimEvent, phaseFor, cupFromGames, postseasonFromGames, seedsFor, projectedBracket } from "./service/standings-hub.js";
+const ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
+const sbDays = new Map();     // YYYYMMDD → { at, games, settled } (a day whose games are all final is never refetched)
+const ymd = (d) => d.toISOString().slice(0, 10).replaceAll("-", "");
+async function espnDay(day) {
+  const c = sbDays.get(day);
+  if (c && (c.settled || Date.now() - c.at < 60e3)) return c.games;
+  try {
+    const j = await fetch(`${ESPN_SB}?dates=${day}`, { signal: AbortSignal.timeout(8000) }).then((r) => { if (!r.ok) throw new Error(`ESPN ${r.status}`); return r.json(); });
+    const games = (j.events || []).map(slimEvent);
+    const past = day < ymd(new Date(Date.now() - 864e5));
+    sbDays.set(day, { at: Date.now(), games, settled: past && games.every((g) => g.state === "post") });
+    if (sbDays.size > 800) sbDays.delete(sbDays.keys().next().value);
+    return games;
+  } catch (e) { if (c) return c.games; throw e; }
+}
+async function espnRange(from, to) {
+  const days = []; for (let d = new Date(`${from.slice(0, 4)}-${from.slice(4, 6)}-${from.slice(6)}T12:00:00Z`); ymd(d) <= to; d = new Date(+d + 864e5)) days.push(ymd(d));
+  const out = []; let i = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => { while (i < days.length) { const d = days[i++]; out.push(...(await espnDay(d).catch(() => []))); } }));
+  return out;
+}
+let sbToday = { at: 0, j: null };
+async function espnToday() {
+  if (sbToday.j && Date.now() - sbToday.at < 60e3) return sbToday.j;
+  const j = await fetch(ESPN_SB, { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+  sbToday = { at: Date.now(), j }; return j;
+}
+/** GET /api/standings-hub[?season=last] → { phase, season, regular, cup, playoffs } */
+async function standingsHubRoute(req, res, m, q) {
+  const last = q.get("season") === "last";
+  const today = await espnToday();
+  const L = today.leagues?.[0] || {}, Y = Number(L.season?.year) || new Date().getFullYear() + 1;
+  const cal = (L.calendar || []).map((d) => (typeof d === "string" ? d : d?.startDate)).filter(Boolean).sort();
+  const lastRegular = cal.at(-1) || `${Y}-04-12T07:00Z`, seasonEnd = L.season?.endDate || `${Y}-06-26T06:59Z`;
+  const now = new Date(), nowYmd = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
+  const phase = phaseFor({ todayGames: (today.events || []).map(slimEvent), now, lastRegularDate: lastRegular, seasonEnd });
+  const year = last ? Y - 1 : Y;
+  const standings = (await store.get("standings", last ? { season: String(Y - 1) } : {}).catch(() => null))?.data || null;
+  const confOf = new Map(); for (const c of standings?.conferences || []) for (const t of c.teams) confOf.set(t.team.abbr, /east/i.test(c.name) ? "East" : "West");
+  // NBA Cup: group play through the championship lives between late October and mid-December of the season's first year
+  const cupGames = await espnRange(`${year - 1}1024`, `${year - 1}1220`);
+  const cup = cupFromGames(cupGames, (a) => confOf.get(a));
+  // Playoffs: real games once the postseason has started (through a few days ahead for next-game times), else projected
+  const psFrom = ymd(new Date(+new Date(lastRegular) + 864e5));
+  const psStarted = last || nowYmd >= psFrom.replace(/^\d{4}/, String(year));
+  const psTo = last ? `${year}0625` : ymd(new Date(Math.min(Date.now() + 4 * 864e5, +new Date(seasonEnd))));
+  const ps = psStarted ? postseasonFromGames(await espnRange(last ? `${year}0410` : psFrom, psTo)) : { playIn: [], series: [], started: false };
+  const playoffs = { real: ps.started, playIn: ps.playIn, series: ps.series, seeds: seedsFor(standings?.conferences, ps.playIn), projected: ps.started ? null : projectedBracket(standings?.conferences) };
+  return json(res, 200, { data: { phase: last ? "playoffs" : phase, year, season: `${year - 1}–${String(year).slice(2)}`, last, regular: standings, cup, playoffs, asOf: new Date().toISOString() } });
+}
 /* ---------------- Arcade trivia: HoopGrids + NBA Niche (player_facts.json, mirrored to Postgres) ---------------- */
 import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 import { makeRun, promptFromKey, graded, CHAPTERS, TIERS as DB_TIERS } from "./service/deepbench.js";
@@ -1633,6 +1686,7 @@ const routes = [
       json(res, 200, { ...out, data: out.data.filter((i) => i.team.id === id) });
     } catch (err) { json(res, 502, { error: `Couldn't reach ESPN: ${err.message}` }); }
   }],
+  [/^\/api\/standings-hub$/, standingsHubRoute],
   [/^\/api\/standings$/, (req, res, m, q) => {
     const season = q.get("season");
     if (season && !/^\d{4}$/.test(season)) return json(res, 400, { error: "season must be a year like 2026" });

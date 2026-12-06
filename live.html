@@ -104,6 +104,75 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 .standings { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); }
 .pos { color: var(--good); } .neg { color: var(--bad); }
 
+/* Standings hub (Round 37) */
+#standings { display: grid; gap: 0.875rem; }
+.sh-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; width: 100%; text-align: left; border: var(--card-border); border-color: var(--hair); background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); padding: 0.875rem 1rem; color: var(--label); font: inherit; cursor: pointer; }
+.sh-t { font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.016em; display: grid; }
+.sh-t small { font-size: 0.6875rem; font-weight: 560; color: var(--label-3); letter-spacing: 0; }
+.sh-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; min-width: 0; }
+.sh-pill { font-size: 0.6875rem; font-weight: 640; padding: 0.22rem 0.55rem; border-radius: 99px; background: var(--fill); color: var(--label-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sh-pill.phase { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.sh-pill i, .sh-live i { display: inline-block; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--bad); margin-right: 0.3rem; vertical-align: 0.06em; animation: shPulse 1.4s ease-in-out infinite; }
+@keyframes shPulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .sh-pill i, .sh-live i { animation: none; } }
+.sh-chev { width: 0.9rem; height: 0.9rem; color: var(--label-3); transition: transform 0.25s ease; }
+.sh-card[aria-expanded="true"] .sh-chev { transform: rotate(180deg); }
+.sh-body { display: grid; gap: 0.75rem; min-width: 0; }
+.sh-seg { --n: 3; }
+.sh-seg .thumb { transition: transform 0.28s cubic-bezier(.3,.7,.2,1); }
+.sh-seg button { font-size: 0.8125rem; padding: 0.42rem 0.1rem; }
+.sh-sub-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.sh-sub-row .sh-seg { width: min(100%, 15rem); }
+.sh-auto { font-size: 0.6875rem; color: var(--label-3); }
+.sh-content { display: grid; gap: 1rem; min-width: 0; }
+.sh-note { margin: 0; font-size: 0.75rem; color: var(--label-2); line-height: 1.45; }
+.sh-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 640; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.sh-table td, .sh-table th { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+.sh-table .who { min-width: 9.5rem; }
+.sh-table .ab { display: none; font-weight: 680; }
+.sh-reg td, .sh-reg th { padding-left: 0.4rem; padding-right: 0.4rem; }
+@media (max-width: 30rem) { .sh-reg .who { min-width: 0; gap: 0.45rem; } .sh-reg .who .nm { display: none; } .sh-reg .who .ab { display: inline; } .sh-reg td:first-child, .sh-reg th:first-child { padding-left: 0.75rem; } .sh-reg td:last-child, .sh-reg th:last-child { padding-right: 0.75rem; } }
+.sh-line td { padding: 0.15rem 1rem !important; border-top: 0; text-align: left; position: static !important; }
+.sh-line span { display: flex; align-items: center; gap: 0.5rem; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--label-3); }
+.sh-line span::after { content: ""; flex: 1; border-top: 1.5px dashed var(--fill-strong); }
+.sh-line.po span { color: var(--good); } .sh-line.pi span { color: var(--warn, #c98a12); }
+tr.z-po td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+tr.z-pi td:first-child { box-shadow: inset 3px 0 0 var(--warn, #c98a12); }
+.sh-key { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; margin: 0 0.25rem 0 0.5rem; vertical-align: -0.05em; }
+.sh-key:first-child { margin-left: 0; }
+.sh-key.z-po { background: var(--good); } .sh-key.z-pi { background: var(--warn, #c98a12); }
+.sh-path { font-size: 0.75rem; color: var(--label-2); text-align: left; white-space: normal; min-width: 8rem; }
+.sh-cupgrid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.sh-cupg h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.sh-cupg h3 small { font-size: 0.6875rem; font-weight: 560; color: var(--label-3); letter-spacing: 0; }
+.sh-badge { font-size: 0.625rem; font-weight: 700; padding: 0.12rem 0.4rem; border-radius: 99px; letter-spacing: 0.02em; }
+.sh-badge.win { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.sh-badge.wc { background: color-mix(in srgb, var(--warn, #c98a12) 20%, transparent); color: var(--warn, #c98a12); }
+.sh-confs { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.sh-br { padding: 0.5rem 0.75rem 0.75rem; }
+.sh-br h3 { margin-left: 0.25rem; }
+.sh-rnd { margin: 0.6rem 0 0.4rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--label-3); }
+.sh-sub { font-size: 0.6875rem; font-weight: 640; color: var(--label-2); margin: 0.25rem 0 -0.15rem; }
+.sh-grid2 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.sh-match { background: var(--fill); border-radius: 0.75rem; padding: 0.4rem 0.6rem; display: grid; gap: 0.15rem; min-width: 0; }
+.sh-match.is-live { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bad) 60%, transparent); }
+.sh-mh { font-size: 0.625rem; font-weight: 700; color: var(--label-3); letter-spacing: 0.06em; text-transform: uppercase; }
+.sh-mf { margin: 0.1rem 0 0; font-size: 0.6875rem; color: var(--label-3); }
+.sh-tm { display: flex; align-items: center; gap: 0.45rem; min-height: 1.75rem; font-size: 0.8125rem; cursor: pointer; min-width: 0; }
+.sh-tm b { font-weight: 680; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-tm small { color: var(--label-3); font-size: 0.6875rem; margin-left: auto; font-variant-numeric: tabular-nums; }
+.sh-tm .seed { width: 0.9rem; font-size: 0.6875rem; }
+.sh-tm.tbd { color: var(--label-3); cursor: default; } .sh-tm.tbd b { font-weight: 560; }
+.sh-tm.lost { color: var(--label-3); } .sh-tm.won b { color: var(--label); }
+.sh-sc { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sh-tm.won .sh-sc { color: var(--accent); }
+.sh-tbd { display: inline-block; border-radius: 50%; background: var(--fill-strong); flex: none; }
+.sh-live { color: var(--bad); font-weight: 640; }
+.sh-ko { display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+.sh-col { display: grid; gap: 0.5rem; align-content: start; min-width: 0; }
+.sh-col .sh-rnd { margin-top: 0.25rem; }
+@media (min-width: 46rem) { .sh-ko { grid-template-columns: repeat(3, 1fr); align-items: center; } .sh-ko5 { grid-template-columns: repeat(5, minmax(9rem, 1fr)); align-items: start; overflow-x: auto; } }
+
 /* Injuries / moves */
 .filters { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
 .filters .seg { --n: 4; width: min(100%, 22rem); }
@@ -275,6 +344,7 @@ import { avatar, teamLogo, esc } from "./ui/avatar.js";
 import { Spring, createSheet, scrollEdge, springIn } from "./ui/motion.js";
 import { mountShell } from "./ui/shell.js";
 import { mountLedBoard } from "./ui/ledboard.js";
+import { mountStandings } from "./ui/standings.js";
 import { traxLoading, traxSvg } from "./ui/mascot.js";
 import { advanced, inMode } from "./service/advanced.js";
 import { CONF_OF } from "./service/allstar.js";
@@ -633,23 +703,8 @@ function openWireItem(it) {
   });
 }
 
-/* Standings */
-function startStandings() {
-  const el = $("#standings"); el.dataset.loaded = "";
-  return client.watch("standings", {}, (s, meta) => {
-    noteMeta(meta);
-    const first = !el.dataset.loaded; el.dataset.loaded = "1";
-    el.innerHTML = s.conferences.map((c) => `<section class="panel"><h3>${esc(c.name)}</h3>
-      <p class="note">Seeds 1–6 make the playoffs; 7–10 go to the play-in.</p>
-      <div class="scroll-x"><table><thead><tr><th>Team</th><th>W</th><th>L</th><th>Pct</th><th>GB</th><th>L10</th><th>Strk</th><th>Home</th><th>Away</th><th>Diff</th></tr></thead><tbody>
-      ${c.teams.map((t, i) => `<tr${i === 6 || i === 10 ? ' class="cut"' : ""}>
-        <td><div class="who" data-team-hub="${esc(t.team.abbr)}" role="button" tabindex="0"><span class="seed">${t.seed ?? i + 1}</span>${teamLogo(t.team, { size: "1.6rem" })}<span class="nm">${esc(t.team.name || t.team.displayName)}</span></div></td>
-        <td>${t.wins}</td><td>${t.losses}</td><td>${esc(t.pctText)}</td><td>${esc(t.gb)}</td><td>${esc(t.lastTen)}</td><td>${esc(t.streak)}</td><td>${esc(t.home)}</td><td>${esc(t.road)}</td>
-        <td class="${(t.diff ?? 0) > 0 ? "pos" : (t.diff ?? 0) < 0 ? "neg" : ""}">${t.diff == null ? "" : (t.diff > 0 ? "+" : "") + t.diff.toFixed(1)}</td></tr>`).join("")}
-      </tbody></table></div></section>`).join("");
-    if (first) el.querySelectorAll(".panel").forEach(springIn);
-  }, (err) => noteError(err, el));
-}
+/* Standings: collapsed card → Regular Season / NBA Cup / Playoffs, each with Standings | Bracket (ui/standings.js) */
+function startStandings() { return mountStandings($("#standings"), { onError: (err) => console.warn(err) }); }
 
 /* Injuries */
 let injFilter = "all", injData = [];
