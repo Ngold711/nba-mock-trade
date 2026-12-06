@@ -649,7 +649,7 @@ async function tradeRumorsRoute(req, res) {
 }
 
 /* ---------------- AI Trade Generator (service/ai-trade.js): live rosters + rumors → Gemini → CBA engine → retry ---------------- */
-import { generateTrade, teamContext, tradeLocks, CODE as AI_CODE } from "./service/ai-trade.js";
+import { generateTrade, teamContext, tradeLocks, rumorPreview, CODE as AI_CODE } from "./service/ai-trade.js";
 const aiTradeLimiter = createLimiter({ max: 12, windowMs: 3600e3 });
 async function geminiJson(prompt) {
   const key = process.env.GEMINI_API_KEY; if (!key) throw new Error("no-key");
@@ -662,6 +662,43 @@ async function geminiJson(prompt) {
     if (text) return text;
   }
   throw new Error("model-unavailable");
+}
+/** GET /api/rumor-preview → GM Lab card: a CBA-legal deal around the most-rumored player and an interested team (30-min cache). */
+let previewMemo = { at: 0, body: null };
+async function rumorPreviewRoute(req, res) {
+  if (!previewMemo.body || Date.now() - previewMemo.at > 30 * 60e3) {
+    const [league, stats, moves, d] = await Promise.all([store.get("league").then((r) => r.data), store.get("players").then((r) => r.data).catch(() => null), store.get("transactions").then((r) => r.data).catch(() => []), chatData()]);
+    const pickCfg = JSON.parse(await readFile(join(ROOT, "draft_picks_2027_2029.json"), "utf8"));
+    const ctxArgs = { league, book: d.book, stats, pickCfg, locks: tradeLocks(moves) };
+    const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
+    const count = new Map(); for (const r of rumors) count.set(r.playerId, (count.get(r.playerId) || 0) + 1);
+    const RUMORY = /\b(trade|rumou?rs?|deadline|interest(ed)?|pursu\w*|targets?|shopping|available|on the block|request\w*|suitors?|eye(s|ing)?|explor\w*|calls? on|market)\b/i;
+    const DONE = /\b(traded|acquired?|acquires|lands?|in the [\w\s.-]*trade|trade (grades|winners|reaction)|deal sends|completed)\b/i;   // finished deals aren't rumors
+    const ranked = [...new Map(rumors.filter((r) => RUMORY.test(r.headline) && !DONE.test(r.headline)).map((r) => [r.playerId, r])).values()].sort((x, y) => count.get(y.playerId) - count.get(x.playerId));
+    let body = null;
+    for (const r of ranked.slice(0, 12)) {
+      const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
+      for (const B of [...new Set(r.interested.filter((t) => t !== A && TEAM_CODES.has(t)))].slice(0, 3)) {
+        const out = rumorPreview({ a: teamContext(A, ctxArgs), b: teamContext(B, ctxArgs), focusId: r.playerId, cba: d.book.cba });
+        if (out) { body = { ...out, headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName }; break; }
+      }
+      if (body) break;
+    }
+    if (!body) {      // no suitor named in the reporting: partner = the teams with the most cap room (labeled as a Hooptrax pick)
+      const roomy = [...TEAM_CODES].map((c) => teamContext(c, ctxArgs)).sort((x, y) => x.payroll - y.payroll);
+      for (const r of ranked.slice(0, 6)) {
+        const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
+        for (const B of roomy.filter((c) => c.code !== A).slice(0, 4)) {
+          const out = rumorPreview({ a: teamContext(A, ctxArgs), b: B, focusId: r.playerId, cba: d.book.cba });
+          if (out) { body = { ...out, headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName, partnerNote: `${B.code} has the most cap room` }; break; }
+        }
+        if (body) break;
+      }
+    }
+    previewMemo = { at: Date.now(), body };
+  }
+  res.setHeader("cache-control", "public, max-age=300");
+  return json(res, 200, { data: previewMemo.body });
 }
 async function aiTradeRoute(req, res) {
   noStore(res);
@@ -1451,6 +1488,7 @@ const routes = [
   [/^\/api\/profile$/, (req, res, m) => meRoute(req, res, [m[0]])],
   [/^\/api\/trending-trades$/, trendingRoute],
   [/^\/api\/trade-rumors$/, tradeRumorsRoute],
+  [/^\/api\/rumor-preview$/, rumorPreviewRoute],
   [/^\/api\/intel\/recent$/, intelRecentRoute],
   [/^\/api\/intel\/narrative$/, intelNarrativeRoute],
   [/^\/api\/draft-prospects$/, draftProspectsRoute],

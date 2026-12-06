@@ -56,7 +56,8 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
 
   /* =================================================================== Team Hub */
   let vaultTab = "roster";
-  async function openTeam(input) {
+  async function openTeam(input, tab = null) {
+    if (tab) vaultTab = tab;
     await ensureData();
     const code = toCode(input);
     const look = teamLook(code);
@@ -339,7 +340,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
     const c = document.createElement("canvas"); c.width = W * 2; c.height = H * 2;
     const x = c.getContext("2d"); x.scale(2, 2);
     const SANS = '"Plus Jakarta Sans", system-ui, sans-serif', MONO = '"JetBrains Mono", ui-monospace, monospace';
-    x.fillStyle = "#0B0E14"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#0D1622"; x.fillRect(0, 0, W, H);
     const [la, lb, logo] = await Promise.all([loadImage(A.headshot), loadImage(B.headshot), loadImage("public/logo.svg")]);
     drawAvatar(x, la, 200, 130, 74, { initials: A.initials, tint: "#334155" });
     drawAvatar(x, lb, W - 200, 130, 74, { initials: B.initials, tint: "#334155" });
@@ -347,7 +348,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
     fitText(x, A.name, 200, 242, 330); fitText(x, B.name, W - 200, 242, 330);
     x.font = `600 18px ${MONO}`; x.fillStyle = "rgba(203,213,225,.74)";
     x.fillText(`${A.teamAbbr} · ${A.rating ? `OVR ${A.rating.ovr}` : ""}`, 200, 272); x.fillText(`${B.teamAbbr} · ${B.rating ? `OVR ${B.rating.ovr}` : ""}`, W - 200, 272);
-    x.font = `800 34px ${SANS}`; x.fillStyle = "#F59E0B"; x.fillText("VS", W / 2, 142);
+    x.font = `800 34px ${SANS}`; x.fillStyle = "#D95D24"; x.fillText("VS", W / 2, 142);
     let y = 320;
     for (const [title, rows] of rowsAll) {
       x.textAlign = "center"; x.font = `700 16px ${MONO}`; x.fillStyle = "rgba(148,163,184,.7)"; x.fillText(title, W / 2, y); y += 24;

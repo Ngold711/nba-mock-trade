@@ -55,3 +55,11 @@ export async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); return j.data;
 }
+
+/* Trax reactions shared by the Arcade games: referee whistle on a miss, hype dunk on every 3-in-a-row streak. */
+import { traxPop } from "./mascot.js";
+const MISS = ["Whistle! Not this time.", "Foul on the guess. Try again!", "Blocked! Next one."];
+export function arcadeReact(ok, streak = 0, { missText = null } = {}) {
+  if (!ok) return traxPop("referee", missText || MISS[Math.floor(Math.random() * MISS.length)], { ms: 1600 });
+  if (streak >= 3 && streak % 3 === 0) traxPop("hype", `${streak} in a row! Heat check!`, { ms: 2000 });
+}

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Live Scores &amp; LiveWire · Hooptrax</title>
 <meta name="description" content="Live NBA scores, box scores, standings, injuries and the LiveWire transaction tape, refreshed from ESPN." />
-<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* deep links that arrive on the Live home (the site root redirects here): #t=… legacy trades, #trade/#draft/#awards */(function(){var h=location.hash,m={"#trade":"index.html","#draft":"draft.html","#awards":"awards.html","#mcconnell":"mcconnell.html"};if(h.indexOf("#t=")===0)location.replace("index.html"+h);else if(m[h])location.replace(m[h]);})();</script>
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F6F3EB":"#0D1622";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="public/manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -48,7 +48,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .feed-filters { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.1rem; }
 .feed-filters::-webkit-scrollbar { display: none; }
 .feed-filters button { flex: none; border: 0; border-radius: 999px; min-height: 36px; padding: 0 0.85rem; background: var(--fill); color: var(--label-2); font-weight: 650; font-size: 0.8125rem; cursor: pointer; }
-.feed-filters button[aria-selected="true"] { background: #F59E0B; color: #0B0E14; }
+.feed-filters button[aria-selected="true"] { background: #D95D24; color: #0D1622; }
 .feed-list { display: grid; gap: 0.7rem; }
 .post { border-radius: var(--r-lg, 1rem); padding: 0.85rem 0.9rem 0.75rem; background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--sep); display: grid; gap: 0.5rem; }
 .post-head { display: flex; align-items: center; gap: 0.55rem; }
@@ -56,7 +56,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .post-title { margin: 0; font-size: 1rem; letter-spacing: -0.01em; }
 .post-foot { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.2rem; }
 .vote { border: 0; border-radius: 999px; min-height: 38px; min-width: 3.6rem; padding: 0 0.75rem; background: var(--fill); color: var(--label-2); font-weight: 800; cursor: pointer; }
-.vote[aria-pressed="true"] { background: rgba(245,158,11,.18); color: #F59E0B; box-shadow: inset 0 0 0 1px rgba(245,158,11,.5); }
+.vote[aria-pressed="true"] { background: rgba(217,93,36,.18); color: #D95D24; box-shadow: inset 0 0 0 1px rgba(217,93,36,.5); }
 .post-open { margin-left: auto; min-height: 38px; text-decoration: none; display: inline-flex; align-items: center; font-size: 0.8125rem; }
 .feed-more { justify-self: center; min-height: 40px; }
 .feed-more[hidden] { display: none; }
@@ -189,7 +189,7 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 .snap-list li + li { border-top: 0.5px solid var(--sep); }
 .snap-row { width: 100%; border: 0; background: none; color: var(--label); display: flex; align-items: center; gap: 0.65rem; padding: 0.55rem 0.15rem; cursor: pointer; text-align: left; font: inherit; min-height: 52px; }
 .snap-rank { width: 1.1rem; text-align: center; color: var(--label-3); font-weight: 750; font-size: 0.875rem; }
-.snap-list li:first-child .snap-rank { color: #F59E0B; }
+.snap-list li:first-child .snap-rank { color: #D95D24; }
 .snap-who { flex: 1; min-width: 0; display: grid; } .snap-who b { font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .snap-who small { color: var(--label-3); font-size: 0.75rem; }
 .snap-v { font-size: 1.1rem; font-weight: 800; }
 .snap-all { width: 100%; margin-top: 0.4rem; border: 0; border-radius: 0.8rem; min-height: 44px; background: var(--fill); color: var(--accent); font-weight: 700; font-size: 0.9375rem; cursor: pointer; }
@@ -217,15 +217,15 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 .sync-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.6rem 1rem 0.2rem; font-size: 0.75rem; color: var(--label-3); }
 .sync-line b { color: var(--label-2); font-weight: 650; }
 .sync-line .dot { width: 0.45rem; height: 0.45rem; border-radius: 99px; background: var(--good, #22C55E); flex: none; }
-.sync-line .dot.warn { background: var(--warn, #F59E0B); }
-.sync-line .lag { color: var(--warn, #F59E0B); }
+.sync-line .dot.warn { background: var(--warn, #D95D24); }
+.sync-line .lag { color: var(--warn, #D95D24); }
 .sync-line .src { color: var(--label-3); }
 .news-pills { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 0.8rem 1rem 0; }
 .news-pills::-webkit-scrollbar { display: none; }
 .news-pills button { flex: none; border: 0; border-radius: 999px; min-height: 36px; padding: 0 0.9rem; background: transparent; color: var(--label-2); font: inherit; font-size: 0.8125rem; font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--sep); cursor: pointer; }
 .news-pills button[aria-selected="true"] { background: var(--accent); color: #111; box-shadow: none; }
-.pill.rumor { background: rgba(245,158,11,.14); color: #F59E0B; }
+.pill.rumor { background: rgba(217,93,36,.14); color: #D95D24; }
 .pill.news { background: var(--fill); color: var(--label-2); }
 .moves a.desc { color: inherit; text-decoration: none; }
 .moves .attr { display: block; margin-top: 0.2rem; font-size: 0.75rem; color: var(--label-3); font-weight: 500; }
@@ -237,6 +237,7 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 <header class="bar" id="bar"></header>
 
 <main>
+  <div class="hub-top"><h1 class="large-title hub-title">Live Hub</h1><span class="nba-live"><i></i>NBA Live</span><span class="date-chip num" id="hubDate"></span></div>
   <div id="myTeam" hidden></div>
   <div id="ledBoard"></div>
   <div class="toolbar">
@@ -289,9 +290,11 @@ import { avatar, teamLogo, esc } from "./ui/avatar.js";
 import { Spring, createSheet, scrollEdge, springIn } from "./ui/motion.js";
 import { mountShell } from "./ui/shell.js";
 import { mountLedBoard } from "./ui/ledboard.js";
+import { traxLoading, traxSvg } from "./ui/mascot.js";
 import { advanced, inMode } from "./service/advanced.js";
 import { CONF_OF } from "./service/allstar.js";
 const shell = mountShell({ active: "live" });
+document.getElementById("hubDate").textContent = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 const $ = (s, r = document) => r.querySelector(s);
 let client = { mode: "direct" };   // replaced once detection finishes (no top-level await: iOS 14 lacks it)
@@ -377,10 +380,11 @@ function startGames() {
     $("#todayBtn").hidden = !day;
     const first = !el.dataset.loaded;
     el.dataset.loaded = "1";
-    if (!sb.games.length) { el.innerHTML = `<div class="empty">No games scheduled.</div>`; return; }
+    if (!sb.games.length) { el.innerHTML = traxLoading("No games scheduled today. Trax is getting shots up."); return; }
     const order = { in: 0, pre: 1, post: 2, unknown: 3 };
     const games = [...sb.games].sort((a, b) => order[a.status.state] - order[b.status.state] || a.date.localeCompare(b.date));
     el.innerHTML = games.map(gameCard).join("");
+    fillWinProb(el);
     if (first) el.querySelectorAll(".game").forEach(springIn);
     if (sheet.isOpen && openGame) sheet.refresh();
   }, (err) => noteError(err, el));
@@ -388,12 +392,12 @@ function startGames() {
 }
 function gameCard(g) {
   const teams = [g.away, g.home].filter(Boolean);
-  const final = g.status.state === "post";
+  const final = g.status.state === "post", live = g.status.state === "in";
   const row = (t) => {
     const lose = final && teams.some((o) => o !== t && (o.score ?? 0) > (t.score ?? 0));
     return `<div class="g-team${lose ? " lose" : ""}">${teamLogo(t, { size: "2rem" })}
-      <span><span class="nm">${esc(t.name || t.abbr)}</span><span class="rec">${esc(t.record)}</span></span>
-      <span class="sc">${g.status.state === "pre" || t.score == null ? "" : t.score}</span></div>`;
+      <span><span class="nm">${esc(t.abbr || t.name)}</span><span class="rec">${esc(t.record)}</span></span>
+      <span class="sc num">${g.status.state === "pre" || t.score == null ? "" : t.score}</span></div>`;
   };
   const lead = (t) => {
     const l = t.leaders.find((x) => /^pts$|points/i.test(x.category)) || t.leaders[0];
@@ -401,11 +405,35 @@ function gameCard(g) {
     return `<div class="lead">${avatar(l.athlete, { size: "2.25rem", color: t.color })}
       <span class="t"><b>${esc(l.athlete.shortName)}</b><span>${esc(l.value)} ${esc(l.category.toLowerCase())} · ${esc(t.abbr)}</span></span></div>`;
   };
-  return `<button class="game press" type="button" data-game="${esc(g.id)}" aria-label="${esc(g.name)}, ${esc(g.status.shortDetail)}">
+  // Top performer (live / final): the game's points leader, with every leader category he also tops
+  const all = teams.flatMap((t) => t.leaders.map((l) => ({ ...l, team: t })));
+  const star = all.filter((l) => /^pts$|points/i.test(l.category)).sort((a, b) => (parseFloat(b.value) || 0) - (parseFloat(a.value) || 0))[0];
+  const starLines = star ? all.filter((l) => l.athlete.id === star.athlete.id).map((l) => `<span><b class="num">${esc(l.value)}</b> ${esc(({ points: "PTS", rebounds: "REB", assists: "AST" })[String(l.category).toLowerCase()] || String(l.category).slice(0, 3).toUpperCase())}</span>`).join("") : "";
+  const hero = (live || final) && star ? `<div class="g-star">${avatar(star.athlete, { size: "4.4rem", color: star.team.color })}<div class="g-star-t"><b>${esc(star.athlete.shortName)}</b>${starLines}</div></div>` : "";
+  return `<button class="game press${live ? " is-live" : ""}" type="button" data-game="${esc(g.id)}" aria-label="${esc(g.name)}, ${esc(g.status.shortDetail)}">
     <div class="g-top">${statusPill(g)}<span class="bc">${esc(g.broadcast || g.note)}</span></div>
-    ${teams.map(row).join("")}
-    ${teams.some((t) => t.leaders.length) ? `<div class="g-lead">${teams.map(lead).join("")}</div>` : ""}
+    <div class="g-main"><div class="g-rows">${teams.map(row).join("")}</div>${hero}</div>
+    ${!hero && teams.some((t) => t.leaders.length) ? `<div class="g-lead">${teams.map(lead).join("")}</div>` : ""}
+    ${live ? `<div class="g-wp" data-wp="${esc(g.id)}" data-away="${esc(g.away?.abbr || "")}" data-home="${esc(g.home?.abbr || "")}" style="--ac:${esc(g.away?.color || "#888")};--hc:${esc(g.home?.color || "#888")}"></div>` : ""}
   </button>`;
+}
+/* Win probability bars on live cards: ESPN's own in-game home win % (summary feed, cached 60 s per game). */
+const wpCache = new Map();
+async function fillWinProb(root) {
+  for (const el of root.querySelectorAll("[data-wp]")) {
+    const id = el.dataset.wp, hit = wpCache.get(id);
+    const paint = (p) => {
+      if (p == null) { el.remove(); return; }
+      const h = Math.round(p), a = 100 - h;
+      el.innerHTML = `<span class="wp-l">Win Prob.</span><span class="wp-a num">${esc(el.dataset.away)} ${a}%</span><span class="wp-bar" role="img" aria-label="Win probability ${esc(el.dataset.away)} ${a}%, ${esc(el.dataset.home)} ${h}%"><i style="width:${a}%"></i><i style="width:${h}%"></i></span><span class="wp-h num">${esc(el.dataset.home)} ${h}%</span>`;
+    };
+    if (hit && Date.now() - hit.at < 60e3) { paint(hit.p); continue; }
+    client.get("summary", { id }).then(({ data }) => {
+      const last = (data?.winProb || []).filter((w) => w.p != null).pop();
+      const p = last ? (last.p <= 1 ? last.p * 100 : last.p) : null;
+      wpCache.set(id, { at: Date.now(), p }); paint(p);
+    }).catch(() => el.remove());
+  }
 }
 $("#games").addEventListener("click", (e) => { const b = e.target.closest("[data-game]"); if (b) openBox(b.dataset.game); });
 function shiftDay(n) {
@@ -508,7 +536,7 @@ function wpChart(d) {
   return `<div class="wp-box"><div class="wp-top"><span>Win probability</span><b style="color:${esc((home ? g.home : g.away).color || "var(--accent)")}">${esc((home ? g.home : g.away).abbr)} ${pct}%</b></div>
     <svg class="wp-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Win probability over the game: ${esc((home ? g.home : g.away).abbr)} ${pct}%">
       <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" class="wp-mid"/>${q.map((i) => `<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${H}" class="wp-q"/>`).join("")}
-      <path d="${line}L${W},${H / 2}L0,${H / 2}Z" class="wp-fill" style="fill:${esc(g.home.color || "#F59E0B")}"/>
+      <path d="${line}L${W},${H / 2}L0,${H / 2}Z" class="wp-fill" style="fill:${esc(g.home.color || "#D95D24")}"/>
       <path d="${line}" class="wp-line"/></svg>
     <div class="wp-ax"><span>${esc(g.home.abbr)} 100%</span><span>Q1 · Q2 · Q3 · Q4</span><span>${esc(g.away.abbr)} 100%</span></div></div>`;
 }
@@ -776,7 +804,7 @@ createClient().then((c) => {
   paintSync();
 });
 
-import("./ui/myteam.js").then((m) => m.mountMyTeam(document.getElementById("myTeam"))).catch(() => {});
+import("./ui/myteam.js").then((m) => m.mountMyTeam(document.getElementById("myTeam"), { shell })).catch(() => {});
 </script>
 </body>
 </html>

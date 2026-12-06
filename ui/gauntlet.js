@@ -31,8 +31,9 @@ export function gauntletStreak(today = new Date()) {
 }
 export function renderGauntlet(el) {
   const date = et(new Date()), s = dayStatus(date), done = [s.grids, s.deep, s.mc].filter((x) => x.done).length, streak = gauntletStreak();
-  const tile = (href, name, x) => `<a class="gx-tile press${x.done ? " done" : ""}" href="${href}"><span class="gx-check">${x.done ? "✓" : ""}</span><b>${name}</b><small>${esc(x.label)}</small></a>`;
-  el.innerHTML = `<section class="gauntlet"><div class="gx-head"><b>Daily Gauntlet</b><span class="gx-meta">${done}/3 today · 🔥 ${streak}-day streak</span></div>
+  const tile = (href, name, x) => `<a class="gx-tile press${x.done ? " done" : ""}" href="${href}"><span class="gx-check" aria-label="${x.done ? "Done" : "Not done"}">${x.done ? "✓" : ""}</span><b>${name}</b><small>${esc(x.label)}</small></a>`;
+  const flame = `<svg class="gx-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3-1-4 1-7 1-9z" fill="#D95D24"/><path d="M12 12c.5 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 1.5-3 .2 1 .8 1.4 1.5 1.4-.4-1.5 0-2.5 0-3.4z" fill="#F6C453"/></svg>`;
+  el.innerHTML = `<section class="gauntlet"><div class="gx-head"><span class="gx-ttl"><b>Daily Gauntlet</b><small>${done}/3 done today</small></span><span class="gx-streak" title="Days in a row with all three finished">${flame}<b class="num">${streak}</b><small>day streak</small></span></div>
     <div class="gx-grid">${tile("grids.html", "HoopGrids", s.grids)}${tile("deepbench.html", "Deep Bench", s.deep)}${tile("mcconnell.html", "Mystery Player", s.mc)}</div>
     ${done === 3 ? `<button class="btn ghost press gx-share" type="button">Share today's recap</button>` : ""}</section>`;
   el.querySelector(".gx-share")?.addEventListener("click", async () => {

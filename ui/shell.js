@@ -65,9 +65,9 @@ export function mountShell({ active = "live" } = {}) {
   const bar = document.getElementById("bar") || document.body.insertBefore(document.createElement("header"), document.body.firstChild);
   bar.id = "bar"; bar.className = "bar app-bar";
   bar.innerHTML = `<div class="bar-inner">
-      ${back ? `<a class="nav-back press" href="${back[1]}" aria-label="Back to ${back[0]}"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${back[0]}</span></a>`
-        : `<a class="brand-link" href="live.html" aria-label="Hooptrax home">${logoMark("brand-mark")}${wordmark()}</a>`}
-      <nav class="topnav" aria-label="Tools">${TABS.map(tabLink).join("")}</nav>
+      <div class="bar-left">${back ? `<a class="nav-back press" href="${back[1]}" aria-label="Back to ${back[0]}"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${back[0]}</span></a>` : ""}
+        <nav class="topnav" aria-label="Tools">${TABS.map(tabLink).join("")}</nav></div>
+      <a class="brand-link" href="live.html" aria-label="Hooptrax home"><span class="brand-rule" aria-hidden="true"><i></i><i></i></span>${logoMark("brand-mark")}${wordmark()}<span class="brand-rule r" aria-hidden="true"><i></i><i></i></span></a>
       <div class="bar-right">
         <span class="sr-only" id="statusPill" role="status" aria-live="polite"><span class="pulse" id="pulse"></span><span id="sync">Live Sync</span></span>
         <button class="teams-btn" type="button" id="teamsBtn" aria-haspopup="dialog" aria-label="30 Teams">${svg("teams")}<span>30 Teams</span></button>
@@ -83,7 +83,7 @@ export function mountShell({ active = "live" } = {}) {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem("htx:theme", next); } catch {}
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", next === "light" ? "#F8FAFC" : "#0B0E14"));
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", next === "light" ? "#F6F3EB" : "#0D1622"));
     paintTheme();
     window.dispatchEvent(new CustomEvent("htx:theme", { detail: next }));
   });

@@ -930,3 +930,35 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
   - Trade and injury tags show on the trending trade block and are fed to Ask Hooptrax.
   - API: `/api/intel/recent`, `/api/intel/narrative`, `/api/draft-prospects`.
   - "Synced with … · Updated …" pills and a Recent Intel drawer appear on the Mock Draft, Awards and Trade Machine pages.
+
+## Round 32: "Hardwood Classic" brand system
+
+- **Theme.** Light mode is now the default: a cream (`#F6F3EB`) canvas with faint court-line and wood-grain textures, `#FDFBF7` cards, leather-orange (`#D95D24`) accents, forest-green (`#1B4332`) banners and navy (`#132238`) text. Dark mode is an optional navy (`#0D1622`) canvas. Headers use a heavy italic display face (the system SF Pro Display; no web font), and numbers are tabular.
+- **Logo.** `ui/brand.js` draws an italic **H** with three speed-tracks running into a pebbled orange ball, plus the italic wordmark. `node scripts/build-brand-icons.mjs` regenerates the favicon, the PWA and Apple touch icons (a green squircle with court lines) and `public/logo.svg`.
+- **Trax mascot.** `ui/mascot.js` has `traxSvg(mood)`, `traxPop(mood, msg)` and `traxLoading(text)`, with five moods:
+  - `referee`: CBA cap or apron fails, arcade misses.
+  - `coach`: the Ask Hooptrax orb and chat, plus the intel pills.
+  - `dribble`: loading and empty states.
+  - `hype`: CBA-legal trades, A+ draft steals and arcade streaks.
+  - `detective`: the Arcade hero card.
+  - The sneakers use plain stripes; there are no brand marks.
+- **Header.** A centered emblem and wordmark between green and orange rules.
+- **Live.**
+  - A My Team bento card: record, seed, next game, and Team Info / Roster / Trades / Cap / Schedule tiles. Guests can pick a team, saved in this browser.
+  - A forest-green SCORES / MOVERS / NEWS ticker.
+  - Game cards show a LIVE pill, TV network, the top performer with his ESPN headshot, and a two-tone win-probability bar (ESPN in-game data, so it appears on live games only).
+- **GM Lab.**
+  - A forest Trade Machine card with a live rumor preview from `/api/rumor-preview`: real rosters and salaries, run through the strict CBA validator. If the rumor names no partner, the preview pairs the player with the team that has the most cap room and labels it.
+  - A hardwood lottery card showing the #1 seed's odds.
+  - An All-Star & 2K27 card with a holographic OVR shield and Trax peeking from the corner.
+- **Almanac.**
+  - An editorial header with a gold trophy illustration and a frosted-glass search box.
+  - Filter pills: All, Players, Coaches, GMs, Owners, Teams. Teams opens a 30-team picker.
+  - Bento cards:
+    - Today's Top Performers: points leaders from tonight's games, or last night's.
+    - All-Time Leaders: from `nba_history.json`, with category tabs.
+- **Arcade.**
+  - The Daily Gauntlet card gets a green header, a flame streak counter and a checkmark per game.
+  - A Detective Trax hero card for Mystery Player (McConnell).
+  - Color-blocked tiles: cream, navy, orange and green.
+- **Player photos.** All photos are real NBA.com or ESPN headshots. When one is missing, the fallback is a team-colored circle with the player's initials.

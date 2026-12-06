@@ -19,7 +19,7 @@ const FLASH_MS = 8000;
 
 const CSS = `
 .wire { --w-bg:#0F141D; --w-panel:#151B26; --w-line:#232C3D; --w-text:#E8ECF3; --w-dim:#94A3B8; --w-faint:#64748B;
-  --w-green:#10B981; --w-red:#EF4444; --w-amber:#F59E0B; --w-blue:#60A5FA; --w-slate:#94A3B8;
+  --w-green:#10B981; --w-red:#EF4444; --w-amber:#D95D24; --w-blue:#60A5FA; --w-slate:#94A3B8;
   background: var(--w-bg); color: var(--w-text); border-radius: var(--r-lg, 1.1rem); overflow: hidden; display: flex; flex-direction: column;
   box-shadow: 0 10px 30px rgba(0,0,0,.3), inset 0 0 0 1px #232C3D; min-width: 0; min-height: 0; color-scheme: dark; height: 100%; }
 .wire .mono { font-family: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }

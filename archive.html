@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Almanac · Hooptrax</title>
 <meta name="description" content="The Hooptrax NBA encyclopedia: every player, coach, executive and owner from 1946 to 2026, career leaders, champions, awards and retired jerseys." />
-<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F6F3EB":"#0D1622";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="public/manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -44,15 +44,23 @@
 <header class="bar" id="bar"></header>
 <main class="hub-page archive is-hero">
   <div class="arch-top">
-  <h1 class="large-title">Almanac</h1>
-  <p class="arch-sub">Every player, coach, GM &amp; owner since 1946</p>
+  <div class="alm-hero"><div class="alm-hero-t"><h1 class="large-title hub-title">Almanac</h1>
+  <p class="arch-sub">Every player, coach, GM &amp; owner since 1946</p></div>
+  <svg class="alm-trophy" viewBox="0 0 80 120" aria-hidden="true"><defs><linearGradient id="almGold" x1="0" x2="1"><stop offset="0" stop-color="#8C6A1F"/><stop offset=".35" stop-color="#F6D77A"/><stop offset=".6" stop-color="#D4A93A"/><stop offset="1" stop-color="#7A5A17"/></linearGradient><radialGradient id="almBall" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".45" stop-color="#E5BB4E"/><stop offset="1" stop-color="#8C6A1F"/></radialGradient></defs>
+    <circle cx="40" cy="22" r="17" fill="url(#almBall)"/><path d="M23 22h34M40 5v34M28 9c6 8 6 18 0 26M52 9c-6 8-6 18 0 26" fill="none" stroke="#8C6A1F" stroke-width="1.3" opacity=".7"/>
+    <path d="M24 42h32l-6 30H30z" fill="url(#almGold)"/><path d="M28 46l4 22M34 46l2 22M40 46v22M46 46l-2 22M52 46l-4 22M27 52h26M28 58h24M29 64h22" stroke="#7A5A17" stroke-width="1" opacity=".55"/>
+    <path d="M34 72h12l2 22H32z" fill="url(#almGold)"/><path d="M24 94h32v8H24zM20 102h40v10H20z" fill="url(#almGold)"/><rect x="20" y="102" width="40" height="10" fill="#132238" opacity=".18"/></svg></div>
   <div class="ref-search">
     <label class="ref-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <input id="refQ" type="search" enterkeyhint="search" placeholder="Search players, coaches, GMs, owners..." autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search the NBA archive" />
+      <input id="refQ" type="search" enterkeyhint="search" placeholder="Search every player, coach, GM &amp; owner" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search the NBA archive" />
       <button class="ref-clear" id="refClear" type="button" aria-label="Clear search" hidden>✕</button></label>
     <div class="ref-filters" role="tablist" aria-label="Filter">
-      <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="exec" aria-selected="false">Front Office</button><button type="button" role="tab" data-role="owner" aria-selected="false">Owners</button>
+      <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="exec" aria-selected="false" title="General managers &amp; front-office executives">GMs</button><button type="button" role="tab" data-role="owner" aria-selected="false">Owners</button><button type="button" data-teams aria-haspopup="dialog">Teams</button>
     </div>
+  </div>
+  <div class="alm-bento" id="almBento">
+    <section class="alm-card" aria-labelledby="almTopH"><div class="alm-ch"><h2 id="almTopH">Today's Top Performers</h2><small id="almTopSub" class="num"></small></div><ol class="alm-list" id="almTop"></ol></section>
+    <section class="alm-card" aria-labelledby="almAllH"><div class="alm-ch"><h2 id="almAllH">All-Time Leaders</h2><button type="button" class="alm-more" data-browse="leaders">See all ›</button></div><div class="alm-cats" id="almCats" role="tablist" aria-label="Category"></div><ol class="alm-list" id="almAll"></ol></section>
   </div>
   <div class="arch-quick" id="archQuick"></div>
   <nav class="arch-links" aria-label="Browse the Almanac">
@@ -69,6 +77,7 @@ import { resultRow } from "./ui/encyclopedia.js";
 import { renderHistory } from "./ui/history.js";
 import { createSheet } from "./ui/motion.js";
 import { sget, sset, sdel } from "./ui/scoped.js";
+import { TEAMS } from "./ui/myteam.js";
 const shell = mountShell({ active: "archive" });
 const sheet = createSheet();
 const $ = (s) => document.querySelector(s);
@@ -271,6 +280,44 @@ async function browseOpen(kind) {
   sheet.open({ title: "NBA History", render(body) { body.classList.add("ref-sheet"); renderHistory(body, { history: null }); } });
   const h = await historyData(); if (sheet.isOpen) renderHistory(sheet.body, { history: h, tab: kind, cat: kind === "leaders" ? "pts" : null });
 }
+
+/* ---------- Almanac bento: Today's Top Performers (live ESPN box scores) + All-Time Leaders (nba_history.json) ---------- */
+const HS = (id) => `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${encodeURIComponent(id)}.png&w=96&h=70&scale=crop&cquality=80&location=origin`;
+const skRows = (n) => Array.from({ length: n }, () => `<li class="alm-row"><span class="sk" style="width:2.6rem;height:2.6rem;border-radius:99px"></span><span class="sk" style="height:.9rem;flex:1"></span></li>`).join("");
+$("#almTop").innerHTML = skRows(3); $("#almAll").innerHTML = skRows(5);
+const etDay = (offset) => new Date(Date.now() + offset * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
+async function topPerformers() {
+  const box = $("#almTop");
+  const lines = (sb) => (sb?.games || []).filter((g) => g.status?.state !== "pre").flatMap((g) => [g.home, g.away].map((t) => {
+    const l = (t.leaders || []).find((x) => /^pts$|points/i.test(x.category)); if (!l?.athlete) return null;
+    const opp = t === g.home ? g.away : g.home;
+    return { a: l.athlete, pts: Number(l.value) || 0, team: t, opp, live: g.status.state === "in" };
+  })).filter(Boolean);
+  try {
+    let sb = (await fetch("/api/scoreboard").then((r) => r.json())).data, rows = lines(sb), label = "Tonight";
+    if (!rows.length) { sb = (await fetch(`/api/scoreboard?date=${etDay(-1)}`).then((r) => r.json())).data; rows = lines(sb); label = "Last night"; }
+    rows.sort((x, y) => y.pts - x.pts);
+    $("#almTopSub").textContent = rows.length ? label : "";
+    box.innerHTML = rows.length ? rows.slice(0, 3).map((r, i) => `<li><button type="button" class="alm-row press" data-enc="${esc(r.a.id)}"><span class="alm-rank num">${i + 1}</span>${pdFace({ name: r.a.name, headshot: r.a.headshotSmall || HS(r.a.id) })}
+      <span class="dir-who"><b>${esc(r.a.name)}</b><small><img class="dir-badge" src="${esc(logo(r.team.abbr))}" alt="" width="16" height="16" loading="lazy" referrerpolicy="no-referrer">${esc(r.team.abbr)} vs ${esc(r.opp.abbr)}${r.live ? " · Live" : ""}</small></span>
+      <span class="alm-val num"><b>${r.pts}</b><small>PTS</small></span></button></li>`).join("") : `<li class="alm-empty">No games in the last day. Check back at tip-off.</li>`;
+  } catch { box.innerHTML = `<li class="alm-empty">Box scores are unavailable right now.</li>`; }
+}
+let almCat = "pts";
+async function allTime() {
+  const h = await historyData().catch(() => null); if (!h?.careerLeaders) { $("#almAll").innerHTML = `<li class="alm-empty">Leaders are unavailable right now.</li>`; return; }
+  const SHORT = { pts: "PTS", reb: "REB", ast: "AST", stl: "STL", blk: "BLK", tpm: "3PM" };
+  $("#almCats").innerHTML = h.careerCategories.slice(0, 4).map(([k, label]) => `<button type="button" role="tab" aria-selected="${k === almCat}" data-cat="${k}" title="${esc(label)}">${SHORT[k] || k}</button>`).join("");
+  $("#almAll").innerHTML = (h.careerLeaders[almCat] || []).slice(0, 5).map((p, i) => `<li><button type="button" class="alm-row press" data-enc="${esc(p.id)}"><span class="alm-rank num">${i + 1}</span>${pdFace({ name: p.name, headshot: HS(p.id) })}
+    <span class="dir-who"><b>${esc(p.name)}</b><small>${p.active ? "Active · " : ""}${esc(p.gp)} games</small></span><span class="alm-val num"><b>${Number(p.total).toLocaleString()}</b><small>${SHORT[almCat]}</small></span></button></li>`).join("");
+}
+$("#almCats").addEventListener("click", (e) => { const b = e.target.closest("[data-cat]"); if (b) { almCat = b.dataset.cat; allTime(); } });
+topPerformers(); allTime();
+/* Teams pill: all 30 franchises, each opens the team hub */
+document.querySelector("[data-teams]").addEventListener("click", () => sheet.open({ title: "Teams", render(body) {
+  body.innerHTML = `<div class="alm-teams">${Object.entries(TEAMS).map(([c, n]) => `<button type="button" class="alm-team press" data-team="${c}"><img src="${esc(logo(c))}" alt="" width="44" height="44" loading="lazy" referrerpolicy="no-referrer"><small>${esc(n)}</small></button>`).join("")}</div>`;
+  body.addEventListener("click", (e) => { const b = e.target.closest("[data-team]"); if (b) { sheet.close?.(); shell.openTeam(b.dataset.team); } });
+} }));
 
 /* ---------- start ---------- */
 if (params.get("q")) q.value = params.get("q");

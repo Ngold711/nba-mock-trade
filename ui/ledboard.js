@@ -20,31 +20,31 @@ const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0"
 const sign = (x, d = 1) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(d)}`;
 
 const CSS = `
-.led { position: relative; background: #05070A; border-radius: 0.9rem; overflow: hidden; color-scheme: dark; margin: 0.75rem 0 1rem;
+.led { position: relative; background: #123324; border-radius: 0.9rem; overflow: hidden; color-scheme: dark; margin: 0.75rem 0 1rem;
   box-shadow: inset 0 0 0 1px #11161F, inset 0 1px 0 rgba(255,255,255,.04), 0 10px 30px rgba(0,0,0,.35); padding-right: 3rem; }
 .led::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background: radial-gradient(rgba(255,255,255,.035) 0.6px, transparent 0.7px) 0 0 / 3px 3px, repeating-linear-gradient(180deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
-.led::after { content: ""; position: absolute; top: 0; bottom: 0; right: 3rem; width: 2.5rem; pointer-events: none; z-index: 2; background: linear-gradient(90deg, transparent, #05070A); }
+.led::after { content: ""; position: absolute; top: 0; bottom: 0; right: 3rem; width: 2.5rem; pointer-events: none; z-index: 2; background: linear-gradient(90deg, transparent, #123324); }
 .led-row { position: relative; overflow: hidden; height: 1.95rem; display: flex; align-items: center; border-top: 1px solid #0E131B; }
 .led-row:first-child { border-top: 0; }
-.led-lab { position: relative; z-index: 3; flex: none; height: 100%; display: grid; place-items: center; padding: 0 0.55rem; background: #05070A; border-right: 1px solid #141A24;
+.led-lab { position: relative; z-index: 3; flex: none; height: 100%; display: grid; place-items: center; padding: 0 0.55rem; background: #123324; border-right: 1px solid #245A43;
   font: 800 0.5625rem/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: 0.12em; color: #5B6577; }
 .led-viewport { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; }
 .led-track { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: center; white-space: nowrap; will-change: transform; }
 .led-q { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0 1.1rem; height: 100%;
   font: 600 12.5px/1 "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; text-transform: uppercase;
   color: #DDE6F0; text-shadow: 0 0 6px rgba(221,230,240,.25); }
-.led-q:focus-visible { outline: 1px solid #F59E0B; outline-offset: -3px; }
+.led-q:focus-visible { outline: 1px solid #D95D24; outline-offset: -3px; }
 .led-q + .led-q { border-left: 1px solid #10151D; }
-.led-q .sym { margin-right: 0.375rem; color: #F59E0B; text-shadow: 0 0 8px rgba(245,158,11,.55); font-weight: 800; }
+.led-q .sym { margin-right: 0.375rem; color: #D95D24; text-shadow: 0 0 8px rgba(217,93,36,.55); font-weight: 800; }
 .led-q .up { color: #00E676; text-shadow: 0 0 8px rgba(0,230,118,.55); }
 .led-q .dn { color: #FF3B30; text-shadow: 0 0 8px rgba(255,59,48,.55); }
 .led-q .dim { color: #7C8798; text-shadow: none; }
 .led-q .live { color: #00E676; }
-.led-btn { all: unset; position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: 3rem; display: grid; place-items: center; cursor: pointer; background: #080B10;
-  border-left: 1px solid #141A24; color: #F59E0B; font-size: 1rem; text-shadow: 0 0 8px rgba(245,158,11,.5); }
-.led-btn:focus-visible { outline: 2px solid #F59E0B; outline-offset: -2px; }
-.led-btn:active { background: #0D1118; }
+.led-btn { all: unset; position: absolute; z-index: 4; right: 0; top: 0; bottom: 0; width: 3rem; display: grid; place-items: center; cursor: pointer; background: #0F2A1F;
+  border-left: 1px solid #245A43; color: #D95D24; font-size: 1rem; text-shadow: 0 0 8px rgba(217,93,36,.5); }
+.led-btn:focus-visible { outline: 2px solid #D95D24; outline-offset: -2px; }
+.led-btn:active { background: #1B4332; }
 .led.static .led-viewport { overflow-x: auto; scrollbar-width: none; } .led.static .led-viewport::-webkit-scrollbar { display: none; }
 .led.static .led-track { position: static; }
 @media (max-width: 34rem) { .led-lab { padding: 0 0.4rem; font-size: 0.5rem; } .led-q { font-size: 12px; padding: 0 0.85rem; } }
@@ -54,7 +54,7 @@ export function mountLedBoard(el, { client, onGame = () => {} }) {
   if (!document.getElementById("led-css")) { const st = document.createElement("style"); st.id = "led-css"; st.textContent = CSS; document.head.append(st); }
   el.className = "led";
   el.setAttribute("role", "region"); el.setAttribute("aria-label", "Live market board: scores, player movers, injuries and moves");
-  el.innerHTML = ["SCORES", "MOVERS", "WIRE"].map((l, i) => `<div class="led-row" data-row="${i}"><span class="led-lab" aria-hidden="true">${l}</span><div class="led-viewport"><div class="led-track"></div></div></div>`).join("")
+  el.innerHTML = ["SCORES", "MOVERS", "NEWS"].map((l, i) => `<div class="led-row" data-row="${i}"><span class="led-lab" aria-hidden="true">${l}</span><div class="led-viewport"><div class="led-track"></div></div></div>`).join("")
     + `<button class="led-btn" type="button" aria-pressed="false" aria-label="Pause ticker">⏸</button>`;
   const rows = [...el.querySelectorAll(".led-row")].map((row, i) => ({ row, track: row.querySelector(".led-track"), anim: null, html: "", speed: SPEEDS[i] }));
   let paused = false;

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>GM Lab · Hooptrax</title>
 <meta name="description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Voting, NBA Awards and 2K27 ratings." />
-<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F6F3EB":"#0D1622";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="public/manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -42,53 +42,60 @@
 </head>
 <body>
 <header class="bar" id="bar"></header>
-<main class="hub-page gm">
-  <h1 class="large-title">GM Lab</h1>
-  <p class="hub-lede">Run a front office: build trades, run the lottery, draft, and vote.</p>
-  <div class="bento">
-    <a class="bento-card bento-hero press" href="index.html" aria-label="NBA Trade Machine: simulate deals, match salaries and swap picks">
-      <span class="bc-text">
-        <b class="bc-title">NBA Trade Machine</b>
-        <small class="bc-sub">Simulate deals, match salaries &amp; swap picks</small>
-        <span class="bc-live" id="tradeLive"><span class="sk" style="width:9rem;height:.9rem;border-radius:99px"></span></span>
-      </span>
-      <span class="bc-visual" id="tradeVis" aria-hidden="true"></span>
-    </a>
-    <a class="bento-card bento-sq bento-lottery press" href="draft.html" aria-label="3-2-1 Draft Lottery and Mock Draft">
-      <b class="bc-title">3-2-1 Draft Lottery and Mock Draft</b>
-      <span class="lotto-ball" aria-hidden="true"><span>1</span></span>
-      <span class="odds-badge" id="oddsBadge"><span class="sk" style="width:6.5rem;height:.9rem;border-radius:99px"></span></span>
-    </a>
-    <a class="bento-card bento-sq bento-awards press" href="awards.html" aria-label="All-Star Voting, NBA Awards, and 2K27 Ratings">
-      <b class="bc-title">All-Star Voting, NBA Awards, and 2K27 Ratings</b>
-      <span class="ovr-badge" id="ovrBadge" aria-hidden="true"><b>—</b><small>OVR</small></span>
-      <span class="lead-tag" id="leadTag"><span class="sk" style="width:6rem;height:.9rem;border-radius:99px"></span></span>
-    </a>
-  </div>
+<main class="hub-page gm hw">
+  <div class="hw-head"><h1 class="large-title hub-title">GM Lab</h1><p class="hub-lede">Build. Trade. Draft. Simulate.</p></div>
+  <section class="hw-card hw-green tm-card">
+    <a class="hw-row press" href="index.html" aria-label="Open the NBA Trade Machine">
+      <span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="hw-tt"><b>NBA Trade Machine</b><small>Test trades, check cap, and build your next contender.</small></span><span class="hw-go" aria-hidden="true">›</span></a>
+    <div class="tm-preview" id="tmPreview"><span class="tm-tab">2026–27 Trade Rumor Preview</span><div class="tm-body"><div class="sk" style="height:7rem;border-radius:.8rem"></div></div></div>
+  </section>
+  <a class="hw-card hw-wood lot-card2 press" href="draft.html" aria-label="Draft Lottery and Mock Draft">
+    <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+      <span class="hw-tt"><b>Draft Lottery &amp;<br>Mock Draft</b><small>Run the lottery, simulate drafts, and find your next star.</small></span></span>
+    <span class="lot-balls" aria-hidden="true"><span class="pp pp-back"></span><span class="pp pp-main"><span class="pp-mark"></span><b>1</b></span><span class="pp pp-small"></span></span>
+    <span class="hw-foot"><span class="odds-badge" id="oddsBadge"><span class="sk" style="width:6.5rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Run Lottery ›</span></span>
+  </a>
+  <a class="hw-card hw-navy as-card press" href="awards.html" aria-label="All-Star Voting, NBA Awards and 2K27 Ratings">
+    <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" fill="currentColor"/></svg></span>
+      <span class="hw-tt"><b>All-Star &amp;<br>2K27 Ratings</b><small>Build All-Star rosters and explore official NBA 2K27 player ratings.</small></span></span>
+    <span class="holo" id="ovrBadge" aria-hidden="true"><small>OVR</small><b>—</b></span>
+    <span class="hw-foot"><span class="lead-tag" id="leadTag"><span class="sk" style="width:6rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Open ›</span></span>
+    <span class="peek" id="peek" aria-hidden="true"></span>
+  </a>
 </main>
 <script src="data.js"></script>
 <script type="module">
 import { mountShell } from "./ui/shell.js";
 import { projectLottery, lotteryTable, DEFAULT_FORMAT } from "./service/draft.js";
+import { avatar, esc } from "./ui/avatar.js";
+import { traxSvg } from "./ui/mascot.js";
+import { emblemSvg } from "./ui/brand.js";
+import { TEAMS } from "./ui/myteam.js";
 mountShell({ active: "gmlab" });
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 const logo = (code) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[code] || String(code).toLowerCase()}.png`;
-const img = (src, cls, alt = "") => `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`;
+const img = (src, cls) => `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
 const clear = (id) => { const el = $(id); if (el) el.textContent = ""; };
+const money = (m) => `${m >= 0 ? "+" : "−"}$${Math.abs(m).toFixed(1)}M`;
+document.querySelector(".pp-mark").innerHTML = emblemSvg({ cls: "pp-emblem" });
+$("peek").innerHTML = traxSvg("coach", { size: "6.2rem" });
 
-// Trade Machine hero: the most-rumored player right now, over faint logos of the most-rumored teams
-fetch("/api/trending-trades").then((r) => r.json()).then(({ data }) => {
-  const list = data?.players || []; const p = list[0];
-  if (!p) return clear("tradeLive");
-  const teams = [...new Set(list.slice(0, 6).map((x) => x.team?.code).filter(Boolean))].slice(0, 3);
-  $("tradeVis").innerHTML = `${teams.map((t, i) => img(logo(t), `bv-logo l${i}`)).join("")}${img(`https://a.espncdn.com/i/headshots/nba/players/full/${p.id}.png`, "bv-face", p.name)}`;
-  $("tradeLive").innerHTML = `<span class="dot" aria-hidden="true"></span>Most rumored: <b>${esc(p.name)}</b> · ${esc(p.team?.code || "")}`;
-}).catch(() => clear("tradeLive"));
+// Trade Machine: live rumor preview (real rosters, real headshots, salaries CBA-checked on the server)
+fetch("/api/rumor-preview").then((r) => r.json()).then(({ data: d }) => {
+  const box = $("tmPreview").querySelector(".tm-body");
+  if (!d) { box.innerHTML = `<p class="tm-empty">No live rumor builds a cap-legal deal right now. <a href="index.html">Open the Trade Machine</a></p>`; return; }
+  const side = (t) => `<div class="tm-side"><div class="tm-team">${img(logo(t.abbr), "tm-logo")}<span><b>${esc(TEAMS[t.abbr] || t.abbr)}</b><small>Receives</small></span></div>
+    ${t.receives.map((x) => x.kind === "player"
+      ? `<div class="tm-asset">${avatar({ name: x.name, headshotSmall: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${x.id}.png&w=96&h=70&cb=1` }, { size: "1.9rem" })}<span>${esc(x.name)} <small>(${esc(x.pos || "")})</small></span></div>`
+      : `<div class="tm-asset pick">${img(logo((/\((\w+)\)/.exec(x.label) || [])[1] || t.abbr), "tm-pl")}<span>${esc(x.label)}</span></div>`).join("")}</div>`;
+  box.innerHTML = `<div class="tm-sides">${side(d.teams[0])}<span class="tm-swap" aria-hidden="true">⇄</span>${side(d.teams[1])}</div>
+    <div class="tm-foot"><span class="tm-legal"><i>✓</i> Cap Legal</span>${d.teams.map((t) => `<span class="num">${esc(t.abbr)}: ${money(t.net)}</span>`).join("")}<a class="tm-run" href="${esc(d.link)}">Run Trade ›</a></div>
+    <p class="tm-src">Rumor: ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.headline)}</a>` : esc(d.headline)} · ${esc(d.source || "")}${d.partnerNote ? ` · Partner is a Hooptrax pick (${esc(d.partnerNote)})` : ""}</p>`;
+}).catch(() => { $("tmPreview").querySelector(".tm-body").innerHTML = `<p class="tm-empty"><a href="index.html">Open the Trade Machine</a></p>`; });
 
-// Lottery: the No. 1 lottery seed (worst record) from live standings and its odds at the first pick under the
-// 3-2-1 format. That format flattens the bottom, so seed 1 is not the favorite for #1: label it as the seed.
+// Lottery: the No. 1 lottery seed from live standings and its odds at the first pick (3-2-1 format)
 fetch("/api/standings").then((r) => r.json()).then(({ data }) => {
   const proj = projectLottery(data, DEFAULT_FORMAT, () => 0.5);
   const table = lotteryTable(DEFAULT_FORMAT, { balls: proj.balls, order: proj.order, ties: proj.lottery.map((t) => t.tie) });
@@ -97,10 +104,10 @@ fetch("/api/standings").then((r) => r.json()).then(({ data }) => {
   $("oddsBadge").innerHTML = `${img(logo(code), "ob-logo")}<span class="tg"><small title="Chance at the first pick">#1 Seed · ${(table[0].p1 * 100).toFixed(1)}%</small><b>${esc(code)}</b></span>`;
 }).catch(() => clear("oddsBadge"));
 
-// 2K27: the highest-rated player
+// 2K27: the highest official rating
 fetch("/api/2k27-ratings").then((r) => r.json()).then(({ data }) => {
   const p = data?.players?.[0]; if (!p) return clear("leadTag");
-  $("ovrBadge").innerHTML = `<b>${esc(p.ovr)}</b><small>OVR</small>`;
+  $("ovrBadge").innerHTML = `<small>OVR</small><b>${esc(p.ovr)}</b>`;
   $("leadTag").innerHTML = `<span class="tg"><small>2K27 #1</small><b>${esc(p.name)}</b></span>`;
 }).catch(() => clear("leadTag"));
 </script>

@@ -13,6 +13,7 @@
 import { esc, avatar, teamLogo } from "./avatar.js";
 import { reduceMotion, dismissOnBackdrop } from "./motion.js";
 import { account } from "./account.js";
+import { traxSvg } from "./mascot.js";
 
 const MAX_THREADS = 50, MAX_MSGS = 80;
 
@@ -124,7 +125,7 @@ export function mountChat({ getClient }) {
   const orb = document.createElement("button");
   orb.type = "button"; orb.className = "ai-orb press"; orb.id = "aiOrb";
   orb.setAttribute("aria-haspopup", "dialog"); orb.setAttribute("aria-label", "Ask Hooptrax, the NBA AI assistant");
-  orb.innerHTML = `<span class="orb-spark-txt" aria-hidden="true">✦</span><span class="orb-l">Ask Hooptrax</span>`;
+  orb.innerHTML = `<span class="orb-trax" aria-hidden="true">${traxSvg("coach", { size: "2.6rem" })}</span><span class="orb-l">Ask Hooptrax</span>`;
 
   /* ---------- sheet ---------- */
   const panel = document.createElement("section");
@@ -132,7 +133,7 @@ export function mountChat({ getClient }) {
   panel.innerHTML = `<div class="chat-grab" aria-hidden="true"></div>
     <div class="chat-head">
       <button class="chat-tb press" type="button" data-hist aria-label="Conversation history" aria-expanded="false"><span aria-hidden="true">🕒</span> History</button>
-      <div class="chat-title"><span class="orb-mini" aria-hidden="true">${ORB_SVG}</span><b>Hooptrax AI</b></div>
+      <div class="chat-title"><span class="orb-mini chat-coach" aria-hidden="true">${traxSvg("coach", { size: "2.2rem" })}</span><b>Coach Trax · Hooptrax AI</b></div>
       <button class="chat-tb press" type="button" data-new aria-label="New chat">＋ New Chat</button>
       <button class="icon-btn press chat-x" type="button" data-chat-close aria-label="Close">${X_SVG}</button>
     </div>

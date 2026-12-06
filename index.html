@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Hooptrax — Live NBA Trade Machine, 3-2-1 Lottery Simulator &amp; Draft Hub</title>
 <meta name="description" content="Build multi-team NBA trades on live ESPN rosters and 2026–27 salaries, simulate the 3-2-1 draft lottery, run mock drafts and track the awards race." />
-<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F6F3EB":"#0D1622";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="public/manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -168,8 +168,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .vbanner ul { margin: 0; padding-left: 1.1rem; font-size: 0.875rem; line-height: 1.5; color: var(--label-2); }
 .vbanner.legal { border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.08); } .vbanner.legal .vt { color: #10B981; }
 .vbanner.failed { border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.08); } .vbanner.failed .vt { color: #EF4444; }
-.vbanner.sandbox { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.07); } .vbanner.sandbox .vt { color: var(--accent); }
-.vbanner .sbx { font-size: 0.75rem; font-weight: 750; padding: 0.15rem 0.55rem; border-radius: 99px; background: rgba(245,158,11,.16); color: var(--accent); }
+.vbanner.sandbox { border-color: rgba(217,93,36,.45); background: rgba(217,93,36,.07); } .vbanner.sandbox .vt { color: var(--accent); }
+.vbanner .sbx { font-size: 0.75rem; font-weight: 750; padding: 0.15rem 0.55rem; border-radius: 99px; background: rgba(217,93,36,.16); color: var(--accent); }
 .vbanner .warns { color: var(--warn); }
 .fin { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 0.5rem; align-items: end; border-top: 1px solid var(--hair); padding-top: 0.75rem; }
 .fin .k { font-size: 0.625rem; color: var(--label-3); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 650; }
@@ -220,7 +220,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .wrm-flow .ok { margin-left: auto; color: var(--good); font-weight: 800; } .wrm-flow .no { margin-left: auto; color: var(--bad); font-weight: 800; }
 .vbanner.slim { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.85rem; flex-wrap: wrap; }
 .vbanner.slim .vt { font-size: 0.9375rem; } .vbanner.slim .vh { font-size: 0.8125rem; color: var(--label-2); flex: 1; min-width: 12rem; }
-.dock .propose { font-weight: 900; letter-spacing: 0.06em; padding-inline: 1.25rem; box-shadow: 0 6px 20px rgba(245,158,11,.35); }
+.dock .propose { font-weight: 900; letter-spacing: 0.06em; padding-inline: 1.25rem; box-shadow: 0 6px 20px rgba(217,93,36,.35); }
 .dock .propose:disabled { opacity: .45; box-shadow: none; }
 /* GM verdict stamp */
 .verdict[hidden] { display: none !important; }
@@ -232,7 +232,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .vd-stamp { font: 900 clamp(1.35rem, 6vw, 1.75rem)/1 var(--font-mono); letter-spacing: 0.06em; padding: 0.55rem 0.9rem; border: 4px solid currentColor; border-radius: 0.6rem; transform: rotate(-4deg) scale(1.6); opacity: 0; animation: stamp 420ms cubic-bezier(.2,1.6,.4,1) 120ms forwards; }
 .vd-stamp.ok { color: #10B981; text-shadow: 0 0 18px rgba(16,185,129,.6); box-shadow: 0 0 24px rgba(16,185,129,.35), inset 0 0 18px rgba(16,185,129,.15); }
 .vd-stamp.no { color: #EF4444; text-shadow: 0 0 18px rgba(239,68,68,.5); box-shadow: 0 0 24px rgba(239,68,68,.3), inset 0 0 18px rgba(239,68,68,.12); }
-.vd-stamp.sbx { color: #F59E0B; text-shadow: 0 0 18px rgba(245,158,11,.5); box-shadow: 0 0 24px rgba(245,158,11,.3); }
+.vd-stamp.sbx { color: #D95D24; text-shadow: 0 0 18px rgba(217,93,36,.5); box-shadow: 0 0 24px rgba(217,93,36,.3); }
 @keyframes stamp { to { transform: rotate(-4deg) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .vd-stamp { animation: none; transform: rotate(-4deg); opacity: 1; } .vd-card { transition: none; } }
 .vd-why { margin: 0.2rem 0 0; font-size: 0.9375rem; line-height: 1.5; color: var(--label); }
@@ -261,15 +261,15 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .trend-card:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 .trend-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tc-rank { position: absolute; top: 0.4rem; left: 0.45rem; font: 800 0.6875rem/1 var(--font-mono); color: var(--label-2); }
-.trend-card:nth-child(-n+3) .tc-rank { color: #F59E0B; }
+.trend-card:nth-child(-n+3) .tc-rank { color: #D95D24; }
 .tc-face { position: relative; }
 .tc-face .avatar { border-radius: 999px; }
 .tc-logo { position: absolute; right: -0.3rem; bottom: -0.15rem; border-radius: 999px; background: var(--surface); padding: 0.1rem; display: grid; }
 .tc-name { font-size: 0.75rem; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-sal { font-size: 0.6875rem; color: var(--label-2); font-weight: 600; }
 .tc-heat { font: 750 0.625rem/1 var(--font-mono); padding: 0.22rem 0.45rem; border-radius: 99px; background: var(--fill); color: var(--label-2); }
-.tc-heat.warm { background: rgba(245,158,11,.15); color: #F59E0B; }
-.tc-heat.hot { background: linear-gradient(90deg, #F59E0B, #EF4444); color: #fff; }
+.tc-heat.warm { background: rgba(217,93,36,.15); color: #D95D24; }
+.tc-heat.hot { background: linear-gradient(90deg, #D95D24, #EF4444); color: #fff; }
 </style>
 </head>
 <body>
@@ -311,6 +311,7 @@ import { avatar, esc, teamLogo } from "./ui/avatar.js";
 import { createClient } from "./ui/client.js";
 import { mountShell } from "./ui/shell.js";
 import { mountIntelPill } from "./ui/intel.js";
+import { traxPop, traxSvg } from "./ui/mascot.js";
 import { foldName } from "./service/awards.js";
 import { resolveSalary, validateTrade, firstRoundHoldings, TIERS, money, encodeTrade, decodeTrade, STEPIEN_YEARS } from "./service/trade.js";
 import { renderReceipt } from "./ui/receipt.js";
@@ -825,7 +826,8 @@ function openVerdict() {
     ? `League office: salaries match under the 2026–27 rules, no apron or Stepien Rule violations. ${v.teams.map((t) => `${TEAMS[t.abbr]?.name} ${money(t.net, { sign: true })}`).join(" · ")}.`
     : strict ? errs[0] : `CBA rules overridden. Under the real rules: ${errs[0]}`;
   const el = $("#verdict");
-  el.innerHTML = `<div class="vd-card ${kind}">
+  if (v.legal) traxPop("hype", "Trade passes every CBA check. Slam dunk!"); else traxPop("referee", strict ? "Whistle! That deal breaks the cap rules." : "Sandbox only: the real league office would blow the whistle.");
+  el.innerHTML = `<div class="vd-card ${kind}"><span class="vd-trax" aria-hidden="true">${traxSvg(v.legal ? "hype" : "referee", { size: "4.6rem" })}</span>
     <div class="vd-teams">${v.teams.map((t) => `<span class="vd-team" style="--c:${TEAMS[t.abbr].color}">${badge(t.abbr)}</span>`).join('<span class="vd-x">⇄</span>')}</div>
     <div class="vd-stamp ${kind}">${head}</div>
     <p class="vd-why">${esc(why)}</p>
@@ -956,6 +958,8 @@ function hydrate() {
     if (t) { state = t; fixDestinations(); history.replaceState(null, "", location.pathname); toast("Trade loaded from link"); return; }
   }
   if (decodeLegacyHash()) { history.replaceState(null, "", location.pathname); return; }
+  const team = String(new URLSearchParams(location.search).get("team") || "").toUpperCase();
+  if (TEAMS[team]) { state = { teams: [team, null], assets: [] }; history.replaceState(null, "", location.pathname); setTimeout(() => ensureRoster(team), 0); return; }   // My Team → Trades tile
   try { const saved = JSON.parse(store.get(SAVE_KEY) || "null"); if (saved && Array.isArray(saved.teams)) { state = { teams: saved.teams.slice(0, 5), assets: saved.assets || [] }; while (state.teams.length < 2) state.teams.push(null); } } catch {}
 }
 hydrate();

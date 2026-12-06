@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>All-Star Voting, NBA Awards, and 2K27 Ratings · Hooptrax</title>
 <meta name="description" content="Live All-Star rosters, MVP and award ladders, All-NBA teams and the 65-game rule, built on ESPN stats." />
-<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F6F3EB":"#0D1622";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="public/manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -119,7 +119,7 @@ h3.sec .grow { flex: 1; }
   border: 1px solid var(--sep); border-radius: var(--r-lg); background: var(--accent-soft); color: var(--label); font-size: 0.875rem; }
 .court { position: relative; border-radius: var(--r-lg); border: 1px solid var(--sep); overflow: hidden; margin-bottom: 1rem;
   background:
-    radial-gradient(circle at 50% 100%, transparent 0 7.5rem, rgba(245,158,11,.22) 7.5rem calc(7.5rem + 2px), transparent calc(7.5rem + 3px)),
+    radial-gradient(circle at 50% 100%, transparent 0 7.5rem, rgba(217,93,36,.22) 7.5rem calc(7.5rem + 2px), transparent calc(7.5rem + 3px)),
     radial-gradient(circle at 50% 0%, transparent 0 4rem, rgba(148,163,184,.14) 4rem calc(4rem + 2px), transparent calc(4rem + 3px)),
     linear-gradient(180deg, #172033, #121927); }
 .court::before { content: ""; position: absolute; left: 50%; bottom: 0; width: 9rem; height: 6.5rem; transform: translateX(-50%); border: 2px solid rgba(148,163,184,.12); border-bottom: 0; }
@@ -167,7 +167,7 @@ h3.sec .grow { flex: 1; }
 .pool-list { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 34rem; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .prow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0.7rem; align-items: center; padding: 0.5rem 0.1rem; border-top: 1px solid var(--sep); }
 .prow:first-child { border-top: 0; }
-.prow.sel { background: linear-gradient(90deg, rgba(245,158,11,.07), transparent 60%); }
+.prow.sel { background: linear-gradient(90deg, rgba(217,93,36,.07), transparent 60%); }
 .pface { border: 0; background: none; padding: 0; cursor: pointer; }
 .pmeta { min-width: 0; display: flex; flex-direction: column; }
 .pmeta b { font-size: 0.9375rem; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -280,11 +280,11 @@ body.has-votebar main { padding-bottom: 6rem; }
 .ab-l { color: var(--label-2); } .ab-v { text-align: right; font-weight: 700; }
 .ab-t { height: 0.5rem; border-radius: 99px; background: var(--fill); overflow: hidden; }
 .ab-f { display: block; height: 100%; border-radius: 99px; background: var(--label-3); }
-.ab-f.t-dia { background: linear-gradient(90deg, #38BDF8, #67E8F9); } .ab-f.t-rub { background: linear-gradient(90deg, #F59E0B, #FCD34D); } .ab-f.t-ok { background: var(--good); } .ab-f.t-lo { background: var(--label-3); }
+.ab-f.t-dia { background: linear-gradient(90deg, #38BDF8, #67E8F9); } .ab-f.t-rub { background: linear-gradient(90deg, #D95D24, #FCD34D); } .ab-f.t-ok { background: var(--good); } .ab-f.t-lo { background: var(--label-3); }
 .link { background: none; border: 0; color: var(--accent); font-weight: 650; cursor: pointer; padding: 0; }
 @media (max-width: 34rem) { .sched li { grid-template-columns: 1fr; gap: 0.1rem; } .pow-pair { grid-template-columns: 1fr; } .rt-dh .avatar { --s: 3.5rem !important; } }
 /* light court */
-:root[data-theme="light"] .court { background: radial-gradient(120% 90% at 50% 0%, rgba(245,158,11,.08), transparent 60%), linear-gradient(180deg, #F8FAFC, #EEF2F7) !important; }
+:root[data-theme="light"] .court { background: radial-gradient(120% 90% at 50% 0%, rgba(217,93,36,.08), transparent 60%), linear-gradient(180deg, #F8FAFC, #EEF2F7) !important; }
 :root[data-theme="light"] .slot.empty { background: rgba(255,255,255,.7); border-color: #CBD5E1; }
 :root[data-theme="light"] .slot.filled:hover { border-color: #CBD5E1; }
 :root[data-theme="light"] .court::before { border-color: rgba(15,23,42,.08); }
@@ -618,11 +618,11 @@ async function ballotCanvas() {
   const font = (w, s) => `${w} ${s}px "Plus Jakarta Sans", Inter, -apple-system, system-ui, sans-serif`;
   const mono = (w, s) => `${w} ${s}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
   await document.fonts?.ready;
-  g.fillStyle = "#0B0E14"; g.fillRect(0, 0, W, H);
-  const grad = g.createRadialGradient(W * 0.8, -80, 10, W * 0.8, -80, 700); grad.addColorStop(0, "rgba(245,158,11,.16)"); grad.addColorStop(1, "rgba(245,158,11,0)");
+  g.fillStyle = "#0D1622"; g.fillRect(0, 0, W, H);
+  const grad = g.createRadialGradient(W * 0.8, -80, 10, W * 0.8, -80, 700); grad.addColorStop(0, "rgba(217,93,36,.16)"); grad.addColorStop(1, "rgba(217,93,36,0)");
   g.fillStyle = grad; g.fillRect(0, 0, W, 600);
   g.fillStyle = "#FFFFFF"; g.font = font(800, 54); g.fillText("My 2027 All-Star Ballot", 56, 104);
-  g.fillStyle = "#F59E0B"; g.font = mono(600, 20); g.fillText(`ALL-STAR VOTING · ${new Date().toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }).toUpperCase()}`, 56, 144);
+  g.fillStyle = "#D95D24"; g.font = mono(600, 20); g.fillText(`ALL-STAR VOTING · ${new Date().toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }).toUpperCase()}`, 56, 144);
   const imgs = new Map();
   await Promise.all(["East", "West"].flatMap((c) => allIds(ballot[c])).map(async (id) => { imgs.set(id, await loadImg(P(id)?.headshotSmall)); }));
   for (const [c, x0] of [["East", 40], ["West", 552]]) {
@@ -632,7 +632,7 @@ async function ballotCanvas() {
     g.fillStyle = "#FFFFFF"; g.font = font(800, 28); g.fillText(c === "East" ? "Eastern Conference" : "Western Conference", x0 + 22, 226);
     let y = 250;
     const section = (title, ids) => {
-      g.fillStyle = "#F59E0B"; g.font = mono(700, 16); g.fillText(title, x0 + 22, y + 22); y += 36;
+      g.fillStyle = "#D95D24"; g.font = mono(700, 16); g.fillText(title, x0 + 22, y + 22); y += 36;
       ids.forEach((id, k) => {
         const p = P(id);
         g.save(); g.beginPath(); g.arc(x0 + 50, y + 30, 26, 0, Math.PI * 2); g.closePath();
@@ -657,7 +657,7 @@ async function ballotCanvas() {
   const logo = await loadImg("public/logo.svg");
   if (logo) g.drawImage(logo, 56, H - 112, 56, 56);
   g.font = font(800, 36); g.fillStyle = "#FFFFFF"; g.fillText("Hoop", 124, H - 70);
-  const hw = g.measureText("Hoop").width; g.fillStyle = "#F59E0B"; g.fillText("trax", 124 + hw - 1, H - 70);
+  const hw = g.measureText("Hoop").width; g.fillStyle = "#D95D24"; g.fillText("trax", 124 + hw - 1, H - 70);
   g.fillStyle = "#94A3B8"; g.font = mono(500, 20); g.textAlign = "right"; g.fillText("Hooptrax.com · stats: ESPN", W - 56, H - 74); g.textAlign = "left";
   return cv;
 }

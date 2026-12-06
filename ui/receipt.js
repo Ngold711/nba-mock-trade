@@ -6,8 +6,8 @@ import { loadImage, roundRect, drawAvatar, fitText, fontsReady } from "./card.js
 import { money } from "../service/trade.js";
 
 const W = 1080, SCALE = 2;
-const C = { bg: "#0B0E14", card: "#151B26", card2: "#1A2130", hair: "rgba(255,255,255,0.07)", text: "#E8ECF3", sub: "rgba(203,213,225,0.74)", dim: "rgba(148,163,184,0.62)",
-  amber: "#F59E0B", green: "#10B981", red: "#EF4444" };
+const C = { bg: "#0D1622", card: "#151B26", card2: "#1A2130", hair: "rgba(255,255,255,0.07)", text: "#E8ECF3", sub: "rgba(203,213,225,0.74)", dim: "rgba(148,163,184,0.62)",
+  amber: "#D95D24", green: "#10B981", red: "#EF4444" };
 const SANS = '"Plus Jakarta Sans", -apple-system, system-ui, sans-serif', MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace';
 
 export async function renderReceipt({ teams, status = "legal", date = new Date() }) {
@@ -36,7 +36,7 @@ export async function renderReceipt({ teams, status = "legal", date = new Date()
   // canvas
   x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
   const glow = x.createRadialGradient(W * 0.8, -60, 10, W * 0.8, -60, 700);
-  glow.addColorStop(0, "rgba(245,158,11,0.16)"); glow.addColorStop(1, "rgba(245,158,11,0)");
+  glow.addColorStop(0, "rgba(217,93,36,0.16)"); glow.addColorStop(1, "rgba(217,93,36,0)");
   x.fillStyle = glow; x.fillRect(0, 0, W, 520);
 
   // header: logo + wordmark
@@ -59,7 +59,7 @@ export async function renderReceipt({ teams, status = "legal", date = new Date()
   const bw = x.measureText(label).width + 36;
   const bx = W - PAD - bw;
   roundRect(x, bx, 146, bw, 44, 22);
-  x.fillStyle = legal ? "rgba(16,185,129,0.16)" : "rgba(245,158,11,0.16)"; x.fill();
+  x.fillStyle = legal ? "rgba(16,185,129,0.16)" : "rgba(217,93,36,0.16)"; x.fill();
   x.lineWidth = 1.5; x.strokeStyle = legal ? C.green : C.amber; x.stroke();
   x.fillStyle = legal ? C.green : C.amber; x.fillText(label, bx + 18, 175);
   if (!legal) { x.font = `600 18px ${SANS}`; x.fillStyle = C.amber; x.textAlign = "right"; x.fillText("CBA rules overridden", W - PAD, 214); x.textAlign = "left"; }
@@ -85,7 +85,7 @@ export async function renderReceipt({ teams, status = "legal", date = new Date()
         const cy = ry + ROW_H / 2;
         if (a.kind === "player") drawAvatar(x, imgs.get(`p:${t.abbr}:${i}`), X + 56, cy, 32, { initials: a.initials, tint: a.color || t.color });
         else {
-          roundRect(x, X + 24, cy - 30, 64, 60, 14); x.fillStyle = "rgba(245,158,11,0.14)"; x.fill();
+          roundRect(x, X + 24, cy - 30, 64, 60, 14); x.fillStyle = "rgba(217,93,36,0.14)"; x.fill();
           x.fillStyle = C.amber; x.font = `800 22px ${MONO}`; x.textAlign = "center"; x.fillText(`'${String(a.year).slice(2)}`, X + 56, cy + 2); x.font = `700 13px ${MONO}`; x.fillText(a.round === 1 ? "1ST" : "2ND", X + 56, cy + 20); x.textAlign = "left";
         }
         x.fillStyle = C.text; x.font = `700 24px ${SANS}`;

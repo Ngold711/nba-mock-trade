@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Arcade · Hooptrax</title>
 <meta name="description" content="Hooptrax Arcade: NBA mini-games: McConnell (the daily NBA Wordle), Higher or Lower, Who He Play For? and the Tier List Maker." />
-<meta name="theme-color" content="#0B0E14" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: dark default, light optional (localStorage "htx:theme") */(function(){var t="dark";try{t=localStorage.getItem("htx:theme")==="light"?"light":"dark"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8FAFC":"#0B0E14";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F6F3EB":"#0D1622";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="public/manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -42,32 +42,32 @@
 </head>
 <body>
 <header class="bar" id="bar"></header>
-<main class="hub-page">
-  <h1 class="large-title">Arcade</h1>
+<main class="hub-page hw arcade-hw">
+  <div class="hw-head"><h1 class="large-title hub-title">Arcade</h1><p class="hub-lede">Daily games. Streaks. Bragging rights.</p></div>
   <div id="gauntlet"></div>
-  <a class="feature press" href="mcconnell.html">
-    <span class="feature-art mc-art" aria-hidden="true"><span class="mc-row"><i></i><i class="y"></i><i></i><i class="g"></i><i></i></span><span class="mc-row"><i class="g"></i><i class="y"></i><i class="g"></i><i class="g"></i><i class="y"></i></span><span class="mc-row"><i class="g">?</i><i class="g">?</i><i class="g">?</i><i class="g">?</i><i class="g">?</i></span></span>
-    <span class="feature-body">
-      <span class="feature-kicker">Featured · Daily</span>
-      <b>McConnell</b>
-      <small>Daily NBA Wordle — guess the mystery NBA player in 8 tries using team, conference, division, position, height, age and jersey-number clues.</small>
-      <span class="feature-row"><span class="streak" id="streak">🔥 Streak 0</span><span class="play">Play Now</span></span>
-    </span></a>
+  <a class="hw-card hw-green ax-hero press" href="mcconnell.html" aria-label="Play Mystery Player, the daily McConnell puzzle">
+    <span class="ax-kicker">Featured · Daily</span>
+    <span class="hw-tt"><b>Mystery Player</b><small>McConnell, the daily NBA puzzle: crack the case in 8 tries with team, conference, position, height, age and jersey-number clues.</small></span>
+    <span class="hw-foot"><span class="ax-streak num" id="streak">🔥 Streak 0</span><span class="hw-cta">Play Now ›</span></span>
+    <span class="ax-trax" id="axTrax" aria-hidden="true"></span>
+  </a>
   <h2 class="group-h">More Games</h2>
-  <div class="game-grid">
-    <a class="game-card press" href="hilo.html"><span class="ga hilo" aria-hidden="true"><span class="hl-mini a"><b>97</b><small>OVR</small></span><span class="hl-mini b"><b>?</b><small>OVR</small></span><span class="hl-arrows"><i class="up"></i><i class="dn"></i></span></span><span class="gb"><span class="gk">Streak</span><b>Higher or Lower</b><small>Is the next player's 2K27 rating or 2026–27 stat line higher or lower? Keep the streak alive.</small></span></a>
-    <a class="game-card press" href="whoplays.html"><span class="ga who" aria-hidden="true"><span class="wp-ring"><span class="wp-mono">?</span></span><span class="wp-secs">10</span></span><span class="gb"><span class="gk">Shot clock</span><b>Who He Play For?</b><small>Name the team of role players, journeymen and recent movers before the 10-second clock expires.</small></span></a>
-    <a class="game-card press" href="tierlist.html"><span class="ga tier" aria-hidden="true"><span class="tm-row"><i class="t-S">S</i><b></b><b></b><b></b></span><span class="tm-row"><i class="t-A">A</i><b></b><b></b></span><span class="tm-row"><i class="t-B">B</i><b></b><b></b><b></b></span></span><span class="gb"><span class="gk">Create &amp; share</span><b>Tier List Maker</b><small>Rank players, rookies, legends or all 30 teams from S to F and post it to the Community Feed.</small></span></a>
-    <a class="game-card press" href="zoom.html"><span class="ga zoomart" aria-hidden="true"><span class="zm-lens"><i class="brow"></i><i class="eye"></i></span><b class="zm-x">4.5×</b></span><span class="gb"><span class="gk">Daily · Streak · Deep Pool</span><b>Zoom In</b><small>Name the player from a 4.5× close-up of his face. Every miss zooms out a step.</small></span></a>
-    <a class="game-card press" href="grids.html"><span class="ga grid3" aria-hidden="true"><span class="g3"><i class="f"></i><i></i><i class="f"></i><i></i><i class="f r"></i><i></i><i class="f"></i><i></i><i></i></span><b class="g3p">2.4%</b></span><span class="gb"><span class="gk">Daily · Hint · Reverse</span><b>HoopGrids</b><small>Fill a 3×3 grid of row × column NBA categories in 9 guesses. Rarer picks, better score.</small></span></a>
-    <a class="game-card press" href="deepbench.html"><span class="ga dbench" aria-hidden="true"><span class="db25"><b>25</b><small>SEC</small></span><span class="dbgem">💎</span></span><span class="gb"><span class="gk">7 rounds · 700 pts</span><b>Shot Clock: Deep Bench</b><small>Name the rarest valid player before the 25-second clock runs out. Hidden Gems score 100.</small></span></a>
-    <a class="game-card press" href="kicks.html"><span class="ga kicks" aria-hidden="true"><span class="kx-tagart"><i class="hole"></i><b>23</b><small>SIGS</small></span><svg class="kx-swoosh" viewBox="0 0 60 20"><path d="M2 14c10 4 30 2 56-12-18 14-40 20-52 16z"/></svg></span><span class="gb"><span class="gk">Sneaker trivia</span><b>Whose Kicks?</b><small>Signature lines, brand deals and model counts: name the player or the brand before the shot clock runs out.</small></span></a>
+  <div class="ax-grid">
+    <a class="ax-tile ax-cream ax-tall press" href="grids.html"><span class="ax-art" aria-hidden="true"><span class="g3"><i class="f"></i><i></i><i class="f"></i><i></i><i class="f r"></i><i></i><i class="f"></i><i></i><i></i></span></span><span class="ax-k">Daily · 3×3</span><b>HoopGrids</b><small>Fill a row × column grid in 9 guesses. Rarer picks, better score.</small></a>
+    <a class="ax-tile ax-navy press" href="zoom.html"><span class="ax-art" aria-hidden="true"><span class="zm-lens"><i class="brow"></i><i class="eye"></i></span></span><span class="ax-k">4.5× close-up</span><b>Zoom In</b><small>Every miss zooms out a step.</small></a>
+    <a class="ax-tile ax-orange press" href="kicks.html"><span class="ax-art" aria-hidden="true"><svg viewBox="0 0 64 32" class="ax-shoe"><path d="M4 22c0-6 3-12 8-12 4 0 6 4 11 5l14 3c8 2 14 3 18 6v4H4z" fill="#FDFBF7"/><path d="M4 26h51v3H4z" fill="#132238"/><path d="M22 18h14M24 21h14M26 24h14" stroke="#D95D24" stroke-width="2" stroke-linecap="round"/></svg></span><span class="ax-k">Sneaker trivia</span><b>Whose Kicks?</b><small>Name the player or the brand.</small></a>
+    <a class="ax-tile ax-green press" href="whoplays.html"><span class="ax-art" aria-hidden="true"><span class="wp-ring"><span class="wp-mono">?</span></span></span><span class="ax-k">10-sec clock</span><b>Who He Play For?</b><small>Name the team before the buzzer.</small></a>
+    <a class="ax-tile ax-cream press" href="tierlist.html"><span class="ax-art ax-tiers" aria-hidden="true"><i class="t-S">S</i><i class="t-A">A</i><i class="t-B">B</i></span><span class="ax-k">Create &amp; share</span><b>Tier List Maker</b><small>Rank players or teams S to F.</small></a>
+    <a class="ax-tile ax-navy press" href="hilo.html"><span class="ax-art ax-ovr" aria-hidden="true"><b>97</b><i>▲▼</i></span><span class="ax-k">Streak</span><b>Higher or Lower</b><small>2K27 ratings and stat lines.</small></a>
+    <a class="ax-tile ax-orange press" href="deepbench.html"><span class="ax-art ax-clock" aria-hidden="true"><b class="num">25</b></span><span class="ax-k">7 rounds</span><b>Deep Bench</b><small>Name the rarest valid player.</small></a>
   </div>
 </main>
 <script src="data.js"></script>
 <script type="module">
 import { mountShell } from "./ui/shell.js";
 mountShell({ active: "arcade" });
+import { traxSvg } from "./ui/mascot.js";
+document.getElementById("axTrax").innerHTML = traxSvg("detective", { size: "8.5rem" });
 import("./ui/gauntlet.js").then((m) => m.renderGauntlet(document.getElementById("gauntlet"))).catch(() => {});
 try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `🔥 Streak ${s.streak || 0} · Best ${s.maxStreak || 0}`; } catch {}
 </script>

@@ -120,3 +120,36 @@ export async function generateTrade({ ctx, focus = null, rumors = [], cba, ask, 
   return { ok: false, attempts };
 }
 export { STEPIEN_YEARS };
+
+/**
+ * GM Lab "Trade Rumor Preview": a deterministic, CBA-legal deal around one rumored player (no model call).
+ * The rumored team (A) sends `focusId`; the interested team (B) sends the 1–2 unrestricted players whose combined
+ * salary best matches, plus its latest tradable 1st when that still passes. Every candidate goes through toTrade +
+ * validateTrade (strict); the first legal one wins. Returns null when nothing legal is found.
+ */
+export function rumorPreview({ a, b, focusId, cba, maxCombos = 400 }) {
+  const focus = a.players.find((p) => p.id === String(focusId) && !p.locked);
+  if (!focus) return null;
+  const pool = b.players.filter((p) => !p.locked && p.salary > 0).slice(0, 15);
+  const combos = [];
+  for (let i = 0; i < pool.length; i++) { combos.push([pool[i]]); for (let j = i + 1; j < pool.length; j++) combos.push([pool[i], pool[j]]); }
+  combos.sort((x, y) => Math.abs(x.reduce((s, p) => s + p.salary, 0) - focus.salary) - Math.abs(y.reduce((s, p) => s + p.salary, 0) - focus.salary) || x.length - y.length);
+  const firsts = b.picks.filter((k) => k.round === 1).sort((x, y) => y.year - x.year);
+  for (const combo of combos.slice(0, maxCombos)) {
+    for (const pick of [firsts[0], null]) {
+      const moves = [{ type: "player", id: focus.id, from: a.code, to: b.code }, ...combo.map((p) => ({ type: "player", id: p.id, from: b.code, to: a.code })),
+        ...(pick ? [{ type: "pick", year: pick.year, round: 1, origin: pick.origin, from: b.code, to: a.code }] : [])];
+      const t = toTrade({ moves }, [a, b]);
+      if (t.errors.length) continue;
+      const v = validateTrade(t.teams, { cba, strict: true });
+      if (!v.legal) continue;
+      const byTeam = { [a.code]: [], [b.code]: [] };
+      for (const m of moves) byTeam[m.to].push(m.type === "player" ? { kind: "player", ...(m.from === a.code ? focus : combo.find((p) => p.id === m.id)) } : { kind: "pick", label: `${m.year} 1st-Round Pick (${m.origin})` });
+      return {
+        teams: v.teams.map((r) => ({ abbr: r.abbr, net: Math.round((r.inc - r.out) * 100) / 100, receives: byTeam[r.abbr].map((x) => (x.kind === "player" ? { kind: "player", id: x.id, name: x.name, pos: x.pos, salary: x.salary } : x)) })),
+        link: `index.html?trade=${encodeURIComponent(encodeTrade({ teams: [a.code, b.code], assets: t.assets }))}`,
+      };
+    }
+  }
+  return null;
+}

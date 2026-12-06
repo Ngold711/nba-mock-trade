@@ -157,7 +157,7 @@
 .db-msg { min-height: 1.3em; color: var(--bad); }
 .db-hit { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem; border-radius: 0.9rem; background: var(--surface); }
 .db-hit div { display: grid; gap: 0.2rem; }
-.db-tier { justify-self: start; padding: 0.15rem 0.5rem; border-radius: 99px; font: 800 0.72rem var(--font-mono); color: #0B0E14; }
+.db-tier { justify-self: start; padding: 0.15rem 0.5rem; border-radius: 99px; font: 800 0.72rem var(--font-mono); color: #0D1622; }
 .db-tier.common { background: #94A3B8; } .db-tier.familiar { background: #60A5FA; } .db-tier.uncommon { background: #4ADE80; }
 .db-tier.rare { background: #FACC15; } .db-tier.deep { background: #FB923C; } .db-tier.gem { background: linear-gradient(90deg, #A78BFA, #F472B6); color: #fff; }
 .db-gems { margin-top: 0.5rem; } .db-gems small { color: var(--label-3); font-size: 0.75rem; }

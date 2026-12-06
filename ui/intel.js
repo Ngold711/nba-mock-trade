@@ -1,6 +1,7 @@
 /* "Last synced" freshness pills + the "Recent Intel" drawer (headlines behind the latest board / ladder / tag changes).
    Data: /api/intel/recent (news_intel rows, newest first). */
 import { esc } from "./avatar.js";
+import { traxSvg, traxLoading } from "./mascot.js";
 
 const KIND = { draft: "Draft", mvp: "MVP", rookie: "Rookie", allstar: "All-Star", power: "Power", trade: "Trade", injury: "Injury" };
 
@@ -21,7 +22,7 @@ export function sourceLine(sources = {}) {
 export function pillHtml({ lastSynced, sources, kinds }) {
   const stale = !lastSynced || Date.now() - Date.parse(lastSynced) > 5 * 3600e3;
   return `<button type="button" class="intel-pill press${stale ? " stale" : ""}" data-intel="${esc(kinds.join(","))}" aria-haspopup="dialog">
-    <span class="dot" aria-hidden="true"></span>Synced with ${esc(sourceLine(sources))} · Updated ${esc(ago(lastSynced))}<span class="chev" aria-hidden="true">›</span></button>`;
+    <span class="intel-coach" aria-hidden="true">${traxSvg("coach", { size: "1.7rem" })}</span><span class="dot" aria-hidden="true"></span>Synced with ${esc(sourceLine(sources))} · Updated ${esc(ago(lastSynced))}<span class="chev" aria-hidden="true">›</span></button>`;
 }
 
 /** Fill `el` with a freshness pill for these intel kinds; tapping it opens the Recent Intel drawer in `sheet`. */
@@ -41,7 +42,7 @@ export function drawerHtml({ items, lastSynced, sources }) {
         <div class="intel-top"><span class="intel-kind k-${esc(it.kind)}">${esc(KIND[it.kind] || it.kind)}</span><span class="intel-when">${esc(it.source)} · ${esc(ago(it.publishedAt))}</span></div>
         ${it.url ? `<a class="intel-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>` : `<b class="intel-title">${esc(it.title)}</b>`}
         ${it.changes?.length ? `<div class="intel-chg">${it.changes.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : it.processed ? "" : `<div class="intel-chg"><span class="q">Queued for the next pass</span></div>`}
-      </li>`).join("")}</ul>` : `<div class="empty">No matching headlines in the last 30 days yet.</div>`}
+      </li>`).join("")}</ul>` : traxLoading("No matching headlines in the last 30 days yet.")}
     <p class="intel-foot">Last sync ${esc(ago(lastSynced))}${down.length ? ` · unreachable this pass: ${esc(down.join(", "))}` : ""} · refreshes every 2 hours</p>`;
 }
 
