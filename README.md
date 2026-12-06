@@ -913,3 +913,20 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
 **Ops**
 - `GET /api/admin/export` with header `x-admin-secret: $ADMIN_SECRET` (16+ characters) downloads users (no password hashes), posts, votes, comments, arcade history and rumors.
 - Public APIs read the warm caches. No visitor request triggers its own ESPN fetch except first views of a not-yet-cached player, game or team, and those are then cached.
+
+## Round 31: Arcade fixes + live intelligence engine
+
+- **Whose Kicks?** Questions come from `sneaker_trivia.json`: 65 hand-checked facts covering 60+ players. `service/kicks-trivia.js` builds the run. A prompt never contains the answer's first or last name, their initials, a nickname alias, or a namesake brand (for example, "Curry Brand" is asked as Under Armour). Each run asks one question per player. Players are excluded via localStorage and the signed-in user's `arcade_history`.
+- **Zoom In** (`zoom.html`):
+  - Each puzzle is a real NBA.com headshot (ESPN fallback), proxied through a signed token so the image URL can't give the answer away.
+  - The view starts 4.5× on one facial feature and zooms out to 3.5×, 2.6×, 1.9× then 1.3×. Points by guess: 500, 400, 300, 200, 100.
+  - Modes: Daily, Unlimited Streak, and a Deep Pool hard mode (1,000+ players).
+- **Intel engine** (`service/intel.js`), every 2 hours:
+  - Sources: ESPN NBA and college news JSON, ESPN and NBA.com RSS, HoopsRumors, CBS and Yahoo. Articles go into `news_intel`, keyed by a hash of URL or GUID.
+  - Each article is classified as draft, mvp, rookie, allstar, power, trade or injury.
+  - Gemini JSON extraction runs on up to 8 new articles per pass. A name is kept only if it appears in the article text, and draft names must already be on our 2027 board.
+  - `draft_prospects` holds the consensus rank: the mean of the Hooptrax board and every source board from the last 45 days. It also holds the pick range and the newest sourced blurb. Stats stay in `prospects.json`.
+  - MVP, Rookie and All-Star ladders add up to +12%, +12% and +8% to award scores. The 65-game rule is unchanged.
+  - Trade and injury tags show on the trending trade block and are fed to Ask Hooptrax.
+  - API: `/api/intel/recent`, `/api/intel/narrative`, `/api/draft-prospects`.
+  - "Synced with … · Updated …" pills and a Recent Intel drawer appear on the Mock Draft, Awards and Trade Machine pages.

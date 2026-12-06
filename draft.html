@@ -370,6 +370,7 @@ body.stage-open { overflow: hidden; }
   </div>
   <button class="btn primary press start-lottery" type="button" id="lotteryBtn">🎲 Start Draft Lottery <span class="sim-count" id="simCount" hidden></span></button>
   <p class="source" id="source"></p>
+  <div id="intelPill" class="intel-wrap"></div>
   <section id="lotCard" class="lot-card">
   <div class="lot-head"><h3>Lottery</h3>
     <div class="seg fmt" role="group" aria-label="Lottery format" id="fmt"><span class="thumb"></span>
@@ -430,6 +431,7 @@ import { projectLottery, simulateLottery, resolvePickOwnership, lotteryTable, LO
 import { advanced, inMode } from "./service/advanced.js";
 import { collegeHeadshot } from "./service/normalize.js";
 import { mountShell } from "./ui/shell.js";
+import { mountIntelPill, ago } from "./ui/intel.js";
 const shell = mountShell({ active: "draft" });
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -837,6 +839,7 @@ yearsSeg.addEventListener("click", (e) => {
   // pick-ownership rules and prospect pool (pruneBoard drops picks for players not on this board).
   if (sheet.isOpen) sheet.close();
   hideTip(); $("#mcWrap").hidden = true; paintSimCount(); render(); paintBoardMode(); lotView = simValid(yearState()) ? "sim" : "odds"; paintLotView();
+  paintIntelPill();
   window.scrollTo(0, 0);
 });
 
@@ -976,6 +979,9 @@ function scout(id, pickNo) {
         ${games.length ? `<div class="sheet-sub">Recent games</div><table class="games"><thead><tr><th>Opponent</th><th>Result</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th></tr></thead><tbody>
           ${games.map((g) => `<tr><td><span class="opp">${teamLogo({ abbr: g.opponent.abbr, logo: g.opponent.logo, color: "#8e8e93" }, { size: "1.25rem" })}${esc(g.atVs === "@" ? "@ " : "")}${esc(g.opponent.abbr)}</span></td>
             <td><span class="${g.result === "W" ? "w" : g.result === "L" ? "l" : ""}">${esc(g.result)}</span> ${esc(g.score)}</td><td>${esc(g.min)}</td><td><b>${esc(g.pts)}</b></td><td>${esc(g.reb)}</td><td>${esc(g.ast)}</td></tr>`).join("")}</tbody></table>` : ""}
+        ${p.consensusRank != null ? `<div class="sheet-sub">Consensus · #${p.rank} on the live board</div>
+          <div class="cons-ranks">${Object.entries(p.ranks || {}).map(([b, r]) => `<span>${esc(b)} <b>#${esc(r)}</b></span>`).join("")}${p.pickRange ? `<span>Range <b>${esc(p.pickRange)}</b></span>` : ""}</div>
+          ${p.intelBlurb ? `<div class="notes"><p>${esc(p.intelBlurb)}</p>${p.intelSources?.[0] ? `<div class="intel-src">From <a href="${esc(p.intelSources[0].url || "#")}" target="_blank" rel="noopener noreferrer">${esc(p.intelSources[0].source)}: ${esc(p.intelSources[0].title)}</a> · ${esc(ago(p.intelSources[0].at))}</div>` : ""}</div>` : ""}` : ""}
         <div class="sheet-sub">Scouting summary</div>
         <div class="notes"><p>${esc(p.summary || "No notes yet.")}</p>${p.comp ? `<p><span class="comp">NBA comp:</span> ${esc(p.comp)}</p>` : ""}<div class="editorial">Draft notes are editorial — edit them in prospects.json.</div></div>
         ${pickNo && s.picks[pickNo] !== p.id ? `<div style="margin-top:1rem"><button class="btn primary press" type="button" data-draft style="width:100%">Draft at #${pickNo}</button></div>` : ""}`;
@@ -1242,12 +1248,29 @@ async function loadSharedDraft() {
   } catch (e) { toast(`Couldn't open that mock draft: ${e.message}`); }
 }
 
+/* ---------- live consensus (news_intel → draft_prospects): rank = order by consensus, stats/bio stay from prospects.json ---------- */
+let consensus = null;
+async function mergeConsensus() {
+  const r = await fetch("/api/draft-prospects?year=2027").then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const d = r?.data; if (!d?.prospects?.length || !prospects?.["2027"]) return;
+  consensus = d;
+  const by = new Map(d.prospects.map((p, i) => [p.id, { ...p, order: i + 1 }]));
+  prospects["2027"] = prospects["2027"].map((p) => { const c = by.get(p.id); return c ? { ...p, baseRank: p.rank, rank: c.consensusRank != null ? c.order : p.rank, consensusRank: c.consensusRank, ranks: c.ranks, pickRange: c.pickRange, intelBlurb: c.intelBlurb, intelSources: c.intelSources } : p; });
+}
+function paintIntelPill() {
+  const el = $("#intelPill"); if (!el) return;
+  if (year !== "2027" && +year !== 2027) { el.innerHTML = ""; return; }
+  mountIntelPill(el, { kinds: ["draft"], title: "Recent Draft Intel", sheet, lastSynced: consensus?.lastSynced });
+}
+
 /* ---------- boot ---------- */
 (async () => {
   [config, prospects] = await Promise.all([loadJson("draft_picks_2027_2029.json"), loadJson("prospects.json")]).catch((e) => { toast(`Couldn’t load draft data: ${e.message}`); return [{ years: {} }, {}]; });
+  await mergeConsensus();
   proj = placeholderProj();             // until standings arrive
   paintSimCount(); render(); paintBoardMode(); lotView = simValid(yearState()) ? "sim" : "odds"; paintLotView();
   loadSharedDraft();
+  paintIntelPill();
   client = await createClient();
   client.watch("sos", {}, (d) => { sos = d.teams; render(); }, () => { if (sos === null) { sos = {}; render(); } });
   // Standings refresh → re-project the order and re-run the ownership engine automatically.

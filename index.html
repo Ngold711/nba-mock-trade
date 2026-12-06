@@ -279,6 +279,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
   <section class="trend" id="trend" aria-label="Most traded and rumored players" hidden>
     <div class="trend-head"><span class="trend-title">🔥 MOST TRADED &amp; RUMORED</span><span class="trend-sub" id="trendSub">Live</span><button class="ai-trade-btn press" type="button" id="aiTradeBtn">✨ AI Trade</button></div>
     <div class="trend-row" id="trendRow" role="list"></div>
+    <div id="intelPill"></div>
   </section>
   <div class="page-head">
     <h2>Trade Machine</h2>
@@ -309,6 +310,8 @@ import { Spring, project, rubberband, tracker, reduceMotion, createSheet, create
 import { avatar, esc, teamLogo } from "./ui/avatar.js";
 import { createClient } from "./ui/client.js";
 import { mountShell } from "./ui/shell.js";
+import { mountIntelPill } from "./ui/intel.js";
+import { foldName } from "./service/awards.js";
 import { resolveSalary, validateTrade, firstRoundHoldings, TIERS, money, encodeTrade, decodeTrade, STEPIEN_YEARS } from "./service/trade.js";
 import { renderReceipt } from "./ui/receipt.js";
 import { pickGrid } from "./service/draft.js";
@@ -872,16 +875,21 @@ async function loadTrending() {
     const { data } = await r.json();
     TREND = (data.players || []).filter((p) => TEAMS[p.team.code]);
     if (!TREND.length) return;
+    const tags = (await fetch("/api/intel/narrative").then((x) => x.json()).catch(() => null))?.data?.tags || {};
+    const TAG = { trade_block: "Block", trade_request: "Request", trade_target: "Target", traded: "Traded", injured: "Injured", returning: "Returning", out_for_season: "Out" };
+    const tagOf = (p) => (tags[foldName(p.name)] || [])[0];
     const live = data.sources?.hoopshype?.ok || data.sources?.espn?.ok;
     $("#trendSub").textContent = live ? `Rumors · news · Hooptrax trades` : "Hooptrax trades";
     $("#trendRow").innerHTML = TREND.map((p) => `<button class="trend-card press" type="button" role="listitem" data-trend="${esc(p.id)}" style="--c:${esc(p.team.color)}" aria-label="#${p.rank} ${esc(p.name)}, ${esc(p.team.name)}, ${money(p.salary)}. Load into the trade machine">
       <span class="tc-rank">#${p.rank}</span>
       <span class="tc-face">${avatar({ name: p.name, headshotSmall: p.headshot }, { size: "2.6rem", color: p.team.color })}<span class="tc-logo">${teamLogo({ abbr: p.team.code, logo: p.team.logo, color: p.team.color }, { size: "1.05rem" })}</span></span>
       <span class="tc-name">${esc(p.name.replace(/^(\S)\S*\s/, "$1. "))}</span>
+      ${tagOf(p) ? `<span class="intel-tag ${esc(tagOf(p).tag)}" title="${esc(`${tagOf(p).source}: ${tagOf(p).title}`)}">${TAG[tagOf(p).tag] || ""}</span>` : ""}
       <span class="tc-sal num">${money(p.salary)}${p.salaryEstimate ? "*" : ""}</span>
       <span class="tc-heat ${p.heat >= 85 ? "hot" : p.heat >= 55 ? "warm" : ""}">${p.heat >= 85 ? "🔥" : "▲"} ${p.heat}</span>
     </button>`).join("");
     $("#trend").hidden = false;
+    mountIntelPill($("#intelPill"), { kinds: ["trade", "injury"], title: "Recent Trade & Injury Intel", sheet });
   } catch {}
 }
 /** One tap: player's team → Team A, player onto the outgoing block, then pick Team B. */

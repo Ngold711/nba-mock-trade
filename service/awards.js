@@ -10,6 +10,12 @@ export const SEASON_GAMES = 82;
 export const RULE_AWARDS = ["mvp", "dpoy", "mip", "smoy", "allNba"];   // 65-game rule applies (ROY exempt here)
 export const MAX_MISSED = SEASON_GAMES - RULE_GAMES;   // 17: missing an 18th game makes 65 impossible
 
+/* ---- Narrative layer (news_intel ladders: NBA.com MVP / Rookie Ladder, All-Star voting returns) ---- */
+export const foldName = (s) => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/\s+/g, " ").trim();
+/** Ladder rank → score multiplier: #1 → +max, #10 → +max/10, unranked → ×1. Stats stay the backbone. */
+export function buzzBoost(rank, max = 0.12) { return rank && rank <= 10 ? 1 + (max * (11 - rank)) / 10 : 1; }
+const buzzOf = (narr, kind, p) => narr?.[kind]?.[foldName(p.name)] || null;
+
 /** Per-game production: a Game Score–style blend (Hollinger) without the offensive-rebound split. */
 export function production(s) {
   return s.pts + 0.4 * s.fgm - 0.7 * s.fga - 0.4 * (s.fta - s.ftm) + 0.5 * s.reb + 0.7 * s.ast + s.stl + 0.7 * s.blk - s.tov;
@@ -121,10 +127,11 @@ function ladder(cands, scoreOf, { top = 5, mentions = 3, rule = false, note } = 
   return { leaders, mentions: hm, pool: sorted.slice(0, 30), ruleApplies: rule, note: note || "" };
 }
 
-export function computeAllStar(players) {
+export function computeAllStar(players, narr = null) {
   const out = {};
+  const asScore = (p) => p.score * buzzBoost(buzzOf(narr, "allstar", p)?.rank, 0.08) * buzzBoost(buzzOf(narr, "mvp", p)?.rank, 0.04);
   for (const conf of ["East", "West"]) {
-    const pool = players.filter((p) => p.conference === conf && p.stats.min >= 15).sort((a, b) => b.score - a.score);
+    const pool = players.filter((p) => p.conference === conf && p.stats.min >= 15).sort((a, b) => asScore(b) - asScore(a));
     const used = new Set();
     const take = (pred, n) => { const r = pool.filter((p) => !used.has(p.id) && pred(p)).slice(0, n); r.forEach((p) => used.add(p.id)); return r; };
     const starters = [...take(isGuard, 2), ...take((p) => !isGuard(p), 3)];
@@ -135,14 +142,18 @@ export function computeAllStar(players) {
   return out;
 }
 
-export function computeAwards({ players, prevPlayers, standings, prevStandings, starts, coaches, injuries = null, now = Date.now() }) {
+export function computeAwards({ players, prevPlayers, standings, prevStandings, starts, coaches, injuries = null, narrative = null, now = Date.now() }) {
   const { players: all, teams, leagueTs } = enrichPlayers({ players, prevPlayers, standings, starts, injuries, now });
+  if (narrative) for (const p of all) {                 // ladder / voting mentions, shown as buzz chips and used as a small multiplier
+    const b = { mvp: buzzOf(narrative, "mvp", p), rookie: buzzOf(narrative, "rookie", p), allstar: buzzOf(narrative, "allstar", p) };
+    if (b.mvp || b.rookie || b.allstar) p.buzz = b;
+  }
   const regulars = all.filter((p) => p.stats.min >= 15 && p.stats.gp >= Math.max(1, Math.ceil((p.team.gp || 1) * 0.4)));
   const leagueOpp = Object.values(teams).reduce((s, t) => s + (t.oppPpg || 0), 0) / Math.max(1, Object.keys(teams).length);
 
-  const mvp = ladder(regulars, (p) => p.score, { rule: true });
+  const mvp = ladder(regulars, (p) => p.score * buzzBoost(p.buzz?.mvp?.rank), { rule: true, note: narrative?.meta?.mvp ? "Stats, efficiency, team record and seed, plus up to +12% for a top-10 spot on the latest MVP ladder." : "" });
   const roy = ladder(all.filter((p) => p.rookie && p.stats.min >= 10 && p.stats.gp >= Math.max(1, Math.ceil((p.team.gp || 1) * 0.3))),
-    (p) => p.prod + Math.max(-2, Math.min(2, (tsPct(p.stats) - leagueTs) * 20)),
+    (p) => (p.prod + Math.max(-2, Math.min(2, (tsPct(p.stats) - leagueTs) * 20))) * buzzBoost(p.buzz?.rookie?.rank),
     { note: "Rookies inferred: no 2025–26 NBA stats, age 24 or under." });
   const dpoy = ladder(regulars, (p) => (2.2 * p.stats.stl + 2.4 * p.stats.blk + 0.35 * p.stats.reb + 0.25 * (leagueOpp - (p.team.oppPpg || leagueOpp)))
     * Math.min(1, p.stats.min / 32), { rule: true, note: "Steals, blocks, rebounding and team points allowed." });
@@ -166,7 +177,8 @@ export function computeAwards({ players, prevPlayers, standings, prevStandings, 
     asOf: new Date(now).toISOString(), leagueTs: Math.round(leagueTs * 1000) / 10,
     teamGamesMax: Math.max(0, ...Object.values(teams).map((t) => t.gp)),
     players: all,
-    allStar: computeAllStar(all),
+    allStar: computeAllStar(all, narrative),
+    narrativeMeta: narrative?.meta || null,
     awards: {
       mvp, roy, dpoy, smoy, mip,
       coy: { leaders: coy.slice(0, 5), mentions: coy.slice(5, 8), pool: coy, note: "Win % vs. 2025–26 win % (shrunk toward 0 until 20 games)." },

@@ -306,6 +306,7 @@ body.has-votebar main { padding-bottom: 6rem; }
     <button type="button" data-view="allstar" aria-pressed="true">All-Star</button><button type="button" data-view="awards" aria-pressed="false">Season Races</button><button type="button" data-view="weekly" aria-pressed="false">Weekly &amp; Polls</button><button type="button" data-view="ratings" aria-pressed="false">2K27 Ratings</button><button type="button" data-view="history" aria-pressed="false">History</button></div>
 
   <p class="model-updated" id="modelUpdated" aria-live="polite"></p>
+  <div id="intelPill"></div>
   <section id="view-allstar" aria-label="All-Star Voting">
     <div class="as-bar">
       <span class="seg mode" role="group" aria-label="Ballot mode" id="asMode"><span class="thumb"></span>
@@ -349,6 +350,7 @@ import { Spring, createSheet, createToast, scrollEdge, springIn } from "./ui/mot
 import { computeAwards, RULE_GAMES } from "./service/awards.js";
 import { buildPool, migrateBallot, addToBallot, removeFromBallot, slotOf, filled, allIds, modelConf, STARTER_SLOTS } from "./service/allstar.js";
 import { mountShell } from "./ui/shell.js";
+import { mountIntelPill } from "./ui/intel.js";
 import { renderWeekly, renderRatings } from "./ui/awards-extra.js";
 import { renderHistory } from "./ui/history.js";
 let historyData = null, historyAsked = false;
@@ -402,6 +404,12 @@ const line = (p) => `${f1(p.stats.pts)} / ${f1(p.stats.reb)} / ${f1(p.stats.ast)
 const riskPill = (p) => p.ruleRisk
   ? `<span class="pill risk" title="${esc(p.ruleReason)} (${p.stats.gp} of ${p.team.gp} team games played). Major awards need ${RULE_GAMES} games.">65-game rule · out</span>`
   : p.paceRisk ? `<span class="pill pace" title="On pace for ${p.projectedGames} of 82 games (${p.stats.gp} of ${p.team.gp}, ${p.missed} missed). Informational only: not docked, still eligible until an 18th missed game.">Pace ${p.projectedGames}</span>` : "";
+const buzzPill = (p) => {                                   // news_intel ladders (NBA.com / ESPN): shown, and blended as a small multiplier
+  const b = p.buzz; if (!b) return "";
+  const x = [b.mvp && `MVP Ladder #${b.mvp.rank}`, b.rookie && `Rookie Ladder #${b.rookie.rank}`, b.allstar && `All-Star vote #${b.allstar.rank}`].filter(Boolean);
+  const src = b.mvp || b.rookie || b.allstar;
+  return x.length ? `<span class="intel-tag buzz" title="${esc(`${src.source}: ${src.title}`)}">${esc(x.join(" · "))}</span>` : "";
+};
 const honorsLine = (p) => {
   const h = honors[p.id];
   if (!h) return "";
@@ -410,7 +418,7 @@ const honorsLine = (p) => {
 };
 const who = (p, extra = "") => `<span data-player="${esc(p.id)}" class="tap">${avatar(p, { size: "2.5rem", color: p.team?.color })}</span>
   <div class="who tap" data-player="${esc(p.id)}"><div class="nm"><span>${esc(p.name)}</span>${extra}</div>
-  <div class="sub"><span class="team-tap" data-team-hub="${esc(p.team.abbr)}">${teamLogo(p.team, { size: "1rem" })}${esc(p.team.abbr)}</span> · ${esc(p.position || "—")} ${riskPill(p)}</div>${honorsLine(p)}</div>`;
+  <div class="sub"><span class="team-tap" data-team-hub="${esc(p.team.abbr)}">${teamLogo(p.team, { size: "1rem" })}${esc(p.team.abbr)}</span> · ${esc(p.position || "—")} ${riskPill(p)}${buzzPill(p)}</div>${honorsLine(p)}</div>`;
 
 /* ---------------- All-Star Voting ---------------- */
 let pool = [], poolById = {}, poolSource = "loading", poolCounts = {};
@@ -800,13 +808,15 @@ async function load() {
   const names = [["players", {}], ["league", {}], ["standings", {}], ["players", { season: 2026 }], ["standings", { season: 2026 }], ["starts", {}], ["coaches", {}], ["news", {}], ["ratings", {}], ["injuries", {}]];
   const res = await Promise.allSettled(names.map(([n, p]) => client.get(n, p)));
   const [players, league, standings, prevPlayers, prevStandings, starts, coaches, news, ratings, injuries] = res.map((r) => (r.status === "fulfilled" ? r.value.data : null));
+  const narrative = (await fetch("/api/intel/narrative").then((r) => (r.ok ? r.json() : null)).catch(() => null))?.data || null;
   // "Last updated": when the live stats / standings feeding the models were last fetched from ESPN
   const fetched = [0, 2].map((i) => res[i].status === "fulfilled" ? Date.parse(res[i].value.meta?.fetchedAt || "") : NaN).filter(Number.isFinite);
   dataAt = fetched.length ? Math.min(...fetched) : Date.now();
   extra = { league, news, ratings };
   model = null;
-  try { if (players && standings) model = computeAwards({ players, prevPlayers, standings, prevStandings, starts, coaches, injuries }); } catch (e) { console.warn("awards model", e); }
+  try { if (players && standings) model = computeAwards({ players, prevPlayers, standings, prevStandings, starts, coaches, injuries, narrative }); } catch (e) { console.warn("awards model", e); }
   paintUpdated();
+  mountIntelPill($("#intelPill"), { kinds: ["mvp", "rookie", "allstar"], title: "Recent Award & All-Star Intel", sheet, lastSynced: narrative?.lastSynced });
   byId = model ? Object.fromEntries(model.players.map((p) => [p.id, p])) : {};
   // All-Star pool: stats + live rosters, falling back to the bundled snapshot so it is never empty.
   const scores = model ? Object.fromEntries(model.players.map((p) => [p.id, p.score])) : {};

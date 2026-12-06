@@ -51,7 +51,7 @@
 <script type="module">
 import { mountShell } from "./ui/shell.js";
 import { avatar, esc } from "./ui/avatar.js";
-import { BRANDS } from "./service/sneakers.js";
+import { face, seen, post } from "./ui/arcade-kit.js";
 mountShell({ active: "kicks" });
 const $ = (s) => document.querySelector(s);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -61,36 +61,12 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 let data = null, faces = new Map(), qs = [], round = 0, score = 0, streak = 0, correct = 0, cur = null, timer = 0, t0 = 0, answered = false;
 const count = (p) => `${p.models}${p.plus ? "+" : ""}`;
 
-/** Three kinds of question, all from verified deals and signature lines (never game-worn PEs). */
-function makeQuestion(used) {
-  const P = data.players.filter((p) => !used.has(p.name));
-  const sig = P.filter((p) => p.status === "signature" && p.models), withLine = sig.filter((p) => p.range), branded = P.filter((p) => p.brand);
-  const kinds = [];
-  if (withLine.length) kinds.push("line");
-  if (branded.length) kinds.push("brand");
-  if (sig.length) kinds.push("count");
-  const kind = pick(kinds);
-  if (kind === "line") {
-    const a = pick(withLine);
-    const opts = shuffle([a.name, ...shuffle(data.players.filter((p) => p.name !== a.name && p.status === "signature")).slice(0, 3).map((p) => p.name)]);
-    const q = /\(/.test(a.range) ? `Whose signature shoes are the <b>${esc(a.range)}</b>?` : `Whose signature line is the <b>${esc(a.range)}</b> with ${esc(a.brand)}?`;
-    return { a, kind, q, opts, answer: a.name };
-  }
-  if (kind === "brand") {
-    const a = pick(branded);
-    const others = shuffle(["Nike", "Jordan Brand", "Adidas", "New Balance", "Anta", "Puma", "Curry Brand", "Converse", "361°", "Li-Ning"].filter((b) => b !== a.brand)).slice(0, 3);
-    return { a, kind, q: `Which shoe brand is <b>${esc(a.name)}</b> signed to?`, opts: shuffle([a.brand, ...others]), answer: a.brand };
-  }
-  const a = pick(sig);
-  const distract = shuffle(data.players.filter((p) => p.name !== a.name && p.status === "signature" && p.models !== a.models)).slice(0, 3).map((p) => p.name);
-  return { a, kind, q: `Which ${a.active ? "active " : ""}player has <b>${count(a)} signature sneaker${a.models === 1 && !a.plus ? "" : "s"}</b> with ${esc(a.brand)}?`, opts: shuffle([a.name, ...distract]), answer: a.name };
-}
 function ask() {
-  if (round >= ROUNDS) return finish();
+  if (round >= qs.length) return finish();
   round++; answered = false; $("#round").textContent = round;
   cur = qs[round - 1];
-  $("#kStage").innerHTML = `<div class="wp-card kx-card"><span class="kx-tag">${cur.kind === "brand" ? "BRAND DEAL" : cur.kind === "count" ? "SIG COUNT" : "SIGNATURE LINE"}</span><p class="kx-q">${cur.q}</p></div>
-    <div class="wp-opts">${cur.opts.map((o) => `<button class="wp-opt press" type="button" data-o="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
+  $("#kStage").innerHTML = `<div class="wp-card kx-card"><span class="kx-tag">${cur.kind === "brand" ? "BRAND DEAL" : cur.kind === "count" ? "SIG COUNT" : "SNEAKER HISTORY"}</span><p class="kx-q">${esc(cur.q)}</p></div>
+    <div class="wp-opts">${cur.options.map((o) => `<button class="wp-opt press" type="button" data-o="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
     <div class="wp-result" id="kRes" aria-live="polite"></div>`;
   t0 = performance.now(); tick();
 }
@@ -108,20 +84,24 @@ function answer(o) {
   if (ok) { streak++; correct++; score += pts; } else streak = 0;
   $("#score").textContent = score; $("#kstreak").textContent = streak;
   document.querySelectorAll(".wp-opt").forEach((b) => { b.disabled = true; b.classList.toggle("right", b.dataset.o === cur.answer); b.classList.toggle("wrong", b.dataset.o === o && !ok); });
-  const a = cur.a, f = faces.get(a.name);
-  $("#kRes").innerHTML = `<div class="kx-reveal">${avatar({ name: a.name, headshot: f?.headshot, headshotAlt: f?.alt }, { size: "3rem", color: "#334155", full: true })}
-    <div><p class="${ok ? "ok" : "no"}">${ok ? `Cash! +${pts}` : o ? "Brick." : "Shot-clock violation."} <b>${esc(a.name)}</b></p><small>${esc(a.label)}${a.range ? ` · ${esc(a.range)}` : ""}</small></div></div>
-    <button class="g-cta press" type="button" id="next">${round >= ROUNDS ? "See results" : "Next question"}</button>`;
+  $("#kRes").innerHTML = `<div class="kx-reveal">${face(cur.face, "3rem")}
+    <div><p class="${ok ? "ok" : "no"}">${ok ? `Cash! +${pts}` : o ? "Brick." : "Shot-clock violation."} <b>${esc(cur.kind === "brand" ? `${cur.player}: ${cur.answer}` : cur.player)}</b></p><small>${esc(cur.label || "")}</small></div></div>
+    <button class="g-cta press" type="button" id="next">${round >= qs.length ? "See results" : "Next question"}</button>`;
 }
 function finish() {
   const best = Math.max(score, LS.get("kicks:best", 0)); LS.set("kicks:best", best);
+  seen.add("kicks", ...qs.map((x) => x.id));
+  post("/api/arcade/finish", { game: "kicks", seed: RUN.seed, score, result: { keys: qs.map((x) => x.id), correct } }).catch(() => {});
   $("#kbest").textContent = best; $("#clock").style.transform = "scaleX(0)";
-  $("#kStage").innerHTML = `<div class="wp-final"><b>${score.toLocaleString("en-US")}</b><span>${correct}/${ROUNDS} correct${score >= best && score > 0 ? " · new best!" : ""}</span><button class="g-cta press" type="button" id="restart">Play again</button></div>`;
+  $("#kStage").innerHTML = `<div class="wp-final"><b>${score.toLocaleString("en-US")}</b><span>${correct}/${qs.length} correct${score >= best && score > 0 ? " · new best!" : ""}</span>${RUN.recycled ? `<small>You've answered every question in the bank. New ones are added as deals change.</small>` : ""}<button class="g-cta press" type="button" id="restart">Play again</button></div>`;
 }
-function start() {
+let RUN = null;
+async function start() {
   cancelAnimationFrame(timer); round = 0; score = 0; streak = 0; correct = 0; $("#score").textContent = 0; $("#kstreak").textContent = 0;
-  const used = new Set(); qs = [];
-  for (let i = 0; i < ROUNDS; i++) { const q = makeQuestion(used.size > data.players.length - 6 ? new Set() : used); used.add(q.a.name); qs.push(q); }
+  $("#kStage").innerHTML = `<div class="sk" style="height:20rem;border-radius:1.2rem"></div>`;
+  RUN = (await fetch(`/api/arcade/kicks-run?exclude=${encodeURIComponent(seen.get("kicks").slice(-2000).join(","))}`).then((x) => x.json()).catch(() => null))?.data;
+  qs = RUN?.questions || [];
+  if (!qs.length) { $("#kStage").innerHTML = `<div class="empty">Couldn't load sneaker questions right now.</div>`; return; }
   ask();
 }
 document.addEventListener("click", (e) => {
@@ -130,13 +110,9 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#restart")) return start();
 });
 $("#kbest").textContent = LS.get("kicks:best", 0);
-const [k, l] = await Promise.all(["/api/sneakers", "/api/league"].map((u) => fetch(u).then((x) => x.json()).then((j) => j.data).catch(() => null)));
-data = k;
-for (const p of l?.players || []) faces.set(p.name, { headshot: p.headshot });
-const legends = await fetch(`/api/players/directory?filter=top75&limit=100`).then((x) => x.json()).then((j) => j.data.players).catch(() => []);
-for (const p of legends) if (!faces.has(p.name)) faces.set(p.name, { headshot: p.headshot, alt: p.alt });
-if (!data?.players?.length) $("#kStage").innerHTML = `<div class="empty">Couldn't load sneaker deals right now.</div>`;
-else { $("#kNote").textContent = `Official brand deals and signature lines only, updated from sneaker-deal news${data.asOf ? ` · dataset ${data.asOf}` : ""}.`; start(); }
+fetch("/api/arcade/history?game=kicks").then((r) => r.json()).then((j) => { for (const h of j.data?.items || []) seen.add("kicks", ...(h.keys || [])); }).catch(() => {});
+$("#kNote").textContent = "Official brand deals, signature milestones and sneaker history. Questions never repeat until you've seen the whole bank.";
+start();
 </script>
 </body>
 </html>

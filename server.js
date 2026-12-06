@@ -24,6 +24,7 @@ const QUIET = process.env.QUIET === "1";
 const log = (...a) => { if (!QUIET) console.log(new Date().toISOString(), ...a); };
 
 export const store = createStore({ log: (m) => log("[store]", m) });
+const liveStore = store;            // the live-data cache, for routes where `store` is the accounts store
 setResolver((resource, params) => store.get(resource, params).then((r) => r.data));
 // Official NBA 2K27 ratings (service/ratings2k.js): RATINGS_FEED_URL (+ RATINGS_FEED_URL_2 cross-check), synced every
 // 30 minutes, at start-up and after finals; the last verified sync survives restarts in data/ratings-feed.json.
@@ -415,6 +416,8 @@ async function chatRoute(req, res) {
   const ctx = buildContext(question, d, d.index);
   const live = await liveVerify(question, ctx, d).catch(() => "");
   if (live) ctx.text += `\n${live}`;
+  const intelLine = await chatIntelLine(question, ctx).catch(() => "");
+  if (intelLine) ctx.text += `\n${intelLine}`;
   const cards = cardsFor(question, d, d.index, ctx.entities);
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   const now = Date.now(), hits = (aiHits.get(ip) || []).filter((t) => now - t < 3600e3);
@@ -526,6 +529,116 @@ export async function syncRumors() {
   const n = await (await acct()).saveRumors(rows);
   log(`[rumors] ${n} trade-rumor rows saved from ${items.length} items`);
   return n;
+}
+/* ---------------- Live intelligence engine (service/intel.js): feeds → news_intel → Gemini extraction → draft_prospects ---------------- */
+import { defaultSources, parseEspnArticles, parseRssArticles, classify, storyText, extractionPrompt, parseExtraction, draftConsensus, narrative, playerTags, drawerRow, fold as intelFold } from "./service/intel.js";
+const INTEL_PER_CYCLE = Math.max(1, +process.env.INTEL_PER_CYCLE || 8);
+let intelStatus = { at: null, sources: {}, saved: 0, processed: 0 }, intelRunning = null;
+async function prospects2027() { return ((await chatData()).prospects?.["2027"]) || []; }
+export async function syncIntel() {
+  if (intelRunning) return intelRunning;
+  intelRunning = (async () => {
+    const s = await acct(), sources = {}, rows = [];
+    await Promise.all(defaultSources().map(async (src) => {
+      try {
+        const items = src.type === "espn" ? parseEspnArticles(JSON.parse(await fetchText(src.url, { ua: false })), src) : parseRssArticles(await fetchText(src.url, { ms: 10000 }), src);
+        const kept = items.map((a) => ({ ...a, kind: classify(a) })).filter((a) => a.kind && Date.now() - Date.parse(a.publishedAt) < 30 * 864e5);
+        rows.push(...kept); sources[src.key] = { label: src.label, ok: true, items: items.length, relevant: kept.length };
+      } catch (e) { sources[src.key] = { label: src.label, ok: false, error: String(e.message || e).slice(0, 80) }; }
+    }));
+    const seen = new Set(), uniq = rows.filter((r) => !seen.has(r.id) && seen.add(r.id));
+    const meta = new Map(uniq.map((r) => [r.id, r]));
+    const fresh = await s.saveIntel(uniq);
+    let processed = 0;
+    if (process.env.GEMINI_API_KEY) {
+      const known = await prospects2027();
+      for (const a of await s.unprocessedIntel(INTEL_PER_CYCLE)) {
+        let body = "";
+        const api = meta.get(a.id)?.storyApi;
+        if (api) body = await fetchText(api, { ua: false, ms: 10000 }).then((t) => storyText(JSON.parse(t))).catch(() => "");
+        const text = `${a.title}. ${a.summary} ${body}`;
+        try {
+          const raw = await geminiJson(extractionPrompt(a, a.kind, { known: known.map((p) => p.name), body: text }));
+          await s.setIntelExtraction(a.id, parseExtraction(raw, a.kind, { text, known }) || { empty: true, fullText: !!body });
+          processed++;
+        } catch (e) { if (e.message === "model-unavailable") break; }
+      }
+    }
+    await rebuildDraftBoard().catch((e) => log(`[intel] draft board rebuild failed (${e.message})`));
+    intelStatus = { at: new Date().toISOString(), sources, saved: fresh.length, processed };
+    intelMemo.clear();
+    log(`[intel] ${fresh.length} new articles, ${processed} extracted; sources ${Object.entries(sources).map(([k, v]) => `${k}:${v.ok ? v.relevant : "x"}`).join(" ")}`);
+    return intelStatus;
+  })().finally(() => { intelRunning = null; });
+  return intelRunning;
+}
+async function rebuildDraftBoard() {
+  const s = await acct(), base = await prospects2027();
+  const board = draftConsensus(base, await s.listIntel({ kind: "draft", days: 45, limit: 200 }));
+  await s.upsertProspects(2027, board.map((p) => ({ id: p.id, name: p.name, baseRank: p.baseRank, consensusRank: p.consensusRank, pickRange: p.pickRange, blurb: p.blurb,
+    ranks: p.ranks, sources: p.blurbSource ? [p.blurbSource, ...p.sources.filter((x) => x.url !== p.blurbSource.url)].slice(0, 5) : p.sources })));
+  return board.length;
+}
+const intelMemo = new Map();
+async function intelCached(key, fn) {
+  const hit = intelMemo.get(key); if (hit && Date.now() - hit.at < 120e3) return hit.v;
+  const v = await fn(); intelMemo.set(key, { at: Date.now(), v }); return v;
+}
+let lastSyncedDb = null;   // after a restart: newest stored fetch time, until the next sync pass
+const lastSynced = () => intelStatus.at || lastSyncedDb;
+async function primeLastSynced() { try { const rows = await (await acct()).listIntel({ days: 30, limit: 300 }); lastSyncedDb = rows.map((r) => r.processedAt || r.fetchedAt).filter(Boolean).sort().pop() || null; } catch {} }
+/** GET /api/intel/recent?kind=draft,mvp&limit=20 → headlines behind recent changes (the "Recent Intel" drawer). */
+async function intelRecentRoute(req, res) {
+  const q = new URL(req.url, "http://x").searchParams;
+  const kinds = String(q.get("kind") || "").split(",").filter(Boolean), limit = Math.min(50, +q.get("limit") || 20);
+  const items = await intelCached(`recent:${kinds}:${limit}`, async () => {
+    const rows = await (await acct()).listIntel({ days: 30, limit: 300 });
+    return rows.filter((r) => !kinds.length || kinds.includes(r.kind)).slice(0, limit).map(drawerRow);
+  });
+  res.setHeader("cache-control", "public, max-age=60");
+  return json(res, 200, { data: { lastSynced: lastSynced(), sources: intelStatus.sources, items } });
+}
+/** GET /api/draft-prospects?year=2027 → prospects.json rows (stats, bio kept) + consensus rank, pick range, latest sourced blurb. */
+async function draftProspectsRoute(req, res) {
+  const year = String(new URL(req.url, "http://x").searchParams.get("year") || "2027");
+  const base = ((await chatData()).prospects?.[year]) || [];
+  const live = year === "2027" ? await intelCached("prospects:2027", () => acct().then((s) => s.getProspects(2027))).catch(() => []) : [];
+  const by = new Map(live.map((p) => [p.id, p]));
+  const out = base.map((p) => { const l = by.get(p.id); return l ? { ...p, consensusRank: l.consensusRank, pickRange: l.pickRange, intelBlurb: l.blurb, ranks: l.ranks, intelSources: l.sources } : p; });
+  if (live.length) out.sort((a, b) => (a.consensusRank ?? a.rank) - (b.consensusRank ?? b.rank) || a.rank - b.rank);
+  const updatedAt = live.reduce((m, p) => (p.updatedAt > m ? p.updatedAt : m), "") || null;
+  res.setHeader("cache-control", "public, max-age=120");
+  return json(res, 200, { data: { year, lastSynced: lastSynced() || updatedAt, boardUpdatedAt: updatedAt, boards: [...new Set(live.flatMap((p) => Object.keys(p.ranks || {})))], prospects: out } });
+}
+/** GET /api/intel/narrative → MVP / Rookie / All-Star ladders + trade-block and injury tags (keys are folded names). */
+async function intelNarrativeRoute(req, res) {
+  const data = await intelCached("narrative", async () => {
+    const rows = await (await acct()).listIntel({ days: 21, limit: 400 });
+    return { ...narrative(rows), tags: playerTags(rows) };
+  });
+  res.setHeader("cache-control", "public, max-age=120");
+  return json(res, 200, { data: { lastSynced: lastSynced(), ...data } });
+}
+async function intelTagsFor(names) {
+  const n = await intelCached("narrative", async () => { const rows = await (await acct()).listIntel({ days: 21, limit: 400 }); return { ...narrative(rows), tags: playerTags(rows) }; }).catch(() => null);
+  if (!n) return {};
+  return Object.fromEntries(names.map((x) => [x, n.tags[intelFold(x)]]).filter(([, v]) => v?.length));
+}
+/** Chat DATA lines from news_intel: trade-block / injury tags for named players, latest MVP / Rookie ladder top 5, 2027 consensus top 5. */
+async function chatIntelLine(question, ctx) {
+  const n = await intelCached("narrative", async () => { const rows = await (await acct()).listIntel({ days: 21, limit: 400 }); return { ...narrative(rows), tags: playerTags(rows) }; });
+  const out = [];
+  for (const p of ctx.entities?.players || []) for (const t of n.tags[intelFold(p.name)] || []) out.push(`NEWS INTEL ${p.name}: ${t.tag.replace(/_/g, " ")}${t.detail ? ` — ${t.detail}` : ""}${t.suitors?.length ? ` (suitors: ${t.suitors.join(", ")})` : ""} [${t.source}, ${t.at.slice(0, 10)}]`);
+  const title = (k) => k.replace(/\b\w/g, (c) => c.toUpperCase());
+  const top = (k, label) => { const e = Object.entries(n[k] || {}).sort((a, b) => a[1].rank - b[1].rank).slice(0, 5); if (e.length) out.push(`${label} (${e[0][1].source}, ${e[0][1].at.slice(0, 10)}): ${e.map(([name, v]) => `#${v.rank} ${title(name)}`).join(", ")}`); };
+  if (/\bmvp\b/i.test(question)) top("mvp", "LATEST MVP LADDER");
+  if (/\b(rookie|roy)\b/i.test(question)) top("rookie", "LATEST ROOKIE LADDER");
+  if (/\b(all.?star)\b/i.test(question)) top("allstar", "ALL-STAR VOTING");
+  if (/\b(draft|prospect|mock|big board|2027)\b/i.test(question)) {
+    const b = (await (await acct()).getProspects(2027)).filter((p) => p.consensusRank != null).sort((a, c) => a.consensusRank - c.consensusRank).slice(0, 8);
+    if (b.length) out.push(`2027 DRAFT CONSENSUS (Hooptrax board blended with ${[...new Set(b.flatMap((p) => Object.keys(p.ranks || {})))].join(", ")}): ${b.map((p, i) => `${i + 1}. ${p.name}`).join(", ")}`);
+  }
+  return out.slice(0, 12).join("\n");
 }
 async function tradeRumorsRoute(req, res) {
   const rows = await (await acct()).listRumors({ days: 14 });
@@ -1123,6 +1236,52 @@ async function gridFor(seed) {
   return g;
 }
 const arcadeLimiter = createLimiter({ max: 400, windowMs: 10 * 60e3 });
+/* Zoom In: pools, crop focal points (fractions of the 1040x760 NBA.com headshot; the face sits in the top ~60%), signed tokens, image proxy */
+const ZOOM_STEPS = [4.5, 3.5, 2.6, 1.9, 1.3], ZOOM_POINTS = [500, 400, 300, 200, 100];
+const ZOOM_FEATURES = [{ k: "eyes", label: "Eyes & brow", x: 0.5, y: 0.33 }, { k: "nose", label: "Nose & cheekbone", x: 0.52, y: 0.41 }, { k: "jaw", label: "Mouth & jawline", x: 0.5, y: 0.5 },
+  { k: "hair", label: "Hairline", x: 0.5, y: 0.2 }, { k: "cheek", label: "Cheek & ear", x: 0.4, y: 0.39 }];
+const zoomPools = new Map();
+/** core: All-Stars and established starters (active or since 2008); deep: 600+ active rotation players and 2000s-2020s veterans. NBA.com photo ids only. */
+function zoomPool(F, pool) {
+  if (zoomPools.has(pool)) return zoomPools.get(pool);
+  const list = F.players.filter((p) => p.nba && (pool === "deep" ? (p.act && p.g >= 60) || (p.t >= 2001 && p.g >= 350) : (p.t >= 2008 && ((p.aw?.as || 0) >= 1 || p.pts >= 9000)) || (p.act && p.pts >= 4000)));
+  zoomPools.set(pool, list); return list;
+}
+async function signZoom(o) {
+  const { createHmac } = await import("node:crypto");
+  const b = Buffer.from(JSON.stringify(o)).toString("base64url");
+  return `${b}.${createHmac("sha256", await secret()).update(`zoom:${b}`).digest("base64url").slice(0, 22)}`;
+}
+async function readZoom(t) {
+  const [b, sig] = String(t || "").split("."); if (!b || !sig) return null;
+  const { createHmac, timingSafeEqual } = await import("node:crypto");
+  const want = createHmac("sha256", await secret()).update(`zoom:${b}`).digest("base64url").slice(0, 22);
+  if (want.length !== sig.length || !timingSafeEqual(Buffer.from(want), Buffer.from(sig))) return null;
+  try { return JSON.parse(Buffer.from(b, "base64url").toString()); } catch { return null; }
+}
+const zoomImgs = new Map();
+async function zoomImage(p) {
+  if (zoomImgs.has(p.id)) return zoomImgs.get(p.id);
+  let espn = p.espn;
+  if (!espn && p.act) {                                                 // active players: ESPN id from the live roster
+    const lg = (await store.get("league").catch(() => null))?.data, F = await loadFacts();
+    espn = lg?.players?.find((x) => F.fold(x.name) === F.fold(p.n))?.id || null;
+  }
+  const urls = [`https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`, ...(espn ? [`https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`] : [])];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(6000) });
+      const type = r.headers.get("content-type") || "";
+      if (!r.ok || !/^image\//.test(type)) continue;
+      const body = Buffer.from(await r.arrayBuffer());
+      if (body.length < 2000) continue;                                 // placeholder / blank
+      const hit = { type, body }; zoomImgs.set(p.id, hit);
+      if (zoomImgs.size > 120) zoomImgs.delete(zoomImgs.keys().next().value);
+      return hit;
+    } catch {}
+  }
+  return null;
+}
 async function arcadeRoute(req, res, m, q) {
   noStore(res);
   const what = m[1], F = await loadFacts(), store = await acct(), user = await currentUser(req).catch(() => null);
@@ -1175,6 +1334,51 @@ async function arcadeRoute(req, res, m, q) {
       const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
       return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
     }
+    case "kicks-run": {                                      // Whose Kicks?: 10 leak-checked questions the player hasn't seen
+      const { buildQuestions } = await import("./service/kicks-trivia.js");
+      const facts = JSON.parse(await readFile(join(ROOT, "sneaker_trivia.json"), "utf8"));
+      const deals = await liveStore.get("sneakers").then((r) => r.data).catch(() => null);
+      const exclude = String(q.get("exclude") || "").split(",").filter(Boolean).slice(0, 3000);
+      if (user) for (const h of await store.arcadeFor(user.id, "kicks")) for (const k of h.result?.keys || []) exclude.push(k);
+      let qs = buildQuestions({ facts, deals, exclude });
+      const recycled = qs.length < 10;
+      if (recycled) qs = [...qs, ...buildQuestions({ facts, deals, exclude: qs.map((x) => x.id), n: 10 - qs.length })];   // pool exhausted: start over
+      const byName = new Map(); for (const p of F.players) { const k = F.fold(p.n), cur = byName.get(k); if (!cur || p.g > cur.g) byName.set(k, p); }   // namesakes: the longer career
+      const label = (name) => (deals?.players || []).find((p) => F.fold(p.name) === F.fold(name))?.label || "";
+      return json(res, 200, { data: { seed: `kicks:${Date.now().toString(36)}`, recycled, questions: qs.map((x) => { const p = byName.get(F.fold(x.player)); return { ...x, face: p ? card(p) : { name: x.player, teams: [] }, label: label(x.player) }; }) } });
+    }
+    case "zoom": {                                          // Zoom In: a signed puzzle token (the player stays hidden until the end)
+      const pool = q.get("pool") === "deep" ? "deep" : "core", mode = q.get("mode") === "unlimited" ? "unlimited" : "daily";
+      const list = zoomPool(F, pool);
+      const exclude = new Set(String(q.get("exclude") || "").split(",").filter(Boolean));
+      if (user && mode !== "daily") for (const h of await store.arcadeFor(user.id, "zoom")) if (h.result?.player) exclude.add(h.result.player);
+      const date = okDate(q.get("date"));
+      const { rng } = await import("./service/grid.js");
+      const r = rng(mode === "daily" ? `zoom:${pool}:${date}` : `${Math.random()}`);
+      let left = mode === "daily" ? list : list.filter((p) => !exclude.has(p.id));
+      const recycled = !left.length; if (recycled) left = list;
+      let p = null;
+      for (let tries = 0; tries < 8 && !p; tries++) { const c = left[Math.floor(r() * left.length)]; if (await zoomImage(c)) p = c; }   // only players whose photo loads
+      if (!p) return json(res, 503, { error: "Player photos are unavailable right now" });
+      const feature = ZOOM_FEATURES[Math.floor(r() * ZOOM_FEATURES.length)];
+      const token = await signZoom({ i: p.id, f: feature.k, d: mode === "daily" ? date : null, n: Math.random().toString(36).slice(2, 8) });
+      return json(res, 200, { data: { token, mode, pool, date: mode === "daily" ? date : null, feature: { k: feature.k, label: feature.label, x: feature.x, y: feature.y }, steps: ZOOM_STEPS, points: ZOOM_POINTS, poolSize: list.length, recycled } });
+    }
+    case "zoom-img": {                                      // the headshot behind a token, proxied so its URL can't give the answer away
+      const z = await readZoom(q.get("t")); const p = z && F.byId.get(z.i);
+      if (!p) { res.writeHead(404); return res.end(); }
+      const hit = await zoomImage(p);
+      if (!hit) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { "content-type": hit.type, "cache-control": "private, max-age=3600" }); return res.end(hit.body);
+    }
+    case "zoom-guess": {
+      const { t, playerId, attempt } = body || {};
+      const z = await readZoom(t); const p = z && F.byId.get(z.i);
+      if (!p) return json(res, 400, { error: "Unknown puzzle" });
+      const n = Math.min(5, Math.max(1, +attempt || 1)), correct = String(playerId) === p.id;
+      const over = correct || n >= 5;
+      return json(res, 200, { data: { correct, points: correct ? ZOOM_POINTS[n - 1] : 0, over, answer: over ? card(p) : null } });
+    }
     case "deepbench-run": {
       const mode = ["daily", "random", "chapter", "practice"].includes(q.get("mode")) ? q.get("mode") : "daily";
       const chapter = CHAPTERS[q.get("chapter")] ? q.get("chapter") : null;
@@ -1203,7 +1407,7 @@ async function arcadeRoute(req, res, m, q) {
     }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};
-      if (!["grid", "grid-reverse", "deepbench"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!["grid", "grid-reverse", "deepbench", "kicks", "zoom"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
       if (!user) return json(res, 200, { data: { saved: false } });
       const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
       await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
@@ -1247,6 +1451,9 @@ const routes = [
   [/^\/api\/profile$/, (req, res, m) => meRoute(req, res, [m[0]])],
   [/^\/api\/trending-trades$/, trendingRoute],
   [/^\/api\/trade-rumors$/, tradeRumorsRoute],
+  [/^\/api\/intel\/recent$/, intelRecentRoute],
+  [/^\/api\/intel\/narrative$/, intelNarrativeRoute],
+  [/^\/api\/draft-prospects$/, draftProspectsRoute],
   [/^\/api\/ai-trade$/, aiTradeRoute],
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
@@ -1291,7 +1498,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|kicks-run|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1384,12 +1591,17 @@ export function startPolling() {
   setTimeout(() => syncRumors().catch((e) => log(`[rumors] sync failed (${e.message})`)), 60e3).unref?.();
   const rumorDb = setInterval(() => syncRumors().catch((e) => log(`[rumors] sync failed (${e.message})`)), 2 * 3600e3);
   rumorDb.unref?.();
+  // Intelligence engine: news_intel + Gemini extraction + draft_prospects consensus, every 2 hours (first pass 90 s after start)
+  primeLastSynced();
+  setTimeout(() => syncIntel().catch((e) => log(`[intel] sync failed (${e.message})`)), 90e3).unref?.();
+  const intel = setInterval(() => syncIntel().catch((e) => log(`[intel] sync failed (${e.message})`)), 2 * 3600e3);
+  intel.unref?.();
   // Daily full refresh at 7:00 AM US Eastern (matching Basketball-Reference): standings, season averages, injuries,
   // transactions, rosters, salaries-driven views, ratings, lineups and sneaker deals, regardless of their TTLs.
   let daily = null;
   const armDaily = () => { daily = setTimeout(async () => { await dailyRefresh().catch(() => {}); armDaily(); }, msUntilEastern(7)); daily.unref?.(); };
   armDaily();
-  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearTimeout(daily); };
+  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearInterval(rumorDb); clearInterval(intel); clearTimeout(daily); };
 }
 /** Mirror the historical player facts into Postgres (nba_players) when the build changed. */
 async function seedPlayersDb() {

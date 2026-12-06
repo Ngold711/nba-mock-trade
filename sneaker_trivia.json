@@ -1,0 +1,632 @@
+{
+ "version": 1,
+ "about": "Whose Kicks? fact bank: brand switches, deal milestones and non-name model titles. Prompts never contain the answer's name, initials or nicknames (checked by service/kicks-trivia.js). Colorway clues for LaMelo Ball are as supplied by the Hooptrax team.",
+ "aliases": {
+  "Michael Jordan": [
+   "MJ",
+   "Air Jordan",
+   "Jumpman"
+  ],
+  "LeBron James": [
+   "LBJ",
+   "King James",
+   "Bron"
+  ],
+  "Kobe Bryant": [
+   "Mamba",
+   "KB24"
+  ],
+  "Kevin Durant": [
+   "KD",
+   "Durantula"
+  ],
+  "Stephen Curry": [
+   "Steph",
+   "Chef"
+  ],
+  "James Harden": [
+   "The Beard"
+  ],
+  "Kyrie Irving": [
+   "Uncle Drew",
+   "KAI"
+  ],
+  "Klay Thompson": [
+   "KT"
+  ],
+  "Dwyane Wade": [
+   "D-Wade",
+   "DWade",
+   "Flash",
+   "Way of Wade"
+  ],
+  "Allen Iverson": [
+   "AI",
+   "The Answer",
+   "Bubba Chuck"
+  ],
+  "Shaquille O'Neal": [
+   "Shaq",
+   "Diesel"
+  ],
+  "Penny Hardaway": [
+   "Penny",
+   "Anfernee",
+   "Lil Penny"
+  ],
+  "Scottie Pippen": [
+   "Pip"
+  ],
+  "Vince Carter": [
+   "VC",
+   "Vinsanity",
+   "Air Canada"
+  ],
+  "Tracy McGrady": [
+   "T-Mac",
+   "TMac"
+  ],
+  "Kevin Garnett": [
+   "KG",
+   "Big Ticket"
+  ],
+  "Stephon Marbury": [
+   "Starbury",
+   "Steph"
+  ],
+  "Grant Hill": [
+   "GH"
+  ],
+  "Patrick Ewing": [
+   "Ewing Athletics"
+  ],
+  "Walt Frazier": [
+   "Clyde"
+  ],
+  "Chris Paul": [
+   "CP3",
+   "CP"
+  ],
+  "Russell Westbrook": [
+   "Russ",
+   "RW",
+   "Brodie"
+  ],
+  "Carmelo Anthony": [
+   "Melo"
+  ],
+  "Derrick Rose": [
+   "D Rose",
+   "D-Rose",
+   "DRose"
+  ],
+  "Damian Lillard": [
+   "Dame",
+   "Dame Time",
+   "Dame D.O.L.L.A."
+  ],
+  "Anthony Edwards": [
+   "Ant",
+   "AE",
+   "Ant-Man"
+  ],
+  "Ja Morant": [
+   "JA"
+  ],
+  "Devin Booker": [
+   "Book",
+   "D-Book"
+  ],
+  "Giannis Antetokounmpo": [
+   "Greek Freak",
+   "Giannis"
+  ],
+  "Paul George": [
+   "PG",
+   "PG13"
+  ],
+  "Kawhi Leonard": [
+   "The Klaw",
+   "Klaw"
+  ],
+  "Luka Doncic": [
+   "Luka",
+   "Luka Magic"
+  ],
+  "Jayson Tatum": [
+   "JT"
+  ],
+  "Zion Williamson": [
+   "Zion"
+  ],
+  "Trae Young": [
+   "Ice Trae"
+  ],
+  "Donovan Mitchell": [
+   "Spida",
+   "D.O.N."
+  ],
+  "LaMelo Ball": [
+   "Melo",
+   "MB",
+   "MB.01",
+   "LaMelo"
+  ],
+  "Nikola Jokic": [
+   "Joker"
+  ],
+  "Shai Gilgeous-Alexander": [
+   "SGA",
+   "SHAI"
+  ],
+  "Joel Embiid": [
+   "The Process",
+   "JoJo"
+  ],
+  "Gordon Hayward": [
+   "GH"
+  ],
+  "Rajon Rondo": [
+   "RR"
+  ],
+  "Jimmy Butler": [
+   "Jimmy Buckets"
+  ],
+  "Victor Wembanyama": [
+   "Wemby",
+   "Wemb"
+  ],
+  "Cooper Flagg": [
+   "CF"
+  ],
+  "Paolo Banchero": [
+   "PB"
+  ],
+  "Cade Cunningham": [
+   "Cade"
+  ],
+  "Hakeem Olajuwon": [
+   "The Dream",
+   "Dream"
+  ],
+  "Magic Johnson": [
+   "Magic"
+  ],
+  "Larry Bird": [
+   "Larry Legend"
+  ],
+  "Kareem Abdul-Jabbar": [
+   "Cap",
+   "Kareem"
+  ],
+  "Julius Erving": [
+   "Dr. J",
+   "Doctor J",
+   "Dr J"
+  ],
+  "Shawn Kemp": [
+   "Reign Man"
+  ],
+  "Gary Payton": [
+   "The Glove",
+   "GP"
+  ],
+  "Tim Duncan": [
+   "Big Fundamental",
+   "TD"
+  ],
+  "Yao Ming": [
+   "Yao"
+  ],
+  "Gilbert Arenas": [
+   "Agent Zero",
+   "Gil",
+   "Hibachi"
+  ],
+  "Larry Johnson": [
+   "LJ",
+   "Grandmama"
+  ],
+  "Steve Francis": [
+   "Franchise",
+   "Stevie Franchise"
+  ],
+  "Lonzo Ball": [
+   "Zo",
+   "ZO2",
+   "Lonzo"
+  ]
+ },
+ "facts": [
+  {
+   "id": "mj-1985",
+   "player": "Michael Jordan",
+   "era": "classic",
+   "q": "Whose first Nike signature shoe arrived in 1985, a line that later grew into its own Nike sub-brand?"
+  },
+  {
+   "id": "mj-40",
+   "player": "Michael Jordan",
+   "era": "classic",
+   "q": "Whose signature line reached its 40th numbered model in 2025?"
+  },
+  {
+   "id": "lbj-90m",
+   "player": "LeBron James",
+   "era": "modern",
+   "q": "Who signed a reported $90 million Nike deal in 2003 before playing an NBA game?"
+  },
+  {
+   "id": "lbj-azg",
+   "player": "LeBron James",
+   "era": "modern",
+   "q": "Whose first signature sneaker was the Nike Air Zoom Generation?"
+  },
+  {
+   "id": "kb-2003",
+   "player": "Kobe Bryant",
+   "era": "2000s",
+   "q": "Which guard left adidas and signed with Nike in 2003?"
+  },
+  {
+   "id": "kb-low",
+   "player": "Kobe Bryant",
+   "era": "2000s",
+   "q": "Whose Nike signature line famously went low-top with its fourth model in 2009, taking cues from soccer boots?"
+  },
+  {
+   "id": "kd-ua",
+   "player": "Kevin Durant",
+   "era": "modern",
+   "q": "Who stayed with Nike in 2014 after Under Armour made a reported offer worth more than $250 million?"
+  },
+  {
+   "id": "sc-ua",
+   "player": "Stephen Curry",
+   "era": "modern",
+   "q": "Which point guard left Nike for Under Armour in 2013 and later got his own sub-brand there?"
+  },
+  {
+   "id": "jh-adidas",
+   "player": "James Harden",
+   "era": "modern",
+   "q": "Who left Nike for adidas in 2015 on a reported 13-year, $200 million deal?"
+  },
+  {
+   "id": "ki-anta",
+   "player": "Kyrie Irving",
+   "era": "modern",
+   "q": "Which guard left Nike after eight signature models and joined Anta as a chief creative officer?"
+  },
+  {
+   "id": "kt-anta",
+   "player": "Klay Thompson",
+   "era": "modern",
+   "q": "Which sharpshooter has worn Anta signature shoes since signing with the brand in 2014?"
+  },
+  {
+   "id": "dw-lining",
+   "player": "Dwyane Wade",
+   "era": "2000s",
+   "q": "Who left Jordan Brand for Li-Ning in 2012 and later signed a lifetime deal with the Chinese brand?"
+  },
+  {
+   "id": "ai-question",
+   "player": "Allen Iverson",
+   "era": "classic",
+   "q": "Whose Reebok signature line debuted with 'The Question' in 1996?"
+  },
+  {
+   "id": "ai-lifetime",
+   "player": "Allen Iverson",
+   "era": "classic",
+   "q": "Which 1996 No. 1 pick signed a lifetime deal with Reebok in 2001?"
+  },
+  {
+   "id": "so-reebok",
+   "player": "Shaquille O'Neal",
+   "era": "classic",
+   "q": "Which 1992 No. 1 pick had a Reebok signature line in the 1990s?"
+  },
+  {
+   "id": "ph-foam",
+   "player": "Penny Hardaway",
+   "era": "classic",
+   "q": "Whose Nike signature era introduced the Air Foamposite One in 1997?"
+  },
+  {
+   "id": "sp-uptempo",
+   "player": "Scottie Pippen",
+   "era": "classic",
+   "q": "Which Bulls forward made the Nike Air More Uptempo famous in 1996?"
+  },
+  {
+   "id": "vc-shox",
+   "player": "Vince Carter",
+   "era": "2000s",
+   "q": "Who wore Nike Shox for his famous dunk over a 7-foot-2 center at the 2000 Olympics?"
+  },
+  {
+   "id": "tm-adidas",
+   "player": "Tracy McGrady",
+   "era": "2000s",
+   "q": "Which two-time scoring champion (2003 and 2004) had an adidas signature line?"
+  },
+  {
+   "id": "kg-and1",
+   "player": "Kevin Garnett",
+   "era": "2000s",
+   "q": "Which 1995 straight-from-high-school pick wore AND1 before moving to adidas and later Anta?"
+  },
+  {
+   "id": "sm-1498",
+   "player": "Stephon Marbury",
+   "era": "2000s",
+   "q": "Whose own budget signature sneaker sold for $14.98 in 2006?"
+  },
+  {
+   "id": "gh-fila",
+   "player": "Grant Hill",
+   "era": "classic",
+   "q": "Which 1994 co-Rookie of the Year wore Fila signature shoes?"
+  },
+  {
+   "id": "pe-own",
+   "player": "Patrick Ewing",
+   "era": "classic",
+   "q": "Which Knicks center had his own sneaker company in the late 1980s?"
+  },
+  {
+   "id": "wf-puma",
+   "player": "Walt Frazier",
+   "era": "classic",
+   "q": "Which Knicks guard got one of the first NBA signature sneakers, a Puma suede, in 1973?"
+  },
+  {
+   "id": "cp-2008",
+   "player": "Chris Paul",
+   "era": "modern",
+   "q": "Which point guard has had a Jordan Brand signature line since 2008?"
+  },
+  {
+   "id": "rw-whynot",
+   "player": "Russell Westbrook",
+   "era": "modern",
+   "q": "Whose Jordan Brand signature line is called 'Why Not?'"
+  },
+  {
+   "id": "ca-jb",
+   "player": "Carmelo Anthony",
+   "era": "2000s",
+   "q": "Which 2003 No. 3 pick had a long-running Jordan Brand signature line?"
+  },
+  {
+   "id": "dr-2012",
+   "player": "Derrick Rose",
+   "era": "modern",
+   "q": "Which MVP signed a reported 13-year deal with adidas in 2012?"
+  },
+  {
+   "id": "dl-2014",
+   "player": "Damian Lillard",
+   "era": "modern",
+   "q": "Which 2012 No. 6 pick launched an adidas signature line in 2014?"
+  },
+  {
+   "id": "ae-2024",
+   "player": "Anthony Edwards",
+   "era": "now",
+   "q": "Which 2020 No. 1 pick got an adidas signature shoe in 2024?"
+  },
+  {
+   "id": "jm-2023",
+   "player": "Ja Morant",
+   "era": "now",
+   "q": "Which 2019 No. 2 pick got a Nike signature shoe in 2023?"
+  },
+  {
+   "id": "db-2024",
+   "player": "Devin Booker",
+   "era": "now",
+   "q": "Which Suns guard got his first Nike signature shoe in 2024?"
+  },
+  {
+   "id": "ga-freak",
+   "player": "Giannis Antetokounmpo",
+   "era": "now",
+   "q": "Whose Nike signature line includes the 'Zoom Freak'?"
+  },
+  {
+   "id": "pg-2017",
+   "player": "Paul George",
+   "era": "modern",
+   "q": "Which forward drafted by Indiana got a Nike signature shoe in 2017?"
+  },
+  {
+   "id": "kl-nb",
+   "player": "Kawhi Leonard",
+   "era": "modern",
+   "q": "Which forward left Nike's Jordan Brand for New Balance in 2018?"
+  },
+  {
+   "id": "ld-2022",
+   "player": "Luka Doncic",
+   "era": "now",
+   "q": "Which 2018 No. 3 pick got a Jordan Brand signature shoe in 2022?"
+  },
+  {
+   "id": "jt-2023",
+   "player": "Jayson Tatum",
+   "era": "now",
+   "q": "Which Celtics forward's first Jordan Brand signature shoe arrived in 2023?"
+  },
+  {
+   "id": "zw-75m",
+   "player": "Zion Williamson",
+   "era": "now",
+   "q": "Which 2019 No. 1 pick signed a reported $75 million rookie deal with Jordan Brand?"
+  },
+  {
+   "id": "ty-2021",
+   "player": "Trae Young",
+   "era": "now",
+   "q": "Which Hawks guard got an adidas signature shoe in 2021?"
+  },
+  {
+   "id": "dm-2020",
+   "player": "Donovan Mitchell",
+   "era": "now",
+   "q": "Which guard drafted 13th in 2017 got an adidas signature shoe in 2020?"
+  },
+  {
+   "id": "lb-puma",
+   "player": "LaMelo Ball",
+   "era": "now",
+   "q": "Which 2020 No. 3 pick launched a Puma signature line in 2021?"
+  },
+  {
+   "id": "lb-colors",
+   "player": "LaMelo Ball",
+   "era": "now",
+   "q": "Which Hornets guard's Puma signature line features 'LaFrancé' and 'Toxic' colorways?"
+  },
+  {
+   "id": "nj-361",
+   "player": "Nikola Jokic",
+   "era": "now",
+   "q": "Which center signed with Chinese brand 361° for his first signature shoe?"
+  },
+  {
+   "id": "sga-converse",
+   "player": "Shai Gilgeous-Alexander",
+   "era": "now",
+   "q": "Which 2025 MVP got a Converse signature shoe that year?"
+  },
+  {
+   "id": "je-skechers",
+   "player": "Joel Embiid",
+   "era": "now",
+   "q": "Which MVP center signed with Skechers in 2023?"
+  },
+  {
+   "id": "gh-anta",
+   "player": "Gordon Hayward",
+   "era": "modern",
+   "q": "Which forward signed with Anta in 2017?"
+  },
+  {
+   "id": "rr-anta",
+   "player": "Rajon Rondo",
+   "era": "modern",
+   "q": "Which point guard signed with Anta in 2013?"
+  },
+  {
+   "id": "jb-lining",
+   "player": "Jimmy Butler",
+   "era": "now",
+   "q": "Which wing signed with Li-Ning in 2021?"
+  },
+  {
+   "id": "vw-nike",
+   "player": "Victor Wembanyama",
+   "era": "now",
+   "q": "Which 2023 No. 1 pick signed with Nike before his rookie season?"
+  },
+  {
+   "id": "cf-nb",
+   "player": "Cooper Flagg",
+   "era": "now",
+   "q": "Which 2025 No. 1 pick signed with New Balance?"
+  },
+  {
+   "id": "pb-jb",
+   "player": "Paolo Banchero",
+   "era": "now",
+   "q": "Which 2022 No. 1 pick signed with Jordan Brand?"
+  },
+  {
+   "id": "cc-nike",
+   "player": "Cade Cunningham",
+   "era": "now",
+   "q": "Which 2021 No. 1 pick signed with Nike?"
+  },
+  {
+   "id": "ho-spalding",
+   "player": "Hakeem Olajuwon",
+   "era": "classic",
+   "q": "Which Rockets center released a budget-priced signature sneaker with Spalding in the 1990s?"
+  },
+  {
+   "id": "mj-converse",
+   "player": "Magic Johnson",
+   "era": "classic",
+   "q": "Which Lakers point guard starred in Converse's 1986 'Choose Your Weapon' campaign?"
+  },
+  {
+   "id": "lb-converse",
+   "player": "Larry Bird",
+   "era": "classic",
+   "q": "Which Celtics forward starred in Converse's 1986 'Choose Your Weapon' campaign?"
+  },
+  {
+   "id": "kaj-adidas",
+   "player": "Kareem Abdul-Jabbar",
+   "era": "classic",
+   "q": "Which center had one of adidas's first basketball signature shoes in the 1970s?"
+  },
+  {
+   "id": "je-proleather",
+   "player": "Julius Erving",
+   "era": "classic",
+   "q": "Which ABA-turned-NBA forward made the Converse Pro Leather famous in the 1970s?"
+  },
+  {
+   "id": "sk-kamikaze",
+   "player": "Shawn Kemp",
+   "era": "classic",
+   "q": "Which SuperSonics forward's Reebok signature shoe was the Kamikaze?"
+  },
+  {
+   "id": "gp-glove",
+   "player": "Gary Payton",
+   "era": "classic",
+   "q": "Which SuperSonics point guard, the 1996 Defensive Player of the Year, had a Nike signature shoe in the late 1990s?"
+  },
+  {
+   "id": "td-adidas",
+   "player": "Tim Duncan",
+   "era": "2000s",
+   "q": "Which Spurs big man wore adidas through most of a five-title career?"
+  },
+  {
+   "id": "ym-reebok",
+   "player": "Yao Ming",
+   "era": "2000s",
+   "q": "Which 2002 No. 1 pick signed with Reebok as a rookie?"
+  },
+  {
+   "id": "ga-2007",
+   "player": "Gilbert Arenas",
+   "era": "2000s",
+   "q": "Which Wizards guard's adidas signature line debuted in 2007?"
+  },
+  {
+   "id": "lj-converse",
+   "player": "Larry Johnson",
+   "era": "classic",
+   "q": "Which Hornets forward dressed up as a grandmother in Converse commercials in the 1990s?"
+  },
+  {
+   "id": "sf-reebok",
+   "player": "Steve Francis",
+   "era": "2000s",
+   "q": "Which 2000 co-Rookie of the Year had a Reebok signature line?"
+  },
+  {
+   "id": "zb-495",
+   "player": "Lonzo Ball",
+   "era": "modern",
+   "q": "Which 2017 No. 2 pick's family-brand signature shoe retailed for $495?"
+  }
+ ]
+}

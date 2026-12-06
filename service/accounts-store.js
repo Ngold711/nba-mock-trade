@@ -23,8 +23,8 @@ export class TakenError extends Error { constructor(field) { super(`${field} tak
 
 /* ------------------------------------------------------------------ JSON file */
 export function createJsonStore(file) {
-  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [] }, loaded = null, timer = null, writing = Promise.resolve();
-  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [] }; }).catch(() => {}));
+  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [], intel: [], prospects: {} }, loaded = null, timer = null, writing = Promise.resolve();
+  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [], intel: j.intel || [], prospects: j.prospects || {} }; }).catch(() => {}));
   const flush = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -168,7 +168,26 @@ export function createJsonStore(file) {
       await load(); const cut = Date.now() - days * 864e5;
       return db.rumors.filter((r) => Date.parse(r.publishedAt) > cut).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, limit);
     },
-    async exportAll() { await load(); return { users: db.users.map(({ passwordHash, ...u }) => u), items: db.items, comments: db.comments, arcade: db.arcade }; },
+    async exportAll() { await load(); return { users: db.users.map(({ passwordHash, ...u }) => u), items: db.items, comments: db.comments, arcade: db.arcade, intel: db.intel, prospects: db.prospects }; },
+    /* ---- news intelligence: articles stored once (id = hash of URL/GUID), extraction attached after the Gemini pass ---- */
+    async saveIntel(rows) {
+      await load(); const have = new Set(db.intel.map((r) => r.id)), fresh = rows.filter((r) => !have.has(r.id) && (have.add(r.id), true));
+      db.intel.push(...fresh.map((r) => ({ ...r, extraction: null, processedAt: null, fetchedAt: new Date().toISOString() })));
+      const cut = Date.now() - 60 * 864e5; db.intel = db.intel.filter((r) => Date.parse(r.publishedAt) > cut); flush(); return fresh;
+    },
+    async unprocessedIntel(limit = 10) { await load(); return db.intel.filter((r) => !r.processedAt && r.kind).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, limit); },
+    async setIntelExtraction(id, extraction) { await load(); const r = db.intel.find((x) => x.id === id); if (r) { r.extraction = extraction; r.processedAt = new Date().toISOString(); flush(); } },
+    async listIntel({ kind = null, days = 30, limit = 50 } = {}) {
+      await load(); const cut = Date.now() - days * 864e5;
+      return db.intel.filter((r) => (!kind || r.kind === kind) && Date.parse(r.publishedAt) > cut).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, limit);
+    },
+    /* ---- draft_prospects: consensus rank + scouting blurb per prospect (stats stay in prospects.json / live college feeds) ---- */
+    async getProspects(year) { await load(); return Object.values(db.prospects[year] || {}); },
+    async upsertProspects(year, rows) {
+      await load(); const t = (db.prospects[year] ||= {});
+      for (const r of rows) t[r.id] = { ...(t[r.id] || {}), ...r, updatedAt: new Date().toISOString() };
+      flush(); return rows.length;
+    },
     async toggleLike(id, userId) {
       await load(); const it = db.items.find((x) => x.id === id && x.visibility === "public"); if (!it) return null;
       const i = it.likedByUserIds.indexOf(userId);
@@ -287,8 +306,36 @@ CREATE TABLE IF NOT EXISTS trade_rumors (
   fetched_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS trade_rumors_recent ON trade_rumors (published_at DESC);
+CREATE TABLE IF NOT EXISTS news_intel (
+  id text PRIMARY KEY,
+  url text,
+  source text NOT NULL,
+  kind text,
+  title text NOT NULL,
+  summary text NOT NULL DEFAULT '',
+  published_at timestamptz NOT NULL,
+  fetched_at timestamptz NOT NULL DEFAULT now(),
+  processed_at timestamptz,
+  extraction jsonb
+);
+CREATE INDEX IF NOT EXISTS news_intel_kind ON news_intel (kind, published_at DESC);
+CREATE TABLE IF NOT EXISTS draft_prospects (
+  year integer NOT NULL,
+  id text NOT NULL,
+  name text NOT NULL,
+  base_rank integer,
+  consensus_rank numeric,
+  pick_range text,
+  scouting_blurb text,
+  ranks jsonb NOT NULL DEFAULT '{}',
+  sources jsonb NOT NULL DEFAULT '[]',
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (year, id)
+);
 `;
 const userRow = (r) => r && { id: r.id, username: r.username, email: r.email, passwordHash: r.password_hash, favoriteTeam: r.favorite_team, bio: r.bio, displayName: r.display_name || "", avatarUrl: r.avatar_url || null, googleSub: r.google_sub || null, createdAt: new Date(r.created_at).toISOString() };
+const intelRow = (r) => r && { id: r.id, url: r.url, source: r.source, kind: r.kind, title: r.title, summary: r.summary, publishedAt: new Date(r.published_at).toISOString(),
+  processedAt: r.processed_at ? new Date(r.processed_at).toISOString() : null, fetchedAt: r.fetched_at ? new Date(r.fetched_at).toISOString() : null, extraction: r.extraction || null };
 const commentRow = (r) => r && publicComment({ id: r.id, target: r.target, parentId: r.parent_id, userId: r.user_id, username: r.username, body: r.body, deleted: r.deleted, createdAt: new Date(r.created_at).toISOString() });
 const itemRow = (r) => r && {
   id: r.id, userId: r.user_id, username: r.username, favoriteTeam: r.favorite_team, type: r.type, title: r.title,
@@ -462,10 +509,42 @@ export async function createPgStore(url, { Pool } = {}) {
       const { rows } = await q("SELECT * FROM trade_rumors WHERE published_at > now() - ($1 || ' days')::interval ORDER BY published_at DESC LIMIT $2", [String(days), limit]);
       return rows.map((r) => ({ id: r.id, playerId: r.player_id, playerName: r.player_name, team: r.team, interested: r.interested, headline: r.headline, source: r.source, url: r.url, publishedAt: new Date(r.published_at).toISOString() }));
     },
+    async saveIntel(rows) {
+      const fresh = [];
+      for (const r of rows) {
+        const { rowCount } = await q(`INSERT INTO news_intel (id, url, source, kind, title, summary, published_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
+          [r.id, r.url, r.source, r.kind, r.title, r.summary || "", r.publishedAt]);
+        if (rowCount) fresh.push(r);
+      }
+      await q("DELETE FROM news_intel WHERE published_at < now() - interval '60 days'");
+      return fresh;
+    },
+    async unprocessedIntel(limit = 10) {
+      const { rows } = await q("SELECT * FROM news_intel WHERE processed_at IS NULL AND kind IS NOT NULL ORDER BY published_at DESC LIMIT $1", [limit]);
+      return rows.map(intelRow);
+    },
+    async setIntelExtraction(id, extraction) { await q("UPDATE news_intel SET extraction = $2, processed_at = now() WHERE id = $1", [id, JSON.stringify(extraction)]); },
+    async listIntel({ kind = null, days = 30, limit = 50 } = {}) {
+      const { rows } = await q(`SELECT * FROM news_intel WHERE published_at > now() - ($1 || ' days')::interval ${kind ? "AND kind = $3" : ""} ORDER BY published_at DESC LIMIT $2`, kind ? [String(days), limit, kind] : [String(days), limit]);
+      return rows.map(intelRow);
+    },
+    async getProspects(year) {
+      const { rows } = await q("SELECT * FROM draft_prospects WHERE year = $1", [year]);
+      return rows.map((r) => ({ id: r.id, name: r.name, baseRank: r.base_rank, consensusRank: r.consensus_rank != null ? Number(r.consensus_rank) : null, pickRange: r.pick_range, blurb: r.scouting_blurb, ranks: r.ranks, sources: r.sources, updatedAt: new Date(r.updated_at).toISOString() }));
+    },
+    async upsertProspects(year, rows) {
+      for (const r of rows) await q(`INSERT INTO draft_prospects (year, id, name, base_rank, consensus_rank, pick_range, scouting_blurb, ranks, sources) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        ON CONFLICT (year, id) DO UPDATE SET name = EXCLUDED.name, base_rank = COALESCE(EXCLUDED.base_rank, draft_prospects.base_rank), consensus_rank = COALESCE(EXCLUDED.consensus_rank, draft_prospects.consensus_rank),
+          pick_range = COALESCE(EXCLUDED.pick_range, draft_prospects.pick_range), scouting_blurb = COALESCE(EXCLUDED.scouting_blurb, draft_prospects.scouting_blurb),
+          ranks = EXCLUDED.ranks, sources = EXCLUDED.sources, updated_at = now()`,
+        [year, r.id, r.name, r.baseRank ?? null, r.consensusRank ?? null, r.pickRange ?? null, r.blurb ?? null, JSON.stringify(r.ranks || {}), JSON.stringify(r.sources || [])]);
+      return rows.length;
+    },
     async exportAll() {
       const t = async (sql) => (await q(sql)).rows;
       return { users: await t("SELECT id, username, email, favorite_team, bio, display_name, avatar_url, google_sub, created_at FROM users"), items: await t("SELECT * FROM saved_items"),
-        votes: await t("SELECT * FROM item_votes"), comments: await t("SELECT * FROM comments"), arcade: await t("SELECT * FROM arcade_history"), rumors: await t("SELECT * FROM trade_rumors") };
+        votes: await t("SELECT * FROM item_votes"), comments: await t("SELECT * FROM comments"), arcade: await t("SELECT * FROM arcade_history"), rumors: await t("SELECT * FROM trade_rumors"),
+        intel: await t("SELECT * FROM news_intel"), prospects: await t("SELECT * FROM draft_prospects") };
     },
     async toggleLike(id, userId) {
       // single statement: add or remove the id atomically, keep the count in step
