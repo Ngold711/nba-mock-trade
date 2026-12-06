@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>McConnell — Daily NBA Player Guessing Game · Hooptrax</title>
+<title>NBA Wordle — Daily NBA Player Guessing Game · Hooptrax</title>
 <meta name="description" content="Guess the mystery NBA player in eight tries. A new player every day, plus unlimited mode." />
 <meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="McConnell — Daily NBA Player Guessing Game · Hooptrax" />
+<meta property="og:title" content="NBA Wordle — Daily NBA Player Guessing Game · Hooptrax" />
 <meta property="og:description" content="Guess the mystery NBA player in eight tries. A new player every day, plus unlimited mode." />
 <meta property="og:url" content="https://hooptrax.com/mcconnell.html" />
 <meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
@@ -28,7 +28,7 @@
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="McConnell — Daily NBA Player Guessing Game · Hooptrax" />
+<meta name="twitter:title" content="NBA Wordle — Daily NBA Player Guessing Game · Hooptrax" />
 <meta name="twitter:description" content="Guess the mystery NBA player in eight tries. A new player every day, plus unlimited mode." />
 <meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -121,12 +121,12 @@ details.help p { margin: 0.4rem 0; line-height: 1.5; }
 <header class="bar" id="bar"></header>
 <main>
   <div class="toolbar">
-    <div class="t"><h2>McConnell</h2><p>Guess the mystery NBA player in eight tries.</p></div>
+    <div class="t"><h2>NBA Wordle</h2><p>Guess the mystery NBA player in eight tries.</p></div>
     <div class="seg modes" role="group" aria-label="Game mode" id="modes"><span class="thumb"></span>
       <button type="button" data-mode="daily" aria-pressed="true">Daily</button><button type="button" data-mode="unlimited" aria-pressed="false">Unlimited</button></div>
   </div>
 
-  <section class="game" aria-label="McConnell game">
+  <section class="game" aria-label="NBA Wordle game">
     <div class="controls">
       <div class="ac">
         <input class="search" id="guess" type="search" inputmode="search" autocomplete="off" autocapitalize="words" spellcheck="false"
@@ -319,7 +319,7 @@ function showResults() {
         ${s ? `<div class="sheet-sub">Daily stats</div><div class="kpis"><div><div class="v">${s.played}</div><div class="k">Played</div></div><div><div class="v">${s.played ? Math.round((s.wins / s.played) * 100) : 0}</div><div class="k">Win %</div></div><div><div class="v">${s.streak}</div><div class="k">Streak</div></div><div><div class="v">${s.maxStreak}</div><div class="k">Max</div></div></div>
           <div class="sheet-sub">Guess distribution</div><div class="dist">${s.dist.map((n, i) => `<div><span>${i + 1}</span><span class="b${state.won && state.guesses.length === i + 1 ? " me" : ""}" style="width:${Math.max(8, (n / maxD) * 100)}%">${n}</span></div>`).join("")}</div>`
           : `<div class="sheet-sub">Unlimited</div><div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div><div class="v">${u.played}</div><div class="k">Played</div></div><div><div class="v">${u.played ? Math.round((u.wins / u.played) * 100) : 0}</div><div class="k">Win %</div></div></div>`}
-        <div class="share-row"><button class="btn primary press" type="button" id="shareRes">Share McConnell Results</button>
+        <div class="share-row"><button class="btn primary press" type="button" id="shareRes">Share NBA Wordle Results</button>
           ${mode === "unlimited" ? `<button class="btn press" type="button" id="nextRes">Next Mystery Player</button>` : `<button class="btn press" type="button" data-player="${esc(m.id)}">Player card</button>`}</div>
         <div id="shareOut"></div>`;
       body.querySelector("#shareRes").addEventListener("click", async () => {
@@ -355,7 +355,7 @@ function showResults() {
     // midnight ET: a new mystery player. Reload into it (or prompt if a game is in progress).
     setTimeout(function nextPuzzle() {
       if (state.done || !state.guesses?.length) location.reload();
-      else { shell.toast?.("A new McConnell is ready. Finish this one, then refresh."); setTimeout(() => location.reload(), 30 * 60e3); }
+      else { shell.toast?.("A new NBA Wordle is ready. Finish this one, then refresh."); setTimeout(() => location.reload(), 30 * 60e3); }
     }, msUntilNextPuzzle() + 2000);
   } catch (e) {
     $("#grid").innerHTML = `<div class="empty">Couldn’t load NBA rosters from ESPN: ${esc(e.message || e)}. Retrying in a minute.</div>`;

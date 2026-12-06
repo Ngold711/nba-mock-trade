@@ -132,3 +132,65 @@ export function createTradeCounter({ windowMs = 7 * 864e5, dedupeMs = 6 * 3600e3
     load(list) { if (Array.isArray(list)) events = list.filter((e) => Array.isArray(e) && e.length === 2).slice(-maxEvents); },
   };
 }
+
+/* ---------- Trending Trade Block: rolling 48-hour rumor ranking ----------
+   Input rows are trade_rumors rows ({ id, playerId, playerName, team, interested[], headline, source, url, publishedAt }),
+   one per (headline, player). Each mention is weighted by recency: 1.0 when brand new, decaying linearly to 0 at 48 hours,
+   so the block rotates as real-world buzz shifts (no static baseline). A player whose rumor rows were filed under another
+   team than the one he's on now, or who shows up as "acquired by trade" in the official moves feed, was really traded:
+   he's dropped from the block and reported in `moved` (the server deletes those stale rows). */
+export const RUMOR_WINDOW_MS = 48 * 3600e3;
+const SHORT_LOCK = /^acquired by trade/;
+/** The headline itself must be about a possible trade (not a recap or injury note that merely says "available"), and not a finished deal. */
+export const RUMOR_HEAD = /\b(trades?|trading|trade (block|market|talks?|request|deadline|candidates?|targets?)|on the block|rumou?rs?|suitors?|deadline|shopp(ing|ed)|pursu\w*|interest(ed)? in|targets?|eyeing|exploring|calls? on|available|swap|buzz)\b/i;
+export const DONE_HEAD = /\b(traded|acquired?|acquires|lands?|in the [\w\s.-]*trade|trade (grades|winners|reaction|recap)|deal sends|completed|finaliz\w*|officially)\b/i;
+export const isRumorHeadline = (h) => RUMOR_HEAD.test(String(h || "")) && !DONE_HEAD.test(String(h || ""));
+export function rankRumors({ rows = [], league, book, stats, locks = new Map(), now = Date.now(), windowMs = RUMOR_WINDOW_MS, top = 12 }) {
+  const players = league?.players || [];
+  const byId = new Map(players.map((p) => [String(p.id), p]));
+  const statsById = new Map((stats?.players || []).map((p) => [String(p.id), p.stats]));
+  const agg = new Map(), moved = new Map(), seen = new Set();
+  for (const r of rows) {
+    const id = String(r.playerId), p = byId.get(id);
+    const at = Date.parse(r.publishedAt); if (!p || !Number.isFinite(at)) continue;
+    const age = Math.max(0, now - at); if (age >= windowMs || !isRumorHeadline(r.headline)) continue;
+    const key = `${id}|${norm(r.headline)}`; if (seen.has(key)) continue; seen.add(key);
+    const cur = CODE_OF[p.teamAbbr] || p.teamAbbr;
+    const lock = locks.get(norm(p.name));
+    if ((r.team && r.team !== cur) || (lock && SHORT_LOCK.test(lock.reason))) {
+      const m = moved.get(id) || { id, name: p.name, from: new Set(), to: cur, lock: lock?.reason || null };
+      if (r.team && r.team !== cur) m.from.add(r.team);
+      moved.set(id, m); continue;
+    }
+    const w = 1 - age / windowMs;
+    const e = agg.get(id) || { id, score: 0, mentions: 0, latest: null, landing: new Map(), sources: new Set() };
+    e.score += w; e.mentions++; e.sources.add(r.source || "");
+    for (const t of r.interested || []) if (t !== cur) e.landing.set(t, (e.landing.get(t) || 0) + w);
+    if (!e.latest || at > Date.parse(e.latest.publishedAt)) e.latest = r;
+    agg.set(id, e);
+  }
+  for (const id of moved.keys()) agg.delete(id);
+  const ranked = [...agg.values()].sort((a, b) => b.score - a.score || Date.parse(b.latest.publishedAt) - Date.parse(a.latest.publishedAt)).slice(0, top);
+  const max = ranked[0]?.score || 1;
+  return {
+    players: ranked.map((e, i) => {
+      const p = byId.get(e.id), team = league.teams?.[p.teamAbbr] || {};
+      const sal = resolveSalary(p, { book, stats: statsById.get(e.id), cba: book?.cba });
+      const heat = Math.max(15, Math.round((e.score / max) * 100));
+      const lock = locks.get(norm(p.name));
+      return {
+        rank: i + 1, id: e.id, name: p.name, position: p.position || "",
+        headshot: p.headshotSmall || p.headshot || null,
+        team: { abbr: p.teamAbbr, code: CODE_OF[p.teamAbbr] || p.teamAbbr, name: team.displayName || "", logo: team.logo || null, color: team.color || "#64748b" },
+        salary: sal.salary, salaryEstimate: sal.source === "estimate",
+        heat, label: heat >= 85 ? "🔥 Hot" : heat >= 55 ? "Rising" : "Buzz",
+        mentions48: e.mentions, score: Math.round(e.score * 100) / 100,
+        landing: [...e.landing].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => c),
+        lastMentionAt: e.latest.publishedAt,
+        headline: { title: e.latest.headline, source: e.latest.source || "", url: e.latest.url || null },
+        locked: lock ? lock.reason : null,
+      };
+    }),
+    moved: [...moved.values()].map((m) => ({ ...m, from: [...m.from] })),
+  };
+}

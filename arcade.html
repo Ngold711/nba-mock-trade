@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Arcade · Hooptrax</title>
-<meta name="description" content="Hooptrax Arcade: NBA mini-games: McConnell (the daily NBA Wordle), Higher or Lower, Who He Play For? and the Tier List Maker." />
+<meta name="description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For? and the Tier List Maker." />
 <meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Arcade · Hooptrax" />
-<meta property="og:description" content="Hooptrax Arcade: NBA mini-games: McConnell (the daily NBA Wordle), Higher or Lower, Who He Play For? and the Tier List Maker." />
+<meta property="og:description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For? and the Tier List Maker." />
 <meta property="og:url" content="https://hooptrax.com/arcade.html" />
 <meta property="og:image" content="https://hooptrax.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
@@ -29,7 +29,7 @@
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Arcade · Hooptrax" />
-<meta name="twitter:description" content="Hooptrax Arcade: NBA mini-games: McConnell (the daily NBA Wordle), Higher or Lower, Who He Play For? and the Tier List Maker." />
+<meta name="twitter:description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For? and the Tier List Maker." />
 <meta name="twitter:image" content="https://hooptrax.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -43,23 +43,23 @@
 <header class="bar" id="bar"></header>
 <main class="hub-page hw arcade-hw">
   <div class="hw-head"><h1 class="large-title hub-title">Arcade</h1><p class="hub-lede">Daily games. Streaks. Bragging rights.</p></div>
-  <div id="gauntlet"></div>
   <section class="hw-card hw-green ax-hero" aria-labelledby="axHeroH">
-    <span class="ax-kicker">Featured · Daily case</span>
-    <span class="hw-tt"><b id="axHeroH">Mystery Player</b><small>McConnell, the daily NBA puzzle: crack the case in 8 tries with team, conference, position, height, age and jersey-number clues.</small></span>
-    <nav class="ax-cases" aria-label="More detective games"><a class="press" href="zoom.html">🔍 Zoom In</a><a class="press" href="deepbench.html">⏱ Deep Bench</a></nav>
+    <span class="ax-kicker">Featured · Daily</span>
+    <span class="hw-tt"><b id="axHeroH">NBA Wordle</b><small>Guess today's mystery player in 8 tries. Every guess lights up conference, division, position, height, age and jersey-number clues.</small></span>
+    <span class="ax-wordle" id="axWordle"></span>
     <span class="hw-foot"><span class="ax-streak num" id="streak">🔥 Streak 0</span><a class="hw-cta press" href="mcconnell.html">Play Now ›</a></span>
     <span class="ax-trax" id="axTrax" aria-hidden="true"></span>
   </section>
+  <div id="gauntlet"></div>
   <h2 class="group-h">More Games</h2>
   <div class="ax-grid">
-    <a class="ax-tile ax-cream ax-tall press" href="grids.html"><span class="ax-art" aria-hidden="true"><span class="g3"><i class="f"></i><i></i><i class="f"></i><i></i><i class="f r"></i><i></i><i class="f"></i><i></i><i></i></span></span><span class="ax-k">Daily · 3×3</span><b>HoopGrids</b><small>Fill a row × column grid in 9 guesses. Rarer picks, better score.</small></a>
-    <a class="ax-tile ax-navy press" href="zoom.html"><span class="ax-art" aria-hidden="true"><span class="zm-lens"><i class="brow"></i><i class="eye"></i></span></span><span class="ax-k">4.5× close-up</span><b>Zoom In</b><small>Every miss zooms out a step.</small></a>
-    <a class="ax-tile ax-orange press" href="kicks.html"><span class="ax-art" aria-hidden="true"><svg viewBox="0 0 64 32" class="ax-shoe"><path d="M4 22c0-6 3-12 8-12 4 0 6 4 11 5l14 3c8 2 14 3 18 6v4H4z" fill="#FDFBF7"/><path d="M4 26h51v3H4z" fill="#132238"/><path d="M22 18h14M24 21h14M26 24h14" stroke="#D95D24" stroke-width="2" stroke-linecap="round"/></svg></span><span class="ax-k">Sneaker trivia</span><b>Whose Kicks?</b><small>Name the player or the brand.</small></a>
-    <a class="ax-tile ax-green press" href="whoplays.html"><span class="ax-art" aria-hidden="true"><span class="wp-ring"><span class="wp-mono">?</span></span></span><span class="ax-k">10-sec clock</span><b>Who He Play For?</b><small>Name the team before the buzzer.</small></a>
-    <a class="ax-tile ax-cream press" href="tierlist.html"><span class="ax-art ax-tiers" aria-hidden="true"><i class="t-S">S</i><i class="t-A">A</i><i class="t-B">B</i></span><span class="ax-k">Create &amp; share</span><b>Tier List Maker</b><small>Rank players or teams S to F.</small></a>
-    <a class="ax-tile ax-navy press" href="hilo.html"><span class="ax-art ax-ovr" aria-hidden="true"><b>97</b><i>▲▼</i></span><span class="ax-k">Streak</span><b>Higher or Lower</b><small>2K27 ratings and stat lines.</small></a>
-    <a class="ax-tile ax-orange press" href="deepbench.html"><span class="ax-art ax-clock" aria-hidden="true"><b class="num">25</b></span><span class="ax-k">7 rounds</span><b>Deep Bench</b><small>Name the rarest valid player.</small></a>
+    <a class="ax-tile ax-cream ax-tall press" href="grids.html"><span class="ax-prev" id="pvGrids"></span><span class="ax-k">Daily · 3×3</span><b>HoopGrids</b><small>Fill a row × column grid in 9 guesses. Rarer picks, better score.</small></a>
+    <a class="ax-tile ax-navy press" href="zoom.html"><span class="ax-prev" id="pvZoom"></span><span class="ax-k">4.5× close-up</span><b>Zoom In</b><small>Every miss zooms out a step.</small></a>
+    <a class="ax-tile ax-orange press" href="kicks.html"><span class="ax-prev" id="pvKicks"></span><span class="ax-k">Sneaker trivia</span><b>Whose Kicks?</b><small>Name the player or the brand.</small></a>
+    <a class="ax-tile ax-green press" href="whoplays.html"><span class="ax-prev" id="pvWho"></span><span class="ax-k">10-sec clock</span><b>Who He Play For?</b><small>Name the team before the buzzer.</small></a>
+    <a class="ax-tile ax-navy press" href="deepbench.html"><span class="ax-prev" id="pvDeep"></span><span class="ax-k">7 rounds</span><b>Shot Clock: Deep Bench</b><small>Name the rarest valid player.</small></a>
+    <a class="ax-tile ax-cream press" href="tierlist.html"><span class="ax-prev" id="pvTier"></span><span class="ax-k">Create &amp; share</span><b>Tier List Maker</b><small>Rank players or teams S to F.</small></a>
+    <a class="ax-tile ax-orange press" href="hilo.html"><span class="ax-prev" id="pvHilo"></span><span class="ax-k">Streak</span><b>Higher or Lower</b><small>2K27 ratings and stat lines.</small></a>
   </div>
 </main>
 <script src="data.js"></script>
@@ -67,7 +67,14 @@
 import { mountShell } from "./ui/shell.js";
 mountShell({ active: "arcade" });
 import { traxSvg } from "./ui/mascot.js";
-document.getElementById("axTrax").innerHTML = traxSvg("detective", { size: "8.5rem" });
+import { wordlePreview, gridsPreview, zoomPreview, kicksPreview, whoPreview, deepPreview, tierPreview, hiloPreview, topPlayers } from "./ui/previews.js";
+const $id = (id) => document.getElementById(id);
+$id("axTrax").innerHTML = traxSvg("detective", { size: "6.5rem" });
+$id("axWordle").innerHTML = wordlePreview();
+$id("pvKicks").innerHTML = kicksPreview();
+$id("pvDeep").innerHTML = deepPreview();
+gridsPreview($id("pvGrids"));
+topPlayers().then((ps) => { zoomPreview($id("pvZoom"), ps); whoPreview($id("pvWho"), ps); tierPreview($id("pvTier"), ps); hiloPreview($id("pvHilo"), ps); });
 import("./ui/gauntlet.js").then((m) => m.renderGauntlet(document.getElementById("gauntlet"))).catch(() => {});
 try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `🔥 Streak ${s.streak || 0} · Best ${s.maxStreak || 0}`; } catch {}
 </script>

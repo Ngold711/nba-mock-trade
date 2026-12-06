@@ -449,7 +449,7 @@ async function chatRoute(req, res) {
 
 /* Most Traded & Rumored: HoopsHype + ESPN news trade mentions (refreshed every 30 min), blended with what
    Hooptrax users put into mock trades (rolling 7 days, flushed to data/trade-adds.json). */
-import { parseFeed, parseEspnNews, playerMatcher, countMentions, rankTrending, createTradeCounter, TRADE_WORDS } from "./service/trending.js";
+import { parseFeed, parseEspnNews, playerMatcher, countMentions, rankRumors, createTradeCounter, TRADE_WORDS, RUMOR_WINDOW_MS } from "./service/trending.js";
 const HOOPSHYPE_FEEDS = (process.env.HOOPSHYPE_FEEDS || "https://hoopshype.com/rumors/feed/,https://hoopshype.com/feed/").split(",").map((x) => x.trim()).filter(Boolean);
 const ESPN_NEWS = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=100";
 const FEED_UA = "Hooptrax/1.0 (+https://hooptrax.com)";
@@ -483,22 +483,36 @@ export async function refreshRumors() {
     let espn = [];
     try { espn = parseEspnNews(JSON.parse(await fetchText(ESPN_NEWS, { ua: false }))); /* ESPN 403s custom user agents; same default client as the other ESPN feeds */ sources.espn = { ok: true, items: espn.length }; }
     catch (e) { sources.espn = { ok: false, error: String(e.message || e).slice(0, 80) }; }
-    rumorCache = { at: Date.now(), rumor: countMentions(hh, match), news: countMentions(espn, match), buzz: countMentions(espn, match, { tradeOnly: false }), espnItems: espn, sources };
+    rumorCache = { at: Date.now(), rumor: countMentions(hh, match), news: countMentions(espn, match), buzz: countMentions(espn, match, { tradeOnly: false }), espnItems: espn, hhItems: hh, sources };
     return rumorCache;
   })().finally(() => { rumorLoading = null; });
   return rumorLoading;
 }
-let trendMemo = { at: 0, body: null };
-async function trendingRoute(req, res) {
+/* Trending Trade Block: players ranked by trade-rumor mentions in the last 48 hours (recency-weighted), from the
+   trade_rumors table (every feed, saved every 2 hours) plus the latest ESPN / HoopsHype items fetched since. Players
+   who have really been traded since the rumor are dropped, and their stale rows are deleted. */
+let trendMemo = { at: 0, body: null }, lastRumorSync = null;
+async function trendingBlock() {
   if (!rumorCache.at) await refreshRumors().catch(() => {});
-  if (!trendMemo.body || Date.now() - trendMemo.at > 60e3 || trendMemo.rumorAt !== rumorCache.at) {
-    const [league, stats] = await Promise.all([store.get("league").catch(() => null), store.get("players").catch(() => null)]);
-    const book = await chatData().then((d) => d.book).catch(() => null);
-    const players = rankTrending({ league: league?.data, book, stats: stats?.data, rumor: rumorCache.rumor, news: rumorCache.news, buzz: rumorCache.buzz, userAdds: tradeAdds.counts() });
-    trendMemo = { at: Date.now(), rumorAt: rumorCache.at, body: { asOf: new Date(rumorCache.at || Date.now()).toISOString(), sources: rumorCache.sources, players } };
+  if (trendMemo.body && Date.now() - trendMemo.at < 60e3 && trendMemo.rumorAt === rumorCache.at && trendMemo.syncAt === lastRumorSync) return trendMemo.body;
+  const [league, stats, moves, book, dbRows] = await Promise.all([store.get("league").then((r) => r.data).catch(() => null), store.get("players").then((r) => r.data).catch(() => null),
+    store.get("transactions").then((r) => r.data).catch(() => []), chatData().then((d) => d.book).catch(() => null), acct().then((a) => a.listRumors({ days: 2, limit: 1000 })).catch(() => [])]);
+  const live = league ? rumorRows([...(rumorCache.espnItems || []).map((it) => ({ ...it, source: "ESPN" })), ...(rumorCache.hhItems || []).map((it) => ({ ...it, source: "hoopshype.com" }))], league) : [];
+  const rows = [...new Map([...dbRows, ...live].map((r) => [r.id, r])).values()];
+  const { players, moved } = rankRumors({ rows, league, book, stats, locks: tradeLocks(moves) });
+  if (moved.length) {
+    const pairs = moved.flatMap((m) => m.from.map((team) => ({ playerId: m.id, team })));
+    acct().then((a) => a.deleteRumors(pairs)).then((n) => n && log(`[rumors] removed ${n} stale row(s): ${moved.map((m) => `${m.name} → ${m.to}`).join(", ")}`)).catch(() => {});
   }
+  const updated = [lastRumorSync, rumorCache.at ? new Date(rumorCache.at).toISOString() : null].filter(Boolean).sort().pop() || null;
+  trendMemo = { at: Date.now(), rumorAt: rumorCache.at, syncAt: lastRumorSync, body: { asOf: updated, windowHours: RUMOR_WINDOW_MS / 3600e3, sources: rumorCache.sources, players,
+    removed: moved.map((m) => ({ id: m.id, name: m.name, to: m.to, lock: m.lock })) } };
+  return trendMemo.body;
+}
+async function trendingRoute(req, res) {
+  const body = await trendingBlock();
   res.setHeader("cache-control", "public, max-age=60");
-  return json(res, 200, { data: trendMemo.body });
+  return json(res, 200, { data: body });
 }
 /* ---------------- Live trade rumors → Postgres trade_rumors (every 2 hours) ---------------- */
 const RUMOR_FEEDS = (process.env.RUMOR_FEEDS || "https://www.hoopsrumors.com/feed,https://www.cbssports.com/rss/headlines/nba/,https://sports.yahoo.com/nba/rss/").split(",").map((x) => x.trim()).filter(Boolean);
@@ -506,15 +520,9 @@ const NICKS = { Hawks: "ATL", Celtics: "BOS", Nets: "BKN", Hornets: "CHA", Bulls
   Rockets: "HOU", Pacers: "IND", Clippers: "LAC", Lakers: "LAL", Grizzlies: "MEM", Heat: "MIA", Bucks: "MIL", Timberwolves: "MIN", Wolves: "MIN", Pelicans: "NOP", Knicks: "NYK", Thunder: "OKC",
   Magic: "ORL", "76ers": "PHI", Sixers: "PHI", Suns: "PHX", "Trail Blazers": "POR", Blazers: "POR", Kings: "SAC", Spurs: "SAS", Raptors: "TOR", Jazz: "UTA", Wizards: "WAS" };
 const ESPN_TO_CODE = { GS: "GSW", NO: "NOP", NY: "NYK", SA: "SAS", UTAH: "UTA", WSH: "WAS" };
-export async function syncRumors() {
-  const league = (await store.get("league").catch(() => null))?.data; if (!league?.players?.length) return 0;
+function rumorRows(items, league) {
   const match = playerMatcher(league.players), byId = new Map(league.players.map((p) => [String(p.id), p]));
-  const items = [];
-  const feeds = [...RUMOR_FEEDS, ...HOOPSHYPE_FEEDS];
-  await Promise.all(feeds.map(async (url) => { try { for (const it of parseFeed(await fetchText(url, { ms: 10000 }))) items.push({ ...it, source: new URL(url).hostname.replace(/^www\./, "") }); } catch {} }));
-  for (const it of rumorCache.espnItems || []) items.push({ ...it, source: "ESPN" });
-  for (const m of (await store.get("transactions").then((r) => r.data).catch(() => [])) || []) if (m.category === "rumor") items.push({ title: m.description, text: m.detail || "", date: Date.parse(m.date), link: m.url, source: m.sourceAttribution || m.source });
-  const rows = [], { createHash } = await import("node:crypto");
+  const rows = [];
   for (const it of items) {
     const text = `${it.title} ${it.text || ""}`;
     if (!TRADE_WORDS.test(text) || !it.date || Date.now() - it.date > 21 * 864e5) continue;
@@ -526,8 +534,21 @@ export async function syncRumors() {
         headline: String(it.title).slice(0, 300), source: String(it.source || "").slice(0, 60), url: it.link || null, publishedAt: new Date(it.date).toISOString() });
     }
   }
+  return rows;
+}
+export async function syncRumors() {
+  await refreshRumors().catch(() => {});                 // fresh ESPN + HoopsHype items for this pass
+  const league = (await store.get("league").catch(() => null))?.data; if (!league?.players?.length) return 0;
+  const items = [];
+  const feeds = [...RUMOR_FEEDS, ...HOOPSHYPE_FEEDS];
+  await Promise.all(feeds.map(async (url) => { try { for (const it of parseFeed(await fetchText(url, { ms: 10000 }))) items.push({ ...it, source: new URL(url).hostname.replace(/^www\./, "") }); } catch {} }));
+  for (const it of rumorCache.espnItems || []) items.push({ ...it, source: "ESPN" });
+  for (const m of (await store.get("transactions").then((r) => r.data).catch(() => [])) || []) if (m.category === "rumor") items.push({ title: m.description, text: m.detail || "", date: Date.parse(m.date), link: m.url, source: m.sourceAttribution || m.source });
+  const rows = rumorRows(items, league);
   const n = await (await acct()).saveRumors(rows);
+  lastRumorSync = new Date().toISOString(); trendMemo.at = 0;
   log(`[rumors] ${n} trade-rumor rows saved from ${items.length} items`);
+  trendingBlock().catch(() => {});                      // re-rank now: drops anyone traded since the last pass
   return n;
 }
 /* ---------------- Live intelligence engine (service/intel.js): feeds → news_intel → Gemini extraction → draft_prospects ---------------- */
@@ -649,7 +670,7 @@ async function tradeRumorsRoute(req, res) {
 }
 
 /* ---------------- AI Trade Generator (service/ai-trade.js): live rosters + rumors → Gemini → CBA engine → retry ---------------- */
-import { generateTrade, teamContext, tradeLocks, rumorPreview, CODE as AI_CODE } from "./service/ai-trade.js";
+import { generateTrade, teamContext, tradeLocks, rumorPreview, pickPartners, ARCHETYPES, CODE as AI_CODE } from "./service/ai-trade.js";
 const aiTradeLimiter = createLimiter({ max: 12, windowMs: 3600e3 });
 async function geminiJson(prompt) {
   const key = process.env.GEMINI_API_KEY; if (!key) throw new Error("no-key");
@@ -713,20 +734,33 @@ async function aiTradeRoute(req, res) {
   const teamA = lp ? (AI_CODE[lp.teamAbbr] || lp.teamAbbr) : String(body.team || "").toUpperCase();
   if (!TEAM_CODES.has(teamA)) return json(res, 400, { error: "Pick a player or a team" });
   const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
-  let teamB = TEAM_CODES.has(String(body.partner || "").toUpperCase()) ? String(body.partner).toUpperCase() : null;
-  if (!teamB && lp) teamB = rumors.filter((r) => r.playerId === String(lp.id)).flatMap((r) => r.interested).find((t) => t !== teamA && TEAM_CODES.has(t)) || null;
-  if (!teamB) { const opts = [...TEAM_CODES].filter((t) => t !== teamA); teamB = opts[Math.floor(Math.random() * opts.length)]; }
+  const archetype = ARCHETYPES[body.archetype] ? body.archetype : null;
   const ctxArgs = { league, book: d.book, stats, pickCfg, locks };
-  const ctx = [teamContext(teamA, ctxArgs), teamContext(teamB, ctxArgs)];
+  const memo = new Map(), ctxOf = (c) => memo.get(c) || memo.set(c, teamContext(c, ctxArgs)).get(c);
+  const standings = await store.get("standings").then((r) => r.data).catch(() => null);
+  const wins = new Map((standings?.conferences || []).flatMap((c) => c.teams || []).map((t) => [AI_CODE[t.team.abbr] || t.team.abbr, t.pct]));
+  const explicit = [...(Array.isArray(body.partners) ? body.partners : []), body.partner].map((c) => String(c || "").toUpperCase()).filter((c) => TEAM_CODES.has(c));
+  const rumored = lp ? rumors.filter((r) => r.playerId === String(lp.id)).flatMap((r) => r.interested) : rumors.filter((r) => r.team === teamA).flatMap((r) => r.interested);
+  const partners = pickPartners({ teamA, archetype, explicit, rumored, codes: TEAM_CODES, ctxOf, wins, size: Math.min(4, Math.max(3, +body.size || 3)) });
+  if (!partners.length) return json(res, 400, { error: "Couldn't find a trade partner" });
+  const teamB = partners[0];
+  const ctx = [ctxOf(teamA), ...partners.map(ctxOf)];
   const focus = lp ? { id: String(lp.id), name: lp.name, team: teamA } : null;
   if (focus && ctx[0].players.find((p) => p.id === focus.id)?.locked) return json(res, 409, { error: `${lp.name} is trade-restricted right now (${ctx[0].players.find((p) => p.id === focus.id).locked}).` });
-  const relevant = rumors.filter((r) => r.team === teamA || r.team === teamB || r.interested.includes(teamA) || r.interested.includes(teamB));
+  const codes = ctx.map((c) => c.code);
+  const relevant = rumors.filter((r) => codes.includes(r.team) || r.interested.some((t) => codes.includes(t)));
   try {
-    const out = await generateTrade({ ctx, focus, rumors: relevant, cba: d.book.cba, ask: geminiJson });
-    log(`[ai-trade] ${teamA}↔${teamB}${focus ? ` (${focus.name})` : ""}: ${out.ok ? "legal" : "no legal version"} after ${out.attempts.length} attempt(s)`);
-    if (!out.ok) return json(res, 422, { error: "The AI couldn't find a cap-legal version of this deal. Try another partner.", attempts: out.attempts });
-    return json(res, 200, { data: { ...out, teams: out.teams, partner: teamB, rumors: relevant.slice(0, 3).map((r) => ({ headline: r.headline, source: r.source, url: r.url })) } });
+    const out = await generateTrade({ ctx, focus, rumors: relevant, cba: d.book.cba, ask: geminiJson, archetype });
+    log(`[ai-trade] ${codes.join("↔")}${focus ? ` (${focus.name})` : ""}${archetype ? ` [${archetype}]` : ""}: ${out.ok ? "legal" : "no legal version"} after ${out.attempts.length} attempt(s)`);
+    if (!out.ok) return json(res, 422, { error: `The AI couldn't find a cap-legal ${archetype ? ARCHETYPES[archetype].label.toLowerCase() : "deal"} after ${out.attempts.length} tries. Try another partner or trade type.`, attempts: out.attempts });
+    return json(res, 200, { data: { ...out, teams: out.teams, partner: teamB, partners, rumors: relevant.slice(0, 3).map((r) => ({ headline: r.headline, source: r.source, url: r.url })) } });
   } catch (e) { return json(res, 503, { error: e.message === "no-key" ? "AI trades need GEMINI_API_KEY" : "The AI is busy. Try again in a minute." }); }
+}
+/** GET /api/ai-trade/players → every rostered player [{ id, name, team, pos }] for the AI generator's search box. */
+async function aiPlayersRoute(req, res) {
+  const league = await store.get("league").then((r) => r.data).catch(() => null);
+  res.setHeader("cache-control", "public, max-age=900");
+  return json(res, 200, { data: { players: (league?.players || []).map((p) => ({ id: String(p.id), name: p.name, team: AI_CODE[p.teamAbbr] || p.teamAbbr, pos: p.position || "" })).sort((a, b) => a.name.localeCompare(b.name)) } });
 }
 async function tradeAddsRoute(req, res) {
   if (req.method !== "POST") { res.writeHead(405); return res.end(); }
@@ -1492,6 +1526,7 @@ const routes = [
   [/^\/api\/intel\/recent$/, intelRecentRoute],
   [/^\/api\/intel\/narrative$/, intelNarrativeRoute],
   [/^\/api\/draft-prospects$/, draftProspectsRoute],
+  [/^\/api\/ai-trade\/players$/, aiPlayersRoute],
   [/^\/api\/ai-trade$/, aiTradeRoute],
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],

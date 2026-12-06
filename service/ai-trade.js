@@ -58,14 +58,45 @@ export function teamContext(code, { league, book, stats, pickCfg, locks = new Ma
   return { code, name: league?.teams?.[espn]?.displayName || code, payroll: Math.round(payroll * 100) / 100, tier: teamTier(payroll, cba), players, picks, holdings };
 }
 
+/**
+ * Trade archetypes. `rule` goes into the prompt; `check(trade, validation)` returns the ways a CBA-legal draft still
+ * misses the archetype (those go back to the model like CBA errors, inside the same 3-retry budget).
+ *   trade = toTrade() output ({ teams: [{ abbr, sends[], receives[] }] }), v = validateTrade() output.
+ */
+const firsts = (t) => t.teams.flatMap((x) => x.sends).filter((a) => a.kind === "pick" && a.round === 1).length;
+export const ARCHETYPES = {
+  role: {
+    label: "Contender Role-Player Upgrade",
+    rule: "ARCHETYPE: contender role-player upgrade. A team chasing a title adds a rotation piece (wing, 3-and-D player, backup big or guard). Keep it modest: outgoing value is filler salary, young bench players, second-round picks; at most ONE first-round pick in the whole deal. No star changes teams.",
+    check: (t) => (firsts(t) > 1 ? [`This is a role-player upgrade: use at most one first-round pick (the draft moves ${firsts(t)}).`] : []),
+  },
+  blockbuster: {
+    label: "Star Blockbuster",
+    rule: "ARCHETYPE: star blockbuster. A franchise centerpiece moves; the acquiring team pays with real value: quality players plus AT LEAST TWO first-round picks.",
+    check: (t) => (firsts(t) < 2 ? [`A blockbuster needs at least two first-round picks moving (this draft has ${firsts(t)}).`] : []),
+  },
+  dump: {
+    label: "Salary Dump / Cap & Apron Relief",
+    rule: "ARCHETYPE: salary dump. One team sheds salary (an expiring or unwanted contract) to get under the tax or an apron; the team with cap room absorbs it and is paid in picks. The dumping team must take back at least $5M less than it sends.",
+    check: (t, v) => { const r = v?.teams?.[0]; return r && r.out - r.inc >= 5 ? [] : [`This is a salary dump for ${r?.abbr || "the first team"}: it must send out at least $5M more salary than it takes back.`]; },
+  },
+  multi: {
+    label: "Multi-Team Deal",
+    rule: "ARCHETYPE: multi-team deal. EVERY listed team must both send and receive at least one asset; route players so each team gets a reason to do it.",
+    check: (t) => { const idle = t.teams.filter((x) => !x.sends.length || !x.receives.length).map((x) => x.abbr); return idle.length ? [`In a multi-team deal every team must send and receive something (${idle.join(", ")} doesn't).`] : []; },
+  },
+};
+
 /** The model prompt: live rosters + rumors, strict JSON out. */
-export function buildPrompt({ teams, focus, rumors = [], cba, feedback = null }) {
+export function buildPrompt({ teams, focus, rumors = [], cba, feedback = null, archetype = null }) {
   const t = teams.map((c) => `${c.code} (${c.name}) payroll ${money(c.payroll)} [${c.tier}]\n  players: ${c.players.filter((p) => !p.locked).map((p) => `${p.id}|${p.name}|${p.pos}|${money(p.salary)}${p.ppg != null ? `|${p.ppg}ppg` : ""}`).join("; ")}\n  trade-restricted (do not use): ${c.players.filter((p) => p.locked).map((p) => p.name).join(", ") || "none"}\n  picks: ${c.picks.map((k) => `${k.year}-${k.round}${k.origin !== c.code ? `@${k.origin}` : ""}`).join(", ")}`).join("\n");
   return `You are an NBA front-office assistant building ONE realistic trade for the 2026-27 season.
 CBA (2026-27, $M): cap ${cba.salaryCap}, tax ${cba.taxLine}, first apron ${cba.firstApron}, second apron ${cba.secondApron}. Over-cap teams must match salaries; apron teams can't take back more than they send; second-apron teams can't aggregate salaries; the Stepien Rule forbids leaving a team without a first-round pick in consecutive future drafts.
 TEAMS (only these players and picks exist; use the exact ids):
 ${t}
 ${focus ? `The deal MUST send ${focus.name} (id ${focus.id}) from ${focus.team}.` : ""}
+${ARCHETYPES[archetype] ? ARCHETYPES[archetype].rule : ""}${archetype === "dump" ? ` ${teams[0].code} is the team shedding salary.` : archetype === "role" && !focus ? ` ${teams[0].code} is the contender adding the role player.` : ""}
+${teams.length > 2 ? `This is a ${teams.length}-team trade: use all ${teams.length} teams.` : ""}
 ${rumors.length ? `Live trade rumors (prefer these players and interested teams):\n${rumors.slice(0, 12).map((r) => `- ${r.headline}`).join("\n")}` : ""}
 ${feedback ? `Your previous proposal FAILED the CBA check:\n${feedback}\nFix it (adjust filler salary, picks or players) and return a corrected trade.` : ""}
 Return ONLY JSON: {"moves":[{"type":"player","id":"<player id>","from":"<CODE>","to":"<CODE>"} or {"type":"pick","year":2028,"round":1,"origin":"<CODE>","from":"<CODE>","to":"<CODE>"}],"summary":"<one sentence why both sides do it>"}`;
@@ -98,21 +129,22 @@ export function toTrade(proposal, ctx) {
  * Generate → validate → retry. ask(prompt) → model text. Returns { ok, trade, link, summary, attempts[] } where every
  * returned trade passed validateTrade (strict) and toTrade's roster/pick checks.
  */
-export async function generateTrade({ ctx, focus = null, rumors = [], cba, ask, maxRetries = 3 }) {
+export async function generateTrade({ ctx, focus = null, rumors = [], cba, ask, maxRetries = 3, archetype = null }) {
   const attempts = [];
   let feedback = null;
   for (let i = 0; i <= maxRetries; i++) {
-    const text = await ask(buildPrompt({ teams: ctx, focus, rumors, cba, feedback }));
+    const text = await ask(buildPrompt({ teams: ctx, focus, rumors, cba, feedback, archetype }));
     let proposal = null;
     try { proposal = JSON.parse(String(text).replace(/^```(?:json)?\s*|\s*```$/g, "").trim()); } catch { feedback = "Your answer was not valid JSON."; attempts.push({ ok: false, reasons: [feedback] }); continue; }
     const t = toTrade(proposal, ctx);
     const focusOk = !focus || t.assets.some((a) => a.id === `${focus.team}:p${focus.id}`);
     const v = t.errors.length ? null : validateTrade(t.teams, { cba, strict: true });
     const reasons = [...t.errors, ...(focusOk ? [] : [`The deal must include ${focus.name}.`]), ...(v && !v.legal ? v.reasons : [])];
+    if (!reasons.length && ARCHETYPES[archetype]) reasons.push(...ARCHETYPES[archetype].check(t, v));
     if (!t.assets.length) reasons.push("The trade is empty.");
     attempts.push({ ok: !reasons.length, reasons });
     if (!reasons.length) {
-      return { ok: true, summary: String(proposal.summary || "").slice(0, 300), link: `index.html?trade=${encodeURIComponent(encodeTrade({ teams: ctx.map((c) => c.code), assets: t.assets }))}`,
+      return { ok: true, archetype: archetype && ARCHETYPES[archetype] ? { key: archetype, label: ARCHETYPES[archetype].label } : null, summary: checkedSummary(proposal.summary, ctx, v), link: `index.html?trade=${encodeURIComponent(encodeTrade({ teams: ctx.map((c) => c.code), assets: t.assets }))}`,
         teams: v.teams.map((r) => ({ abbr: r.abbr, sends: r.sends.map((a) => a.name), receives: r.receives.map((a) => a.name), out: r.out, inc: r.inc, rule: r.rule, tierPost: r.tierPost })), attempts };
     }
     feedback = reasons.map((r) => `- ${r}`).join("\n");
@@ -120,6 +152,18 @@ export async function generateTrade({ ctx, focus = null, rumors = [], cba, ask, 
   return { ok: false, attempts };
 }
 export { STEPIEN_YEARS };
+
+/**
+ * The model's one-line summary, unless it names a rostered player who isn't in the validated deal (a hallucination);
+ * then a plain summary built from the deal itself.
+ */
+export function checkedSummary(text, ctx, v) {
+  const inDeal = new Set(v.teams.flatMap((r) => [...r.sends, ...r.receives]).filter((a) => a.kind === "player").map((a) => norm(a.name)));
+  const blob = ` ${norm(text)} `;
+  const stray = ctx.flatMap((c) => c.players).some((p) => !inDeal.has(norm(p.name)) && blob.includes(` ${norm(p.name)} `));
+  if (text && !stray) return String(text).slice(0, 300);
+  return v.teams.filter((r) => r.receives.length).map((r) => `${r.abbr} gets ${r.receives.map((a) => a.name).join(", ")}`).join("; ") + ".";
+}
 
 /**
  * GM Lab "Trade Rumor Preview": a deterministic, CBA-legal deal around one rumored player (no model call).
@@ -152,4 +196,28 @@ export function rumorPreview({ a, b, focusId, cba, maxCombos = 400 }) {
     }
   }
   return null;
+}
+
+/**
+ * Choose partner teams for an AI trade. Explicit picks win; then teams named in live rumors; then by archetype:
+ * role → best records (contenders), dump → lowest payrolls (cap room), blockbuster/other → rumored suitors, then the
+ * teams with the most tradable first-round picks. multi → 2 or 3 partners (3- or 4-team deal), otherwise 1.
+ * ctxOf(code) → teamContext; wins: Map(code → win %).
+ */
+export function pickPartners({ teamA, archetype, explicit = [], rumored = [], codes, ctxOf, wins = new Map(), size = 3, rand = Math.random }) {
+  const want = archetype === "multi" ? Math.min(3, Math.max(2, size - 1)) : 1;
+  const out = [];
+  const add = (c) => { if (c && c !== teamA && codes.has(c) && !out.includes(c) && out.length < want) out.push(c); };
+  // auto-picked partners skip second-apron teams (they can't aggregate or take back salary); explicit picks are honored
+  const flexible = (c) => ctxOf(c)?.tier !== "apron2";
+  explicit.forEach(add); rumored.filter(flexible).forEach(add);
+  if (out.length < want) {
+    const others = [...codes].filter((c) => c !== teamA && !out.includes(c) && flexible(c));
+    const byWins = [...others].sort((a, b) => (wins.get(b) ?? 0.5) - (wins.get(a) ?? 0.5));
+    const byRoom = [...others].sort((a, b) => ctxOf(a).payroll - ctxOf(b).payroll);
+    const byFirsts = [...others].sort((a, b) => ctxOf(b).picks.filter((k) => k.round === 1).length - ctxOf(a).picks.filter((k) => k.round === 1).length);
+    const pool = archetype === "role" ? byWins.slice(0, 6) : archetype === "dump" ? byRoom.slice(0, 4) : archetype === "blockbuster" ? byFirsts.slice(0, 6) : [...byRoom.slice(0, 3), ...byWins.slice(0, 3)];
+    while (out.length < want && pool.length) add(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+  }
+  return out;
 }

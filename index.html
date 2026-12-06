@@ -247,6 +247,21 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .trend-title { font: 800 0.75rem/1 var(--font); letter-spacing: 0.06em; color: var(--accent); white-space: nowrap; flex: none; }
 .ai-trade-btn { flex: none; min-height: 2rem; padding: 0 0.75rem; border: 0; border-radius: 99px; background: linear-gradient(160deg, #E8763F, #C14F1C); color: #fff; font: 800 0.75rem var(--font-sans); cursor: pointer; }
 .trend-head { flex-wrap: wrap; row-gap: 0.35rem; } .trend-head .trend-title { min-width: 0; }
+.ai-form { display: grid; gap: 0.7rem; margin-bottom: 0.8rem; }
+.ai-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.2rem; border-radius: 0.8rem; background: var(--fill); }
+.ai-seg button { all: unset; cursor: pointer; text-align: center; padding: 0.45rem 0.4rem; border-radius: 0.6rem; font-weight: 700; font-size: 0.85rem; color: var(--label-2); }
+.ai-seg button[aria-selected="true"] { background: var(--surface); color: var(--label); box-shadow: var(--shadow-sm); }
+.ai-field { display: grid; gap: 0.3rem; } .ai-field span, .ai-partners > span { font-size: 0.75rem; font-weight: 700; color: var(--label-3); }
+.ai-field input, .ai-field select, .ai-partners select { min-height: 2.6rem; border-radius: 0.7rem; border: 1px solid var(--sep); background: var(--surface); color: var(--label); padding: 0 0.7rem; font: 600 0.95rem var(--font-sans); width: 100%; box-sizing: border-box; }
+.ai-types { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+.ai-types button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 0.15rem; padding: 0.6rem 0.65rem; border-radius: 0.85rem; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--sep); }
+.ai-types button b { font-size: 0.85rem; } .ai-types button small { font-size: 0.7rem; color: var(--label-3); line-height: 1.25; }
+.ai-types button[aria-checked="true"] { background: #1B4332; color: #F6F3EB; box-shadow: none; } .ai-types button[aria-checked="true"] small { color: rgba(246,243,235,.75); }
+.ai-partners { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; } .ai-partners > span { width: 100%; } .ai-partners select { flex: 1; min-width: 5.5rem; width: auto; }
+.ai-go { width: 100%; } .ai-h { margin: 1rem 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--label-3); }
+.ai-row.press { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem; border-radius: 0.9rem; background: var(--surface-2); width: 100%; }
+.ai-to { font-size: 0.75rem; font-weight: 800; color: var(--leather, #D95D24); white-space: nowrap; }
+.ai-wait { display: grid; place-items: center; padding: 0.5rem 0; }
 .ai-block { display: grid; gap: 0.5rem; } .ai-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem; border-radius: 0.9rem; background: var(--surface-2); }
 .ai-row .ai-who { flex: 1; min-width: 0; display: grid; } .ai-row .ai-who small { color: var(--label-3); font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-row select { max-width: 6.5rem; min-height: 2.4rem; border-radius: 0.6rem; border: 1px solid var(--sep); background: var(--surface); color: var(--label); font: 600 0.8rem var(--font-sans); }
@@ -259,7 +274,11 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
   display: grid; justify-items: center; gap: 0.25rem; text-align: center;
   background: linear-gradient(170deg, color-mix(in srgb, var(--c) 26%, var(--surface-2)), var(--surface-2) 65%); box-shadow: inset 0 0 0 0.5px var(--sep); }
 .trend-card:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-.trend-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tc-main { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 0.25rem; width: 100%; }
+.tc-main:focus-visible, .tc-suitor:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 0.6rem; }
+.tc-suitors { display: flex; justify-content: center; gap: 0.25rem; margin-top: 0.1rem; }
+.tc-suitor { all: unset; cursor: pointer; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 99px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--sep); }
+.trend-empty { margin: 0.2rem 0 0.4rem; font-size: 0.8rem; color: var(--label-3); }
 .tc-rank { position: absolute; top: 0.4rem; left: 0.45rem; font: 800 0.6875rem/1 var(--font-mono); color: var(--label-2); }
 .trend-card:nth-child(-n+3) .tc-rank { color: #D95D24; }
 .tc-face { position: relative; }
@@ -276,8 +295,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 <header class="bar" id="bar"></header>
 
 <main>
-  <section class="trend" id="trend" aria-label="Most traded and rumored players" hidden>
-    <div class="trend-head"><span class="trend-title">🔥 MOST TRADED &amp; RUMORED</span><span class="trend-sub" id="trendSub">Live</span><button class="ai-trade-btn press" type="button" id="aiTradeBtn">✨ AI Trade</button></div>
+  <section class="trend" id="trend" aria-label="Trending trade block: most rumored players in the last 48 hours" hidden>
+    <div class="trend-head"><span class="trend-title">🔥 TRENDING TRADE BLOCK</span><span class="trend-sub" id="trendSub">Live</span><button class="ai-trade-btn press" type="button" id="aiTradeBtn">✨ AI Trade</button></div>
     <div class="trend-row" id="trendRow" role="list"></div>
     <div id="intelPill"></div>
   </section>
@@ -310,8 +329,8 @@ import { Spring, project, rubberband, tracker, reduceMotion, createSheet, create
 import { avatar, esc, teamLogo } from "./ui/avatar.js";
 import { createClient } from "./ui/client.js";
 import { mountShell } from "./ui/shell.js";
-import { mountIntelPill } from "./ui/intel.js";
-import { traxPop, traxSvg } from "./ui/mascot.js";
+import { mountIntelPill, ago } from "./ui/intel.js";
+import { traxPop, traxSvg, traxLoading } from "./ui/mascot.js";
 import { foldName } from "./service/awards.js";
 import { resolveSalary, validateTrade, firstRoundHoldings, TIERS, money, encodeTrade, decodeTrade, STEPIEN_YEARS } from "./service/trade.js";
 import { renderReceipt } from "./ui/receipt.js";
@@ -869,73 +888,108 @@ $("#proposeBtn").addEventListener("click", openVerdict);
 dismissOnBackdrop($("#verdict"), closeVerdict, { isOpen: () => $("#verdict").classList.contains("in") });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#verdict").hidden) closeVerdict(); });
 
-/* ---------- 🔥 Most Traded & Rumored strip ---------- */
-let TREND = [];
+/* ---------- 🔥 Trending Trade Block: most rumored players in the last 48 hours (server re-ranks every sync) ---------- */
+let TREND = [], trendAsOf = null;
+const paintTrendSub = () => { $("#trendSub").textContent = trendAsOf ? `Updated ${ago(trendAsOf)} from live NBA rumors` : "Live NBA rumors"; };
 async function loadTrending() {
   try {
     const r = await fetch("/api/trending-trades"); if (!r.ok) throw new Error(r.status);
     const { data } = await r.json();
     TREND = (data.players || []).filter((p) => TEAMS[p.team.code]);
-    if (!TREND.length) return;
+    trendAsOf = data.asOf; paintTrendSub();
+    $("#trend").hidden = false;
+    if (!TREND.length) { $("#trendRow").innerHTML = `<p class="trend-empty">No fresh trade rumors in the last ${data.windowHours || 48} hours. The block refills as new reports land.</p>`; return; }
     const tags = (await fetch("/api/intel/narrative").then((x) => x.json()).catch(() => null))?.data?.tags || {};
     const TAG = { trade_block: "Block", trade_request: "Request", trade_target: "Target", traded: "Traded", injured: "Injured", returning: "Returning", out_for_season: "Out" };
-    const tagOf = (p) => (tags[foldName(p.name)] || [])[0];
-    const live = data.sources?.hoopshype?.ok || data.sources?.espn?.ok;
-    $("#trendSub").textContent = live ? `Rumors · news · Hooptrax trades` : "Hooptrax trades";
-    $("#trendRow").innerHTML = TREND.map((p) => `<button class="trend-card press" type="button" role="listitem" data-trend="${esc(p.id)}" style="--c:${esc(p.team.color)}" aria-label="#${p.rank} ${esc(p.name)}, ${esc(p.team.name)}, ${money(p.salary)}. Load into the trade machine">
-      <span class="tc-rank">#${p.rank}</span>
-      <span class="tc-face">${avatar({ name: p.name, headshotSmall: p.headshot }, { size: "2.6rem", color: p.team.color })}<span class="tc-logo">${teamLogo({ abbr: p.team.code, logo: p.team.logo, color: p.team.color }, { size: "1.05rem" })}</span></span>
-      <span class="tc-name">${esc(p.name.replace(/^(\S)\S*\s/, "$1. "))}</span>
-      ${tagOf(p) ? `<span class="intel-tag ${esc(tagOf(p).tag)}" title="${esc(`${tagOf(p).source}: ${tagOf(p).title}`)}">${TAG[tagOf(p).tag] || ""}</span>` : ""}
-      <span class="tc-sal num">${money(p.salary)}${p.salaryEstimate ? "*" : ""}</span>
-      <span class="tc-heat ${p.heat >= 85 ? "hot" : p.heat >= 55 ? "warm" : ""}">${p.heat >= 85 ? "🔥" : "▲"} ${p.heat}</span>
-    </button>`).join("");
-    $("#trend").hidden = false;
+    const tagOf = (p) => (tags[foldName(p.name)] || []).find((t) => t.tag !== "traded");
+    $("#trendRow").innerHTML = TREND.map((p) => `<div class="trend-card" role="listitem" style="--c:${esc(p.team.color)}">
+      <button class="tc-main press" type="button" data-trend="${esc(p.id)}" aria-label="#${p.rank} ${esc(p.name)}, ${esc(p.team.name)}, ${money(p.salary)}, ${p.mentions48} rumor mention${p.mentions48 === 1 ? "" : "s"} in 48 hours. Load into the trade machine${p.landing[0] ? ` with ${esc(p.landing[0])}` : ""}" title="${esc(p.headline?.title || "")}${p.headline?.source ? ` · ${esc(p.headline.source)}` : ""}">
+        <span class="tc-rank">#${p.rank}</span>
+        <span class="tc-face">${avatar({ name: p.name, headshotSmall: p.headshot }, { size: "2.6rem", color: p.team.color })}<span class="tc-logo">${teamLogo({ abbr: p.team.code, logo: p.team.logo, color: p.team.color }, { size: "1.05rem" })}</span></span>
+        <span class="tc-name">${esc(p.name.replace(/^(\S)\S*\s/, "$1. "))}</span>
+        ${tagOf(p) ? `<span class="intel-tag ${esc(tagOf(p).tag)}" title="${esc(`${tagOf(p).source}: ${tagOf(p).title}`)}">${TAG[tagOf(p).tag] || ""}</span>` : ""}
+        <span class="tc-sal num">${money(p.salary)}${p.salaryEstimate ? "*" : ""}${p.locked ? ' <span title="' + esc(p.locked) + '">🔒</span>' : ""}</span>
+        <span class="tc-heat ${p.heat >= 85 ? "hot" : p.heat >= 55 ? "warm" : ""}">${p.heat >= 85 ? "🔥" : "▲"} ${p.mentions48} in 48h</span>
+      </button>
+      ${p.landing.length ? `<span class="tc-suitors" aria-label="Rumored landing spots">${p.landing.map((c) => `<button class="tc-suitor press" type="button" data-trend="${esc(p.id)}" data-suitor="${esc(c)}" aria-label="Load ${esc(p.name)} to ${esc(c)}" title="${esc(c)}">${teamLogo({ abbr: c, logo: logoUrl(c) }, { size: "1.1rem" })}</button>`).join("")}</span>` : ""}
+    </div>`).join("");
     mountIntelPill($("#intelPill"), { kinds: ["trade", "injury"], title: "Recent Trade & Injury Intel", sheet });
   } catch {}
 }
-/** One tap: player's team → Team A, player onto the outgoing block, then pick Team B. */
-function loadTrendPlayer(p) {
+setInterval(paintTrendSub, 60e3);
+setInterval(loadTrending, 15 * 60e3);           // the server re-ranks after every 2-hour feed sync; pick it up without a reload
+/** One tap: player's team → Team A, player onto the outgoing block, his rumored landing spot → Team B. */
+function loadTrendPlayer(p, suitor = null) {
   const code = p.team.code, id = `${code}:p${p.id}`;
-  const keep = state.teams.filter((t) => t && t !== code);
-  state.teams = [code, keep[0] || null, ...keep.slice(1, 3)];
+  const partner = [suitor, ...(p.landing || [])].find((c) => c && TEAMS[c] && c !== code) || null;
+  const keep = state.teams.filter((t) => t && t !== code && t !== partner);
+  state.teams = partner ? [code, partner] : [code, keep[0] || null, ...keep.slice(1, 3)];
   state.assets = state.assets.filter((a) => state.teams.includes(a.id.split(":")[0]));
-  if (!state.assets.some((a) => a.id === id)) { state.assets.push({ id, to: null }); justAdded.add(id); }
+  if (!state.assets.some((a) => a.id === id)) { state.assets.push({ id, to: partner }); justAdded.add(id); }
   fixDestinations(); haptic(); commit();
-  ensureRoster(code); countAdd(p.id);
+  state.teams.filter(Boolean).forEach(ensureRoster); countAdd(p.id);
   $("#board").scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "start" });
-  toast(state.teams[1] ? `${p.name} is on the block` : `${p.name} is on the block. Now pick Team B`);
+  const others = (p.landing || []).filter((c) => c !== partner);
+  toast(partner ? `${p.name} → ${partner}${others.length ? ` · also linked: ${others.join(", ")}` : ""}` : `${p.name} is on the block. Now pick Team B`);
 }
-/* ---------- ✨ AI Trade: rumored players → Gemini proposal → CBA engine (server) → load into the machine ---------- */
-async function openAiTrade() {
-  const rum = (await fetch("/api/trade-rumors").then((r) => r.json()).catch(() => null))?.data?.players || [];
-  const list = rum.length ? rum.map((r) => ({ id: r.playerId, name: r.name, team: r.team, note: r.latest?.headline, src: r.latest?.source, interested: r.interested }))
-    : TREND.map((p) => ({ id: p.id, name: p.name, team: p.team.code, note: "Most traded on Hooptrax", interested: [] }));
-  const teamOpts = (sel) => `<option value="">Auto partner</option>${Object.keys(TEAMS).sort().map((c) => `<option ${c === sel ? "selected" : ""}>${c}</option>`).join("")}`;
+/* ---------- ✨ AI Trade Generator: any player or team, four trade types, live rosters + rumors → Gemini → CBA engine (3 auto-fixes) ---------- */
+const AI_TYPES = [["role", "Role-Player Upgrade", "Rotation wings, backup bigs, 3-and-D + 2nds"], ["blockbuster", "Star Blockbuster", "Centerpiece + multiple 1sts"], ["dump", "Salary Dump", "Shed salary, duck the tax or an apron"], ["multi", "Multi-Team", "3 or 4 teams"]];
+let AI_PLAYERS = null;
+async function openAiTrade(pre = {}) {
+  AI_PLAYERS ||= fetch("/api/ai-trade/players").then((r) => r.json()).then((j) => j.data.players).catch(() => []);
+  const st = { mode: pre.team && !pre.playerId ? "team" : "player", playerId: pre.playerId || null, team: pre.team || "", archetype: pre.archetype || "role", size: 3, partners: pre.partner ? [pre.partner] : [] };
+  const teamOpts = (sel, first = "Auto") => `<option value="">${first}</option>${Object.keys(TEAMS).sort().map((c) => `<option ${c === sel ? "selected" : ""}>${c}</option>`).join("")}`;
   sheet.open({ title: "✨ AI Trade Generator", render(body) {
-    body.innerHTML = `<p class="ai-src" style="margin-top:0">Built from live 2026–27 rosters, salaries and owned picks, prioritizing real trade rumors. Every deal is checked by the CBA engine before you see it; trade-restricted players are left out.</p>
-      <div id="aiOut"></div><div class="ai-block">${list.slice(0, 15).map((p) => `<div class="ai-row">${teamLogo({ abbr: p.team, logo: logoUrl(p.team) }, { size: "1.8rem" })}<span class="ai-who"><b>${esc(p.name)}</b><small>${esc(p.note || "")}${p.src ? ` · ${esc(p.src)}` : ""}</small></span>
-        <select data-partner="${esc(p.id)}" aria-label="Trade partner">${teamOpts(p.interested?.[0] || "")}</select><button class="btn primary press" type="button" data-ai="${esc(p.id)}">Generate</button></div>`).join("") || `<div class="empty">No rumored players right now.</div>`}</div>`;
+    const draw = async () => {
+      const players = await AI_PLAYERS;
+      const sel = players.find((p) => p.id === st.playerId);
+      const partnerSlots = st.archetype === "multi" ? st.size - 1 : 1;
+      body.innerHTML = `<div class="ai-form">
+        <div class="ai-seg" role="tablist" aria-label="Build around">${[["player", "A player"], ["team", "A team"]].map(([k, l]) => `<button type="button" role="tab" aria-selected="${st.mode === k}" data-mode="${k}">${l}</button>`).join("")}</div>
+        ${st.mode === "player" ? `<label class="ai-field"><span>Any NBA player: star, starter, sixth man or role player</span>
+            <input id="aiQ" list="aiList" placeholder="Search a player…" autocomplete="off" value="${sel ? esc(`${sel.name} · ${sel.team}`) : ""}"><datalist id="aiList">${players.map((p) => `<option value="${esc(`${p.name} · ${p.team}`)}"></option>`).join("")}</datalist></label>`
+          : `<label class="ai-field"><span>Build a trade for</span><select id="aiTeam">${teamOpts(st.team, "Choose a team")}</select></label>`}
+        <div class="ai-types" role="radiogroup" aria-label="Trade type">${AI_TYPES.map(([k, l, d]) => `<button type="button" role="radio" aria-checked="${st.archetype === k}" data-type="${k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
+        ${st.archetype === "multi" ? `<div class="ai-seg small" role="tablist" aria-label="Teams in the deal">${[3, 4].map((n) => `<button type="button" role="tab" aria-selected="${st.size === n}" data-size="${n}">${n} teams</button>`).join("")}</div>` : ""}
+        <div class="ai-partners"><span>Partner${partnerSlots > 1 ? "s" : ""}</span>${Array.from({ length: partnerSlots }, (_, i) => `<select data-partner-slot="${i}" aria-label="Partner ${i + 1}">${teamOpts(st.partners[i] || "")}</select>`).join("")}</div>
+        <button class="btn primary press ai-go" type="button" id="aiGo">Generate cap-legal trade</button>
+        <p class="ai-src">Live 2026–27 rosters, salaries, owned picks and trade rumors. Every draft goes through the CBA engine (cap, aprons, salary matching, Stepien) with up to 3 automatic fixes; trade-restricted players are left out.</p>
+      </div><div id="aiOut"></div>
+      ${TREND.length ? `<h3 class="ai-h">Rumored right now (48h)</h3><div class="ai-block">${TREND.slice(0, 8).map((p) => `<button type="button" class="ai-row press" data-quick="${esc(p.id)}">${teamLogo({ abbr: p.team.code, logo: logoUrl(p.team.code) }, { size: "1.8rem" })}<span class="ai-who"><b>${esc(p.name)}</b><small>${esc(p.headline?.title || "")}</small></span>${p.landing[0] ? `<span class="ai-to">→ ${esc(p.landing[0])}</span>` : ""}</button>`).join("")}</div>` : ""}`;
+    };
     body.onclick = async (e) => {
-      const b = e.target.closest("[data-ai]"); if (!b) return;
-      const partner = body.querySelector(`[data-partner="${b.dataset.ai}"]`)?.value || null;
-      const out = body.querySelector("#aiOut"); out.innerHTML = `<div class="empty">Building a cap-legal deal with ${esc(b.closest(".ai-row").querySelector("b").textContent)}…</div>`; body.scrollTop = 0;
-      b.disabled = true;
+      const t = e.target.closest("button"); if (!t) return;
+      if (t.dataset.mode) { st.mode = t.dataset.mode; return draw(); }
+      if (t.dataset.type) { st.archetype = t.dataset.type; return draw(); }
+      if (t.dataset.size) { st.size = +t.dataset.size; return draw(); }
+      if (t.dataset.quick) { const p = TREND.find((x) => x.id === t.dataset.quick); if (p) { st.mode = "player"; st.playerId = p.id; st.partners = p.landing.slice(0, 1); await draw(); body.scrollTop = 0; } return; }
+      if (t.id !== "aiGo") return;
+      const players = await AI_PLAYERS;
+      if (st.mode === "player") { const v = body.querySelector("#aiQ")?.value.trim().toLowerCase() || ""; const hit = players.find((p) => `${p.name} · ${p.team}`.toLowerCase() === v) || players.find((p) => p.name.toLowerCase() === v) || players.find((p) => v && p.name.toLowerCase().includes(v)); st.playerId = hit?.id || null; }
+      else st.team = body.querySelector("#aiTeam")?.value || "";
+      st.partners = [...body.querySelectorAll("[data-partner-slot]")].map((x) => x.value).filter(Boolean);
+      const out = body.querySelector("#aiOut");
+      if (st.mode === "player" ? !st.playerId : !st.team) { out.innerHTML = `<div class="empty">${st.mode === "player" ? "Pick a player from the list." : "Pick a team."}</div>`; return; }
+      const who = st.mode === "player" ? players.find((p) => p.id === st.playerId)?.name : st.team;
+      out.innerHTML = `<div class="ai-wait">${traxLoading(`Building a cap-legal ${AI_TYPES.find((x) => x[0] === st.archetype)[1].toLowerCase()} around ${esc(who)}…`, "4rem")}</div>`;
+      t.disabled = true;
       try {
-        const r = await fetch("/api/ai-trade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ playerId: b.dataset.ai, partner }) });
+        const r = await fetch("/api/ai-trade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ playerId: st.mode === "player" ? st.playerId : null, team: st.mode === "team" ? st.team : null, archetype: st.archetype, size: st.size, partners: st.partners }) });
         const j = await r.json(); if (!r.ok) throw new Error(j.error || "AI trade failed");
         const d = j.data;
-        out.innerHTML = `<div class="ai-res"><span class="ai-ok">✓ Trade passes the 2026–27 CBA check${d.attempts.length > 1 ? ` (fixed after ${d.attempts.length - 1} rejected draft${d.attempts.length > 2 ? "s" : ""})` : ""}</span>
-          ${d.teams.map((t) => `<div class="ai-team"><b>${esc(t.abbr)} receives</b><small>${t.receives.map(esc).join(", ") || "—"}</small><small>Sends ${t.sends.map(esc).join(", ") || "—"} · ${money(t.out)} out, ${money(t.inc)} in</small><small>${esc(t.rule || "")}</small></div>`).join("")}
+        out.innerHTML = `<div class="ai-res"><span class="ai-ok">✓ ${esc(d.archetype?.label || "Trade")} passes the 2026–27 CBA check${d.attempts.length > 1 ? ` (fixed after ${d.attempts.length - 1} rejected draft${d.attempts.length > 2 ? "s" : ""})` : ""}</span>
+          ${d.teams.map((x) => `<div class="ai-team"><b>${esc(x.abbr)} receives</b><small>${x.receives.map(esc).join(", ") || "—"}</small><small>Sends ${x.sends.map(esc).join(", ") || "—"} · ${money(x.out)} out, ${money(x.inc)} in</small><small>${esc(x.rule || "")}</small></div>`).join("")}
           <p>${esc(d.summary)}</p>${d.rumors?.length ? `<p class="ai-src">Rumor context: ${d.rumors.map((x) => esc(x.headline)).join(" · ")}</p>` : ""}
           <a class="btn primary press" href="${esc(d.link)}">Load into Trade Machine</a></div>`;
-      } catch (x) { out.innerHTML = `<div class="empty">${esc(x.message)}</div>`; }
-      b.disabled = false;
+        traxPop("hype", "Cap-legal! Passed the CBA check.");
+      } catch (x) { out.innerHTML = `<div class="empty">${esc(x.message)}</div>`; traxPop("referee", "No legal version found"); }
+      t.disabled = false;
     };
+    draw();
   } });
 }
-$("#aiTradeBtn").addEventListener("click", openAiTrade);
-$("#trendRow").addEventListener("click", (e) => { const b = e.target.closest("[data-trend]"); if (!b) return; const p = TREND.find((x) => x.id === b.dataset.trend); if (p) loadTrendPlayer(p); });
+$("#aiTradeBtn").addEventListener("click", () => openAiTrade());
+$("#trendRow").addEventListener("click", (e) => { const b = e.target.closest("[data-trend]"); if (!b) return; const p = TREND.find((x) => x.id === b.dataset.trend); if (p) loadTrendPlayer(p, b.dataset.suitor || null); });
 loadTrending();
 
 /* ---------- Load: ?trade= link → legacy #t= hash (Team Hub, Quick-View) → auto-save ---------- */

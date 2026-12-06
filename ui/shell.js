@@ -71,7 +71,6 @@ export function mountShell({ active = "live" } = {}) {
       <div class="bar-right">
         <span class="sr-only" id="statusPill" role="status" aria-live="polite"><span class="pulse" id="pulse"></span><span id="sync">Live Sync</span></span>
         <button class="teams-btn" type="button" id="teamsBtn" aria-haspopup="dialog" aria-label="30 Teams">${svg("teams")}<span>30 Teams</span></button>
-        <button class="fav-btn" type="button" id="favBtn" aria-label="My team"><svg class="fav-star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.4l-5.1 2.9 1.1-5.8-4.3-4 5.8-.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
         <button class="theme-btn" type="button" id="themeBtn" aria-label="Switch to light mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       </div>
     </div>`;
@@ -191,19 +190,6 @@ export function mountShell({ active = "live" } = {}) {
   const vault = mountVault({ sheet, getClient: () => (client ? Promise.resolve(client) : createClient()), teamLook, ensureData, pickConfig, toast: (m) => toastFn(m) });
   const { openTeam, openPlayer, openCompare } = vault;
   const encyclopedia = mountEncyclopedia({ sheet, openCompare, toast: toastFn });
-  // Favorite-team quick button: profile team for signed-in fans, else the guest's My Team pick (htx:myteam)
-  const favCode = () => { try { return account.user?.favoriteTeam || localStorage.getItem("htx:myteam") || ""; } catch { return account.user?.favoriteTeam || ""; } };
-  const favBtn = document.getElementById("favBtn");
-  const paintFav = () => {
-    const c = favCode(), star = favBtn.querySelector(".fav-star");
-    favBtn.querySelector("img")?.remove();
-    if (c) { const im = new Image(); im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = `https://a.espncdn.com/i/teamlogos/nba/500/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[c] || c.toLowerCase()}.png`; favBtn.append(im); }
-    star.style.display = c ? "none" : "";
-    favBtn.setAttribute("aria-label", c ? `My team: ${c}` : "Pick your team");
-  };
-  favBtn.addEventListener("click", () => { const c = favCode(); c ? openTeam(c) : teamsSheet(); });
-  account.onChange?.(paintFav); addEventListener("htx:myteam", paintFav); addEventListener("storage", (e) => e.key === "htx:myteam" && paintFav());
-  paintFav();
   addEventListener("htx:profile", (e) => e.detail?.id && encyclopedia.openProfile(String(e.detail.id)));
   // ⓘ popovers: Escape closes, and only one open at a time
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll("details.pop[open]").forEach((d) => d.removeAttribute("open")); });

@@ -89,3 +89,57 @@ test("votes + comments (JSON store): up/down counts, nested replies, soft delete
   await s.updateUser(a.id, { username: "aa2", displayName: "A Two" });
   assert.equal((await s.listComments(`item:${it.id}`))[0].username, "aa2", "handle change follows comments");
 });
+
+test("AI trades: archetype rules are enforced inside the retry loop (blockbuster needs 2+ firsts)", async () => {
+  const { ARCHETYPES } = await import("../service/ai-trade.js");
+  const cba = JSON.parse(readFileSync(new URL("../salaries_2026_27.json", import.meta.url), "utf8")).cba;
+  const ctx = [
+    { code: "SAC", name: "Kings", payroll: 160, tier: "under", holdings: {}, picks: [], players: [{ id: "1", name: "Star Big", salary: 40 }] },
+    { code: "MIL", name: "Bucks", payroll: 190, tier: "over", holdings: {}, picks: [{ year: 2028, round: 1, origin: "MIL" }, { year: 2031, round: 1, origin: "MIL" }], players: [{ id: "3", name: "Vet A", salary: 20 }, { id: "4", name: "Vet B", salary: 15 }] },
+  ];
+  const base = [{ type: "player", id: "1", from: "SAC", to: "MIL" }, { type: "player", id: "3", from: "MIL", to: "SAC" }, { type: "player", id: "4", from: "MIL", to: "SAC" }];
+  const replies = [
+    JSON.stringify({ moves: base, summary: "legal but no picks" }),
+    JSON.stringify({ moves: [...base, { type: "pick", year: 2028, round: 1, origin: "MIL", from: "MIL", to: "SAC" }, { type: "pick", year: 2031, round: 1, origin: "MIL", from: "MIL", to: "SAC" }], summary: "Kings get two firsts" }),
+  ];
+  const prompts = [];
+  const out = await generateTrade({ ctx, focus: { id: "1", name: "Star Big", team: "SAC" }, cba, archetype: "blockbuster", ask: async (p) => { prompts.push(p); return replies.shift(); } });
+  assert.equal(out.ok, true, JSON.stringify(out.attempts));
+  assert.equal(out.attempts.length, 2);
+  assert.match(out.attempts[0].reasons[0], /at least two first-round picks/);
+  assert.match(prompts[0], /ARCHETYPE: star blockbuster/);
+  assert.equal(out.archetype.label, "Star Blockbuster");
+  // role-player upgrades cap firsts at one; salary dumps need a $5M+ net shed; multi-team needs every team active
+  const t2 = { teams: [{ abbr: "A", sends: [{ kind: "pick", round: 1 }, { kind: "pick", round: 1 }], receives: [{ kind: "player" }] }, { abbr: "B", sends: [{ kind: "player" }], receives: [] }] };
+  assert.equal(ARCHETYPES.role.check(t2).length, 1);
+  assert.equal(ARCHETYPES.dump.check(t2, { teams: [{ out: 12, inc: 3 }] }).length, 0);
+  assert.equal(ARCHETYPES.dump.check(t2, { teams: [{ out: 12, inc: 10 }] }).length, 1);
+  assert.match(ARCHETYPES.multi.check(t2)[0], /B doesn't/);
+});
+
+test("AI trades: partners follow the archetype (contenders, cap room, rumored suitors, 3–4 teams)", async () => {
+  const { pickPartners } = await import("../service/ai-trade.js");
+  const codes = new Set(["SAC", "OKC", "BOS", "UTA", "WAS", "DET"]);
+  const pay = { SAC: 170, OKC: 160, BOS: 195, UTA: 120, WAS: 125, DET: 150 };
+  const ctxOf = (c) => ({ payroll: pay[c], picks: [] });
+  const wins = new Map([["OKC", 0.85], ["BOS", 0.8], ["DET", 0.6], ["UTA", 0.2], ["WAS", 0.15]]);
+  const first = () => 0;
+  assert.deepEqual(pickPartners({ teamA: "SAC", archetype: "role", codes, ctxOf, wins, rand: first }), ["OKC"]);
+  assert.deepEqual(pickPartners({ teamA: "SAC", archetype: "dump", codes, ctxOf, wins, rand: first }), ["UTA"]);
+  assert.deepEqual(pickPartners({ teamA: "SAC", archetype: "dump", rumored: ["BOS"], codes, ctxOf, wins, rand: first }), ["BOS"]);
+  assert.deepEqual(pickPartners({ teamA: "SAC", archetype: "role", explicit: ["DET"], codes, ctxOf, wins }), ["DET"]);
+  assert.equal(pickPartners({ teamA: "SAC", archetype: "multi", codes, ctxOf, wins, size: 3 }).length, 2);
+  assert.equal(pickPartners({ teamA: "SAC", archetype: "multi", codes, ctxOf, wins, size: 4 }).length, 3);
+  assert.ok(!pickPartners({ teamA: "SAC", archetype: "multi", codes, ctxOf, wins, size: 4 }).includes("SAC"));
+  const ctx2 = (c) => ({ ...ctxOf(c), tier: c === "OKC" ? "apron2" : "over" });
+  assert.deepEqual(pickPartners({ teamA: "SAC", archetype: "role", codes, ctxOf: ctx2, wins, rand: first }), ["BOS"]);      // best record, but over the 2nd apron → skipped
+  assert.deepEqual(pickPartners({ teamA: "SAC", archetype: "role", explicit: ["OKC"], codes, ctxOf: ctx2, wins }), ["OKC"]); // unless the user picks them
+});
+
+test("AI trades: a summary naming a player who isn't in the deal is replaced by the deal itself", async () => {
+  const { checkedSummary } = await import("../service/ai-trade.js");
+  const ctx = [{ players: [{ name: "Naz Reid" }, { name: "Myles Turner" }] }, { players: [{ name: "Kyle Kuzma" }] }];
+  const v = { teams: [{ abbr: "CHA", sends: [{ kind: "player", name: "Naz Reid" }], receives: [{ kind: "player", name: "Kyle Kuzma" }] }, { abbr: "MIL", sends: [{ kind: "player", name: "Kyle Kuzma" }], receives: [{ kind: "player", name: "Naz Reid" }] }] };
+  assert.equal(checkedSummary("Charlotte adds Kyle Kuzma; Milwaukee gets Naz Reid.", ctx, v), "Charlotte adds Kyle Kuzma; Milwaukee gets Naz Reid.");
+  assert.equal(checkedSummary("Charlotte lands Myles Turner.", ctx, v), "CHA gets Kyle Kuzma; MIL gets Naz Reid.");
+});

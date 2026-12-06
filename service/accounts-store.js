@@ -164,6 +164,11 @@ export function createJsonStore(file) {
       for (const r of rows) by.set(r.id, { ...(by.get(r.id) || {}), ...r, fetchedAt: new Date().toISOString() });
       const cut = Date.now() - 30 * 864e5; db.rumors = [...by.values()].filter((r) => Date.parse(r.publishedAt) > cut); flush(); return rows.length;
     },
+    /** Remove the rumor rows filed under a player's OLD team (he has since been traded). pairs: [{ playerId, team }] */
+    async deleteRumors(pairs) {
+      await load(); const kill = new Set(pairs.map((x) => `${x.playerId}|${x.team}`)); const before = db.rumors.length;
+      db.rumors = db.rumors.filter((r) => !kill.has(`${r.playerId}|${r.team}`)); if (db.rumors.length !== before) flush(); return before - db.rumors.length;
+    },
     async listRumors({ days = 14, limit = 400 } = {}) {
       await load(); const cut = Date.now() - days * 864e5;
       return db.rumors.filter((r) => Date.parse(r.publishedAt) > cut).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, limit);
@@ -504,6 +509,11 @@ export async function createPgStore(url, { Pool } = {}) {
         ON CONFLICT (id) DO UPDATE SET fetched_at = now(), interested = EXCLUDED.interested`, [r.id, r.playerId, r.playerName, r.team, r.interested || [], r.headline, r.source, r.url, r.publishedAt]);
       await q("DELETE FROM trade_rumors WHERE published_at < now() - interval '30 days'");
       return rows.length;
+    },
+    async deleteRumors(pairs) {
+      let n = 0;
+      for (const x of pairs) n += (await q("DELETE FROM trade_rumors WHERE player_id = $1 AND team = $2", [String(x.playerId), String(x.team)])).rowCount || 0;
+      return n;
     },
     async listRumors({ days = 14, limit = 400 } = {}) {
       const { rows } = await q("SELECT * FROM trade_rumors WHERE published_at > now() - ($1 || ' days')::interval ORDER BY published_at DESC LIMIT $2", [String(days), limit]);

@@ -335,7 +335,7 @@ const parseYmd = (s) => new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6,
 
 function statusPill(g) {
   const s = g.status;
-  if (s.state === "in") return `<span class="pill live"><span class="pulse live"></span>${esc(s.shortDetail || `Q${s.period} ${s.clock}`)}</span>`;
+  if (s.state === "in") return `<span class="g-live"><span class="pill live"><span class="pulse live"></span>LIVE</span><span class="g-clock num">${esc(s.shortDetail || `Q${s.period} ${s.clock}`)}</span></span>`;
   if (s.state === "pre") return `<span class="pill">${esc(fmtTime(g.date) || s.shortDetail)}</span>`;
   return `<span class="pill">${esc(s.shortDetail || "Final")}</span>`;
 }
@@ -407,11 +407,13 @@ function gameCard(g) {
   // Top performer (live / final): the game's points leader, with every leader category he also tops
   const all = teams.flatMap((t) => t.leaders.map((l) => ({ ...l, team: t })));
   const star = all.filter((l) => /^pts$|points/i.test(l.category)).sort((a, b) => (parseFloat(b.value) || 0) - (parseFloat(a.value) || 0))[0];
-  const starLines = star ? all.filter((l) => l.athlete.id === star.athlete.id).map((l) => `<span><b class="num">${esc(l.value)}</b> ${esc(({ points: "PTS", rebounds: "REB", assists: "AST" })[String(l.category).toLowerCase()] || String(l.category).slice(0, 3).toUpperCase())}</span>`).join("") : "";
-  const hero = (live || final) && star ? `<div class="g-star">${avatar(star.athlete, { size: "4.4rem", color: star.team.color })}<div class="g-star-t"><b>${esc(star.athlete.shortName)}</b>${starLines}</div></div>` : "";
+  // Stat line: only real box-score categories (ESPN's "rating" leader is not a stat line), in PTS / REB / AST / STL / BLK order
+  const STAT = [[/^(pts|points)$/i, "PTS"], [/^(reb|rebounds)$/i, "REB"], [/^(ast|assists)$/i, "AST"], [/^(stl|steals)$/i, "STL"], [/^(blk|blocks)$/i, "BLK"]];
+  const starLines = star ? STAT.map(([re, lab]) => { const l = all.find((x) => x.athlete.id === star.athlete.id && re.test(String(x.category))); return l ? `<span class="gp-s"><b class="num">${esc(l.value)}</b> ${lab}</span>` : ""; }).filter(Boolean).join('<span class="gp-dot" aria-hidden="true">•</span>') : "";
+  const hero = (live || final) && star ? `<div class="g-perf">${avatar(star.athlete, { size: "2.5rem", color: star.team.color })}<span class="gp-who"><b>${esc(star.athlete.shortName)}</b><small>${esc(star.team.abbr)} · Top performer</small></span><span class="gp-line">${starLines}</span></div>` : "";
   return `<button class="game press${live ? " is-live" : ""}" type="button" data-game="${esc(g.id)}" aria-label="${esc(g.name)}, ${esc(g.status.shortDetail)}">
     <div class="g-top">${statusPill(g)}<span class="bc">${esc(g.broadcast || g.note)}</span></div>
-    <div class="g-main"><div class="g-rows">${teams.map(row).join("")}</div>${hero}</div>
+    <div class="g-main"><div class="g-rows">${teams.map(row).join("")}</div></div>${hero}
     ${!hero && teams.some((t) => t.leaders.length) ? `<div class="g-lead">${teams.map(lead).join("")}</div>` : ""}
     ${live ? `<div class="g-wp" data-wp="${esc(g.id)}" data-away="${esc(g.away?.abbr || "")}" data-home="${esc(g.home?.abbr || "")}" style="--ac:${esc(g.away?.color || "#888")};--hc:${esc(g.home?.color || "#888")}"></div>` : ""}
   </button>`;
