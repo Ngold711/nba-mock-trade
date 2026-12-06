@@ -223,3 +223,20 @@ export function mountShell({ active = "live" } = {}) {
   window.courtside = instance;          // handy for debugging and tests
   return instance;
 }
+
+/* Prefetch the other main tabs (HTML + their shared modules) and warm their first API calls once this page is idle,
+   so switching tabs is instant. Skipped on Save-Data / 2G. */
+const TAB_WARM = { "live.html": ["/api/scoreboard"], "gmlab.html": ["/api/rumor-preview", "/api/standings", "/api/2k27-ratings"], "archive.html": [], "arcade.html": ["/api/2k27-ratings", "/api/arcade/grid-preview"] };
+const MODULES = ["ui/shell.js", "ui/base.css", "ui/avatar.js", "ui/mascot.js", "ui/brand.js", "ui/previews.js", "ui/boot.js", "ui/boot-snapshot.js", "ui/myteam.js"];
+function prefetchTabs() {
+  const c = navigator.connection; if (c?.saveData || /2g/.test(c?.effectiveType || "")) return;
+  const here = location.pathname.split("/").pop() || "live.html", seen = new Set([...document.querySelectorAll('link[rel="prefetch"],link[rel="modulepreload"]')].map((l) => l.href));
+  const add = (rel, href) => { const u = new URL(href, location.href).href; if (seen.has(u)) return; seen.add(u); const l = document.createElement("link"); l.rel = rel; l.href = href; document.head.appendChild(l); };
+  for (const [, , href] of TABS) if (href !== here) add("prefetch", href);
+  for (const m of MODULES) add(m.endsWith(".js") ? "modulepreload" : "prefetch", m);
+  for (const [page, urls] of Object.entries(TAB_WARM)) if (page !== here) for (const u of urls) fetch(u, { priority: "low" }).then((r) => r.arrayBuffer()).catch(() => {});   // read the body so the socket is released
+}
+if (typeof window !== "undefined") {
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+  if (document.readyState === "complete") idle(prefetchTabs, { timeout: 3000 }); else addEventListener("load", () => idle(prefetchTabs, { timeout: 3000 }), { once: true });
+}

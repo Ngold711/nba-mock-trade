@@ -2,6 +2,7 @@
 // NBA data service: caches ESPN's public feeds and serves normalized JSON + the static UI.
 // Zero dependencies. Node 18+.   PORT=8787 node server.js
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize as normPath, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,9 +67,42 @@ async function resolveTeam(input) {
   return t ? t.id : null;
 }
 
+/* ---- Response cache: read-heavy GET endpoints are answered from memory (serialized + gzipped once) ----
+   RCACHE_RULES maps a path to a TTL. Only anonymous, cookie-independent GETs are listed. A route sets nothing;
+   the router marks the response (res.rcKey / res.rcTtl) and json() stores 200 responses. */
+const RCACHE = new Map();               // key → { at, ttl, body: Buffer, gz: Buffer|null }
+const SEC = 1000;
+const RCACHE_RULES = [
+  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
+  [/^\/api\/(standings|players|team-stats|sos|lineups|starters|positions|league|teams|coaches|starts)$/, 5 * 60 * SEC],
+  [/^\/api\/(injuries|news|transactions)$/, 2 * 60 * SEC],
+  [/^\/api\/(2k27-ratings|2k-ratings|alltime-positions|sneakers|front-offices)$/, 10 * 60 * SEC],
+  [/^\/api\/(trade-rumors|trending-trades|rumor-preview)$/, 2 * 60 * SEC],
+  [/^\/api\/(draft-prospects|ai-trade\/players|intel\/narrative)$/, 10 * 60 * SEC],
+  [/^\/api\/rosters\/\w+$/, 5 * 60 * SEC], [/^\/api\/(bio|career|honors)\/\d+$/, 30 * 60 * SEC],
+  [/^\/api\/arcade\/(grid-answers|leaderboard)$/, 60 * SEC], [/^\/api\/arcade\/players$/, 10 * 60 * SEC],
+];
+/** TTL for a GET, or 0. Random HoopGrids without a seed must stay random, so only daily/seeded grids are cached. */
+export function rcacheTtl(pathname, params) {
+  if (pathname === "/api/arcade/grid") return params.get("mode") === "random" && !params.get("seed") ? 0 : 5 * 60 * SEC;
+  for (const [re, ttl] of RCACHE_RULES) if (re.test(pathname)) return ttl;
+  return 0;
+}
+const acceptsGzip = (req) => /\bgzip\b/.test(String(req?.headers?.["accept-encoding"] || ""));
+function sendBody(res, status, type, buf, gz, extra = {}) {
+  const useGz = gz && acceptsGzip(res.req);
+  res.writeHead(status, { "content-type": type, "cache-control": "no-store", "access-control-allow-origin": "*", vary: "accept-encoding", ...(useGz ? { "content-encoding": "gzip" } : {}), ...extra });
+  res.end(res.req?.method === "HEAD" ? undefined : useGz ? gz : buf);
+}
+const gzipIfBig = (buf) => (buf.length > 1024 ? gzipSync(buf, { level: 6 }) : null);
 const json = (res, status, body) => {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" });
-  res.end(JSON.stringify(body));
+  const buf = Buffer.from(JSON.stringify(body));
+  const gz = gzipIfBig(buf);
+  if (status === 200 && res.rcKey && !res.getHeader("set-cookie")) {
+    RCACHE.set(res.rcKey, { at: Date.now(), ttl: res.rcTtl, body: buf, gz });
+    if (RCACHE.size > 2000) RCACHE.delete(RCACHE.keys().next().value);
+  }
+  sendBody(res, status, "application/json; charset=utf-8", buf, gz, res.rcKey ? { "x-cache": "MISS" } : {});
 };
 
 /** 2K27 ratings with each player's position from the shared resolver (official 2K position kept when the feed has one). */
@@ -685,40 +719,55 @@ async function geminiJson(prompt) {
   throw new Error("model-unavailable");
 }
 /** GET /api/rumor-preview → GM Lab card: a CBA-legal deal around the most-rumored player and an interested team (30-min cache). */
-let previewMemo = { at: 0, body: null };
-async function rumorPreviewRoute(req, res) {
-  if (!previewMemo.body || Date.now() - previewMemo.at > 30 * 60e3) {
-    const [league, stats, moves, d] = await Promise.all([store.get("league").then((r) => r.data), store.get("players").then((r) => r.data).catch(() => null), store.get("transactions").then((r) => r.data).catch(() => []), chatData()]);
-    const pickCfg = JSON.parse(await readFile(join(ROOT, "draft_picks_2027_2029.json"), "utf8"));
-    const ctxArgs = { league, book: d.book, stats, pickCfg, locks: tradeLocks(moves) };
-    const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
-    const count = new Map(); for (const r of rumors) count.set(r.playerId, (count.get(r.playerId) || 0) + 1);
-    const RUMORY = /\b(trade|rumou?rs?|deadline|interest(ed)?|pursu\w*|targets?|shopping|available|on the block|request\w*|suitors?|eye(s|ing)?|explor\w*|calls? on|market)\b/i;
-    const DONE = /\b(traded|acquired?|acquires|lands?|in the [\w\s.-]*trade|trade (grades|winners|reaction)|deal sends|completed)\b/i;   // finished deals aren't rumors
-    const ranked = [...new Map(rumors.filter((r) => RUMORY.test(r.headline) && !DONE.test(r.headline)).map((r) => [r.playerId, r])).values()].sort((x, y) => count.get(y.playerId) - count.get(x.playerId));
-    let body = null;
-    for (const r of ranked.slice(0, 12)) {
-      const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
-      for (const B of [...new Set(r.interested.filter((t) => t !== A && TEAM_CODES.has(t)))].slice(0, 3)) {
-        const out = rumorPreview({ a: teamContext(A, ctxArgs), b: teamContext(B, ctxArgs), focusId: r.playerId, cba: d.book.cba });
-        if (out) { body = { ...out, headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName }; break; }
-      }
-      if (body) break;
+async function buildTradePreview() {
+  const [league, stats, moves, d] = await Promise.all([store.get("league").then((r) => r.data), store.get("players").then((r) => r.data).catch(() => null), store.get("transactions").then((r) => r.data).catch(() => []), chatData()]);
+  const pickCfg = JSON.parse(await readFile(join(ROOT, "draft_picks_2027_2029.json"), "utf8"));
+  const ctxArgs = { league, book: d.book, stats, pickCfg, locks: tradeLocks(moves) };
+  const memo = new Map(), ctxOf = (c) => memo.get(c) || memo.set(c, teamContext(c, ctxArgs)).get(c);
+  const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
+  const count = new Map(); for (const r of rumors) count.set(r.playerId, (count.get(r.playerId) || 0) + 1);
+  const RUMORY = /\b(trade|rumou?rs?|deadline|interest(ed)?|pursu\w*|targets?|shopping|available|on the block|request\w*|suitors?|eye(s|ing)?|explor\w*|calls? on|market)\b/i;
+  const DONE = /\b(traded|acquired?|acquires|lands?|in the [\w\s.-]*trade|trade (grades|winners|reaction)|deal sends|completed)\b/i;   // finished deals aren't rumors
+  const ranked = [...new Map(rumors.filter((r) => RUMORY.test(r.headline) && !DONE.test(r.headline)).map((r) => [r.playerId, r])).values()].sort((x, y) => count.get(y.playerId) - count.get(x.playerId));
+  for (const r of ranked.slice(0, 12)) {
+    const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
+    for (const B of [...new Set(r.interested.filter((t) => t !== A && TEAM_CODES.has(t)))].slice(0, 3)) {
+      const out = rumorPreview({ a: ctxOf(A), b: ctxOf(B), focusId: r.playerId, cba: d.book.cba });
+      if (out) return { ...out, kind: "rumor", headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName };
     }
-    if (!body) {      // no suitor named in the reporting: partner = the teams with the most cap room (labeled as a Hooptrax pick)
-      const roomy = [...TEAM_CODES].map((c) => teamContext(c, ctxArgs)).sort((x, y) => x.payroll - y.payroll);
-      for (const r of ranked.slice(0, 6)) {
-        const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
-        for (const B of roomy.filter((c) => c.code !== A).slice(0, 4)) {
-          const out = rumorPreview({ a: teamContext(A, ctxArgs), b: B, focusId: r.playerId, cba: d.book.cba });
-          if (out) { body = { ...out, headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName, partnerNote: `${B.code} has the most cap room` }; break; }
-        }
-        if (body) break;
-      }
-    }
-    previewMemo = { at: Date.now(), body };
   }
-  res.setHeader("cache-control", "public, max-age=300");
+  const roomy = [...TEAM_CODES].map(ctxOf).sort((x, y) => x.payroll - y.payroll);
+  for (const r of ranked.slice(0, 6)) {   // no suitor named in the reporting: partner = the teams with the most cap room (labeled as a Hooptrax pick)
+    const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
+    for (const B of roomy.filter((c) => c.code !== A).slice(0, 4)) {
+      const out = rumorPreview({ a: ctxOf(A), b: B, focusId: r.playerId, cba: d.book.cba });
+      if (out) return { ...out, kind: "rumor", headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName, partnerNote: `${B.code} has the most cap room` };
+    }
+  }
+  return rosterTradePreview({ ctxOf, roomy, cba: d.book.cba });
+}
+/** No usable rumor (feeds still syncing): a real, CBA-validated 2-team deal built from today's rosters. The highest
+ *  payrolls move a $12–35M rotation player to one of the roomiest teams for salary-matched players. Labeled as such. */
+export function rosterTradePreview({ ctxOf, roomy, cba }) {
+  const spenders = [...roomy].reverse().slice(0, 10);
+  for (const A of spenders) {
+    for (const focus of A.players.filter((p) => !p.locked && p.salary >= 12 && p.salary <= 35 && !p.salaryEstimate).slice(0, 4)) {
+      for (const B of roomy.filter((c) => c.code !== A.code).slice(0, 6)) {
+        const out = rumorPreview({ a: ctxOf(A.code), b: B, focusId: focus.id, cba });
+        if (out) return { ...out, kind: "roster", headline: `${focus.name} to ${B.code}: a cap-legal deal from today's rosters`, source: "Hooptrax · CBA-checked", player: focus.name, partnerNote: `${A.code} sheds salary; ${B.code} has cap room` };
+      }
+    }
+  }
+  return null;
+}
+let previewMemo = { at: 0, body: null, p: null };
+function kickTradePreview() {
+  if (previewMemo.p || (previewMemo.body && Date.now() - previewMemo.at < 30 * 60e3)) return previewMemo.p;
+  return (previewMemo.p = buildTradePreview().then((body) => { previewMemo = { at: Date.now(), body: body || previewMemo.body, p: null }; })
+    .catch((e) => { log("[trade-preview]", e.message); previewMemo.p = null; }));
+}
+async function rumorPreviewRoute(req, res) {
+  const p = kickTradePreview(); if (!previewMemo.body) await p;     // stale-while-revalidate
   return json(res, 200, { data: previewMemo.body });
 }
 async function aiTradeRoute(req, res) {
@@ -1306,6 +1355,28 @@ async function gridFor(seed) {
   gridCache.set(seed, g); if (gridCache.size > 300) gridCache.delete(gridCache.keys().next().value);
   return g;
 }
+/** Arcade card preview: yesterday's daily grid (no spoilers for today) with one real valid answer per cell.
+ *  tag = that answer's real share of community picks; a cell nobody has picked shows "1/N" (one of N valid answers). */
+let gridPreviewMemo = { at: 0, body: null, p: null };
+async function buildGridPreview() {
+  const F = await loadFacts(), accounts = await acct();
+  const date = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), seed = dailySeed(date);
+  const g = await gridFor(seed), counts = await accounts.pickCounts(seed).catch(() => ({}));
+  const pctTxt = (x) => `${x < 10 ? x.toFixed(1).replace(/\.0$/, "") : Math.round(x)}%`;
+  const cells = g.rows.map((a, i) => g.cols.map((b, j) => {
+    const ids = gridAnswers(F.players, GRID_CAT[a.id], GRID_CAT[b.id]), c = counts[`${i}${j}`] || {}, total = Object.values(c).reduce((x, y) => x + y, 0);
+    const picked = ids.filter((id) => c[id]).map((id) => ({ id, pct: (c[id] / total) * 100 })).sort((x, y) => x.pct - y.pct);
+    const famous = ids.map((id) => F.byId.get(id)).filter((p) => p?.nba).sort((x, y) => (y.aw?.as || 0) - (x.aw?.as || 0) || y.g - x.g);
+    const pickP = picked.find((x) => F.byId.get(x.id)?.nba), p = pickP ? F.byId.get(pickP.id) : famous[0] || F.byId.get(ids[0]);
+    return p ? { name: p.n, ...head(p), tag: pickP ? pctTxt(pickP.pct) : `1/${ids.length}` } : null;
+  }));
+  const hdr = (c) => ({ label: c.label, team: c.team || null });
+  return { date, seed, rows: g.rows.map(hdr), cols: g.cols.map(hdr), cells };
+}
+function kickGridPreview() {
+  if (gridPreviewMemo.p || (gridPreviewMemo.body && Date.now() - gridPreviewMemo.at < 30 * 60e3)) return gridPreviewMemo.p;
+  return (gridPreviewMemo.p = buildGridPreview().then((body) => { gridPreviewMemo = { at: Date.now(), body, p: null }; }).catch((e) => { log("[grid-preview]", e.message); gridPreviewMemo.p = null; }));
+}
 const arcadeLimiter = createLimiter({ max: 400, windowMs: 10 * 60e3 });
 /* Zoom In: pools, crop focal points (fractions of the 1040x760 NBA.com headshot; the face sits in the top ~60%), signed tokens, image proxy */
 const ZOOM_STEPS = [4.5, 3.5, 2.6, 1.9, 1.3], ZOOM_POINTS = [500, 400, 300, 200, 100];
@@ -1382,6 +1453,10 @@ async function arcadeRoute(req, res, m, q) {
       if (!ok) return json(res, 200, { data: { ok: false, player: card(p) } });
       const r = await store.recordPick(seed, `${row}${col}`, p.id);
       return json(res, 200, { data: { ok: true, player: card(p), count: r.count, total: r.total, pct: Math.round((r.count / r.total) * 1000) / 10 } });
+    }
+    case "grid-preview": {
+      const p = kickGridPreview(); if (!gridPreviewMemo.body) await p;
+      return json(res, 200, { data: gridPreviewMemo.body });
     }
     case "grid-answers": {                                   // after the game: most-picked and rarest valid answers per cell
       const seed = String(q.get("seed") || ""); if (!/^(daily|rand):/.test(seed)) return json(res, 400, { error: "Unknown grid" });
@@ -1531,7 +1606,11 @@ const routes = [
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
-  [/^\/api\/health$/, (req, res) => json(res, 200, { ok: true, uptime: process.uptime(), cache: store.status() })],
+  [/^\/api\/health$/, async (req, res) => {
+    const t0 = Date.now(); let db = "none";
+    try { const a = await acct(); if (a.pool) { await a.pool.query("select 1"); db = "ok"; } else db = a.kind || "json"; } catch (e) { db = `error: ${e.message}`; }
+    return json(res, 200, { ok: true, uptime: process.uptime(), db, dbMs: Date.now() - t0, responseCache: RCACHE.size, cache: store.status() });
+  }],
   [/^\/api\/scoreboard$/, (req, res, m, q) => {
     const date = q.get("date");
     if (date && !/^\d{8}$/.test(date)) return json(res, 400, { error: "date must be YYYYMMDD" });
@@ -1571,7 +1650,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|kicks-run|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|kicks-run|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1604,6 +1683,12 @@ const routes = [
 ];
 
 const DENY = new Set(["package.json", "package-lock.json", "server.js"]);
+const STATIC = new Map();               // absolute path → { mtime, buf, gz, etag }
+/** Inline first-paint data per hub page. Values come from memos that are warmed at startup and refreshed in the background. */
+const BOOT_PAGES = {
+  "arcade.html": () => { kickGridPreview(); return { gridPreview: gridPreviewMemo.body }; },
+  "gmlab.html": () => { kickTradePreview(); return { tradePreview: previewMemo.body }; },
+};
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 async function serveStatic(req, res, pathname) {
   if (pathname === "/nba_history.json") {          // the browser gets the same live career boards as Ask Hooptrax
@@ -1623,15 +1708,40 @@ async function serveStatic(req, res, pathname) {
     res.writeHead(404); return res.end("Not found");
   }
   try {
-    if (!(await stat(file)).isFile()) throw new Error("not a file");
-    res.writeHead(200, { "content-type": file.endsWith("manifest.json") ? "application/manifest+json" : TYPES[extname(file)], "cache-control": "no-cache" });
-    res.end(await readFile(file));
+    const st = await stat(file); if (!st.isFile()) throw new Error("not a file");
+    let c = STATIC.get(file);
+    if (!c || c.mtime !== st.mtimeMs) {
+      const buf = await readFile(file), text = /^(text|application\/(json|manifest))/.test(TYPES[extname(file)]) || file.endsWith(".svg");
+      c = { mtime: st.mtimeMs, buf, gz: text ? gzipIfBig(buf) : null, etag: `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"` };
+      STATIC.set(file, c);
+    }
+    const type = file.endsWith("manifest.json") ? "application/manifest+json" : TYPES[extname(file)];
+    const name = file.slice(ROOT.length).replace(/^[\\/]/, "");
+    if (BOOT_PAGES[name]) {                                   // hub pages carry their first-paint data inline (no fetch before the cards draw)
+      const data = BOOT_PAGES[name](); const html = c.buf.toString("utf8").replace('<script id="boot-data" type="application/json">{}</script>',
+        `<script id="boot-data" type="application/json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`);
+      const buf = Buffer.from(html);
+      res.writeHead(200, { "content-type": type, "cache-control": "no-cache", vary: "accept-encoding", ...(acceptsGzip(req) ? { "content-encoding": "gzip" } : {}) });
+      return res.end(acceptsGzip(req) ? gzipSync(buf) : buf);
+    }
+    if (req.headers["if-none-match"] === c.etag) { res.writeHead(304, { etag: c.etag, "cache-control": "no-cache" }); return res.end(); }
+    const useGz = c.gz && acceptsGzip(req);
+    res.writeHead(200, { "content-type": type, "cache-control": "no-cache", etag: c.etag, vary: "accept-encoding", ...(useGz ? { "content-encoding": "gzip" } : {}) });
+    res.end(req.method === "HEAD" ? undefined : useGz ? c.gz : c.buf);
   } catch { res.writeHead(404); res.end("Not found"); }
 }
 
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method !== "GET" && req.method !== "HEAD" && !(req.method === "POST" && url.pathname.startsWith("/api/"))) { res.writeHead(405); return res.end(); }
+  if (req.method === "GET" && url.pathname.startsWith("/api/")) {
+    const ttl = rcacheTtl(url.pathname, url.searchParams);
+    if (ttl) {
+      const key = url.pathname + url.search, hit = RCACHE.get(key);
+      if (hit && Date.now() - hit.at < hit.ttl) return sendBody(res, 200, "application/json; charset=utf-8", hit.body, hit.gz, { "x-cache": "HIT" });
+      res.rcKey = key; res.rcTtl = ttl;
+    }
+  }
   for (const [re, handler] of routes) {
     const m = re.exec(url.pathname);
     if (m) return Promise.resolve().then(() => handler(req, res, m, url.searchParams)).catch((e) => {
@@ -1705,6 +1815,6 @@ export async function dailyRefresh() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // bind first (Render's health check sees the port right away), then start the background sync worker
-  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); });
+  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); setTimeout(() => { kickTradePreview(); kickGridPreview(); }, 4000); });
     const g = googleConfig(); log(g ? `[auth] Google sign-in on. Authorized redirect URI: ${g.redirect}` : "[auth] Google sign-in off (set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL)"); });
 }

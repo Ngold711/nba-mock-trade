@@ -62,18 +62,23 @@
     <a class="ax-tile ax-orange press" href="hilo.html"><span class="ax-prev" id="pvHilo"></span><span class="ax-k">Streak</span><b>Higher or Lower</b><small>2K27 ratings and stat lines.</small></a>
   </div>
 </main>
+<script id="boot-data" type="application/json">{}</script>
 <script src="data.js"></script>
 <script type="module">
 import { mountShell } from "./ui/shell.js";
 mountShell({ active: "arcade" });
 import { traxSvg } from "./ui/mascot.js";
+import { bootData, remember } from "./ui/boot.js";
+import { GRID_SNAPSHOT } from "./ui/boot-snapshot.js";
 import { wordlePreview, gridsPreview, zoomPreview, kicksPreview, whoPreview, deepPreview, tierPreview, hiloPreview, topPlayers } from "./ui/previews.js";
 const $id = (id) => document.getElementById(id);
 $id("axTrax").innerHTML = traxSvg("detective", { size: "6.5rem" });
 $id("axWordle").innerHTML = wordlePreview();
 $id("pvKicks").innerHTML = kicksPreview();
 $id("pvDeep").innerHTML = deepPreview();
-gridsPreview($id("pvGrids"));
+gridsPreview($id("pvGrids"), bootData("gridPreview", GRID_SNAPSHOT));
+$id("pvGrids").addEventListener("htx:preview", (e) => remember("gridPreview", e.detail));
+remember("gridPreview", bootData("gridPreview"));
 topPlayers().then((ps) => { zoomPreview($id("pvZoom"), ps); whoPreview($id("pvWho"), ps); tierPreview($id("pvTier"), ps); hiloPreview($id("pvHilo"), ps); });
 import("./ui/gauntlet.js").then((m) => m.renderGauntlet(document.getElementById("gauntlet"))).catch(() => {});
 try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `🔥 Streak ${s.streak || 0} · Best ${s.maxStreak || 0}`; } catch {}

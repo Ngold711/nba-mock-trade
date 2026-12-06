@@ -1742,3 +1742,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .ax-tall .ax-prev { align-self: center; margin: 0.9rem 0 0.4rem; }
 .ax-tall .pg-c { aspect-ratio: 0.8; } .ax-tall .pg-h:not(:nth-child(-n+4)) { aspect-ratio: auto; }
 .pg-c b { font-size: 0.46rem; letter-spacing: -0.02em; }
+
+/* Round 35: tall HoopGrids card is a flex column; the preview container takes the remaining height and sits at the bottom */
+.ax-tile.ax-tall { display: flex; flex-direction: column; }
+.ax-tall .ax-prev { order: 9; flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-end; align-self: stretch; margin: 0.8rem 0 0; padding: 0; min-height: 13rem; }
+.ax-tall .pv-grid { width: 100%; }
+.ax-tall .pg-c { aspect-ratio: 0.72; } .ax-tall .pg-face { width: 84%; height: auto; aspect-ratio: 1; }

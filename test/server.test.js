@@ -88,3 +88,26 @@ test("validation and static safety", async () => {
   assert.match(html, /og:image" content="https:\/\/nba-mock-trade.onrender.com\/public\/og-image.png"/);
   assert.equal((await fetch(base + "/public/logo.svg")).status, 200);
 });
+
+test("response cache: read-heavy GETs are memoized and gzipped; random grids and user routes are not", async () => {
+  const { rcacheTtl } = await import("../server.js");
+  const P = (s) => new URLSearchParams(s);
+  assert.equal(rcacheTtl("/api/scoreboard", P("")), 30000);
+  assert.equal(rcacheTtl("/api/standings", P("")), 300000);
+  assert.equal(rcacheTtl("/api/arcade/grid", P("mode=random")), 0, "an unseeded random grid must stay random");
+  assert.ok(rcacheTtl("/api/arcade/grid", P("mode=daily")) > 0);
+  for (const p of ["/api/me", "/api/auth/me", "/api/feed", "/api/arcade/history", "/api/ai-trade"]) assert.equal(rcacheTtl(p, P("")), 0, p);
+  const a = await fetch(base + "/api/standings"), b = await fetch(base + "/api/standings", { headers: { "accept-encoding": "gzip" } });
+  assert.equal(a.status, 200); assert.equal(b.headers.get("x-cache"), "HIT");
+  assert.deepEqual(await b.json(), await a.json());
+});
+
+test("hub pages inline first-paint data; health pings the store", async () => {
+  for (const [page, key] of [["arcade.html", "gridPreview"], ["gmlab.html", "tradePreview"]]) {
+    const html = await (await fetch(`${base}/${page}`)).text();
+    const m = /<script id="boot-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
+    assert.ok(m, page); assert.ok(key in JSON.parse(m[1]), `${page} carries ${key}`);
+  }
+  const h = await getJson("/api/health");
+  assert.equal(h.status, 200); assert.ok(h.body.db); assert.ok(typeof h.body.dbMs === "number");
+});

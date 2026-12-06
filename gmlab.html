@@ -65,6 +65,7 @@
     <span class="peek" id="peek" aria-hidden="true"></span>
   </a>
 </main>
+<script id="boot-data" type="application/json">{}</script>
 <script src="data.js"></script>
 <script type="module">
 import { mountShell } from "./ui/shell.js";
@@ -74,6 +75,8 @@ import { traxSvg } from "./ui/mascot.js";
 import { emblemSvg } from "./ui/brand.js";
 import { TEAMS } from "./ui/myteam.js";
 import { lotteryRows, lineupPreview } from "./ui/previews.js";
+import { bootData, remember } from "./ui/boot.js";
+import { TRADE_SNAPSHOT } from "./ui/boot-snapshot.js";
 mountShell({ active: "gmlab" });
 const $ = (id) => document.getElementById(id);
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
@@ -84,18 +87,25 @@ const money = (m) => `${m >= 0 ? "+" : "−"}$${Math.abs(m).toFixed(1)}M`;
 document.querySelector(".pp-mark").innerHTML = emblemSvg({ cls: "pp-emblem" });
 $("peek").innerHTML = traxSvg("coach", { size: "6.2rem" });
 
-// Trade Machine: live rumor preview (real rosters, real headshots, salaries CBA-checked on the server)
-fetch("/api/rumor-preview").then((r) => r.json()).then(({ data: d }) => {
+// Trade Machine: 2-team CBA-checked preview. Paints immediately (server-inlined → cached → bundled snapshot), then
+// refreshes from /api/rumor-preview (latest rumor deal, else a pre-validated deal from today's rosters). Never empty.
+function paintTrade(d) {
+  if (!d?.teams?.length) return;
   const box = $("tmPreview").querySelector(".tm-body");
-  if (!d) { box.innerHTML = `<p class="tm-empty">No live rumor builds a cap-legal deal right now. <a href="index.html">Open the Trade Machine</a></p>`; return; }
+  $("tmPreview").querySelector(".tm-tab").textContent = d.kind === "roster" ? "2026–27 Cap-Legal Trade Preview" : "2026–27 Trade Rumor Preview";
   const side = (t) => `<div class="tm-side"><div class="tm-team">${img(logo(t.abbr), "tm-logo")}<span><b>${esc(TEAMS[t.abbr] || t.abbr)}</b><small>Receives</small></span></div>
     ${t.receives.map((x) => x.kind === "player"
       ? `<div class="tm-asset">${avatar({ name: x.name, headshotSmall: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${x.id}.png&w=96&h=70&cb=1` }, { size: "1.9rem" })}<span>${esc(x.name)} <small>(${esc(x.pos || "")})</small>${x.salary ? `<em class="tm-sal num">$${Number(x.salary).toFixed(1)}M</em>` : ""}</span></div>`
       : `<div class="tm-asset pick">${img(logo((/\((\w+)\)/.exec(x.label) || [])[1] || t.abbr), "tm-pl")}<span>${esc(x.label)}</span></div>`).join("")}</div>`;
+  const src = d.kind === "roster" ? `Hooptrax pick from today's rosters (no live rumor yet)${d.partnerNote ? ` · ${esc(d.partnerNote)}` : ""}`
+    : `Rumor: ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.headline)}</a>` : esc(d.headline)} · ${esc(d.source || "")}${d.partnerNote ? ` · Partner is a Hooptrax pick (${esc(d.partnerNote)})` : ""}`;
   box.innerHTML = `<div class="tm-sides">${side(d.teams[0])}<span class="tm-swap" aria-hidden="true">⇄</span>${side(d.teams[1])}</div>
     <div class="tm-foot"><span class="tm-legal"><i>✓</i> CAP LEGAL</span>${d.teams.map((t) => `<span class="num">${esc(t.abbr)}: ${money(t.net)}</span>`).join("")}<a class="tm-run" href="${esc(d.link)}">Run Trade ›</a></div>
-    <p class="tm-src">Rumor: ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.headline)}</a>` : esc(d.headline)} · ${esc(d.source || "")}${d.partnerNote ? ` · Partner is a Hooptrax pick (${esc(d.partnerNote)})` : ""}</p>`;
-}).catch(() => { $("tmPreview").querySelector(".tm-body").innerHTML = `<p class="tm-empty"><a href="index.html">Open the Trade Machine</a></p>`; });
+    <p class="tm-src">${src}</p>`;
+}
+const bootTrade = bootData("tradePreview", TRADE_SNAPSHOT);
+paintTrade(bootTrade); remember("tradePreview", bootData("tradePreview"));
+fetch("/api/rumor-preview").then((r) => r.json()).then(({ data: d }) => { if (d?.teams) { paintTrade(d); remember("tradePreview", d); } }).catch(() => {});
 
 // Lottery: the No. 1 lottery seed from live standings and its odds at the first pick (3-2-1 format)
 fetch("/api/standings").then((r) => r.json()).then(({ data }) => {

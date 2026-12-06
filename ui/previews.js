@@ -32,40 +32,40 @@ const SHORT = { "5+ Seasons with One Team": "5+ yrs 1 team", "10+ Seasons with O
   "Most Improved Player": "MIP", "Finals MVP": "FMVP", "#1 Overall Pick": "#1 Pick", "Top-5 Draft Pick": "Top-5 Pick", "Lottery Pick (Top 14, 1985+)": "Lottery", "2nd Round Pick": "2nd Rd" };
 const shortLabel = (l) => SHORT[l] || String(l).replace(/^Played in the /, "");
 const etDate = (offsetDays = 0) => new Date(Date.now() + offsetDays * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const gridFace = (pl) => mini({ id: pl?.nba || pl?.espn, name: pl?.name, headshotSmall: pl?.nba ? `https://cdn.nba.com/headshots/nba/latest/260x190/${pl.nba}.png` : pl?.espn ? headUrl(pl.espn) : null }, "pg-face");
+const gridFace = (pl) => {          // ESPN photo first, NBA.com photo if ESPN has none, initials if neither loads
+  const urls = [pl?.espn && headUrl(pl.espn), pl?.nba && `https://cdn.nba.com/headshots/nba/latest/260x190/${pl.nba}.png`].filter(Boolean);
+  const img = urls.length ? `<img src="${esc(urls[0])}" ${urls[1] ? `data-alt="${esc(urls[1])}" ` : ""}alt="" loading="lazy" referrerpolicy="no-referrer" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.removeAttribute('data-alt')}else this.remove()">` : "";
+  return `<span class="pg-face" style="--tc:#1B4332"><i>${esc(initials(pl?.name))}</i>${img}</span>`;
+};
 const pctText = (x) => `${x < 10 ? x.toFixed(1).replace(/\.0$/, "") : Math.round(x)}%`;
 
 /**
- * HoopGrids card: a solved 3×3 grid. If the viewer has solved cells in today's daily, show those (their own picks).
- * Otherwise show YESTERDAY's daily grid (no spoilers for today), each cell solved with a real valid answer and its real
- * share of community picks. A cell nobody has picked yet shows "1/N" (one of N valid answers) instead of a made-up percentage.
+ * HoopGrids card: a solved 3×3 grid, drawn synchronously on mount (never waits on the network):
+ * server-inlined preview → last cached → bundled snapshot. Then, in the background: the viewer's own solved cells for
+ * today (if any) or the fresh server preview (yesterday's daily: real answers and real share of community picks; "1/N"
+ * = one of N valid answers when nobody has picked that cell yet).
  */
-export async function gridsPreview(el) {
-  const get = (u) => fetch(u).then((r) => r.json()).then((j) => j.data).catch(() => null);
-  const today = await get("/api/arcade/grid?mode=daily");
-  let st = null; try { st = today && JSON.parse(localStorage.getItem(`grids:state:${today.seed}`) || "null"); } catch {}
-  const mine = st && Object.keys(st.cells || {}).length;
-  let g = today, cells, caption;
-  if (mine) {
-    cells = (i, j) => { const c = st.cells[`${i}${j}`]; return c ? { pl: c.player, tag: c.pct != null ? pctText(c.pct) : "" } : null; };
-    caption = `Today · ${mine}/9 solved`;
-  } else {
-    const date = etDate(-1);
-    const [yg, ya] = await Promise.all([get(`/api/arcade/grid?mode=daily&date=${date}`), get(`/api/arcade/grid-answers?seed=daily:${date}`)]);
-    if (!yg || !ya) { el.innerHTML = ""; return; }
-    g = yg;
-    cells = (i, j) => {
-      const c = ya.cells?.[i]?.[j]; if (!c) return null;
-      const picked = (c.popular || []).filter((x) => x.pct > 0).sort((x, y) => x.pct - y.pct);   // rarest answer someone actually picked
-      const pl = picked[0] || c.rarest?.[0] || c.popular?.[0]; if (!pl) return null;
-      return { pl, tag: picked[0] ? pctText(picked[0].pct) : `1/${c.total}` };
-    };
-    caption = "Yesterday's grid · real picks";
-  }
-  const head = (c) => `<span class="pg-h">${c.team ? logo(c.team, "pg-logo") : `<small>${esc(shortLabel(c.label))}</small>`}</span>`;
-  const cell = (i, j) => { const c = cells(i, j); return c ? `<span class="pg-c solved">${gridFace(c.pl)}${c.tag ? `<b class="num">${esc(c.tag)}</b>` : ""}</span>` : `<span class="pg-c"></span>`; };
-  el.innerHTML = `<div class="pv-grid" aria-hidden="true"><span class="pg-h corner">🏀</span>${g.cols.map(head).join("")}
-    ${g.rows.map((r, i) => `${head(r)}${[0, 1, 2].map((j) => cell(i, j)).join("")}`).join("")}</div><small class="pg-cap">${esc(caption)}</small>`;
+export function gridsPreview(el, initial) {
+  const paint = (g, caption) => {
+    const head = (c) => `<span class="pg-h">${c.team ? logo(c.team, "pg-logo") : `<small>${esc(shortLabel(c.label))}</small>`}</span>`;
+    const cell = (c) => (c ? `<span class="pg-c solved">${gridFace(c)}${c.tag ? `<b class="num">${esc(c.tag)}</b>` : ""}</span>` : `<span class="pg-c"></span>`);
+    el.innerHTML = `<div class="pv-grid" aria-hidden="true"><span class="pg-h corner">🏀</span>${g.cols.map(head).join("")}
+      ${g.rows.map((r, i) => `${head(r)}${[0, 1, 2].map((j) => cell(g.cells?.[i]?.[j])).join("")}`).join("")}</div><small class="pg-cap">${esc(caption)}</small>`;
+  };
+  const yCap = (g) => `${g.date ? new Date(`${g.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Recent"} grid · real answers`;
+  if (initial?.rows) paint(initial, yCap(initial));
+  (async () => {
+    const get = (u) => fetch(u).then((r) => r.json()).then((j) => j.data).catch(() => null);
+    const today = await get("/api/arcade/grid?mode=daily");
+    let st = null; try { st = today && JSON.parse(localStorage.getItem(`grids:state:${today.seed}`) || "null"); } catch {}
+    const mine = st && Object.keys(st.cells || {}).length;
+    if (mine) {
+      const cells = today.rows.map((r, i) => today.cols.map((c, j) => { const x = st.cells[`${i}${j}`]; return x ? { name: x.player?.name, nba: x.player?.nba, espn: x.player?.espn, tag: x.pct != null ? pctText(x.pct) : "" } : null; }));
+      return paint({ rows: today.rows, cols: today.cols, cells }, `Today · ${mine}/9 solved`);
+    }
+    const fresh = await get("/api/arcade/grid-preview");
+    if (fresh?.rows) { paint(fresh, yCap(fresh)); el.dispatchEvent(new CustomEvent("htx:preview", { detail: fresh })); }
+  })();
 }
 
 export function zoomPreview(el, players) {

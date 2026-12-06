@@ -353,7 +353,8 @@ export async function createPgStore(url, { Pool } = {}) {
   const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(url) || /sslmode=disable/.test(url);
   // Supabase / Neon require TLS; their poolers use certificates Node can't always chain, so verify-less TLS
   // unless the URL asks for sslmode=verify-full.
-  const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000, ssl: local ? false : /verify-full/.test(url) ? { rejectUnauthorized: true } : { rejectUnauthorized: false } });
+  const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 30000, keepAlive: true, connectionTimeoutMillis: 10000, ssl: local ? false : /verify-full/.test(url) ? { rejectUnauthorized: true } : { rejectUnauthorized: false } });
+  pool.on("error", () => {});   // an idle client dropped by the DB is replaced on the next query; never crash the process
   const q = (text, params) => pool.query(text, params);
   const taken = (e) => { if (e.code === "23505") throw new TakenError(/email/.test(e.constraint || "") ? "email" : "username"); throw e; };
   return {
