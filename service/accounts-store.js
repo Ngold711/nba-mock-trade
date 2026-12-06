@@ -63,7 +63,7 @@ export function createJsonStore(file) {
     },
     async deleteThread(id, userId) { await load(); const n = db.threads.length; db.threads = db.threads.filter((x) => !(x.id === id && x.userId === userId)); if (n !== db.threads.length) flush(); return n !== db.threads.length; },
     async clearThreads(userId) { await load(); const n = db.threads.length; db.threads = db.threads.filter((x) => x.userId !== userId); flush(); return n - db.threads.length; },
-    /* ---- Arcade: global pick counts (grid cells / Deep Bench prompts) and per-user game history ---- */
+    /* ---- Arcade: global pick counts (grid cells / NBA Niche prompts) and per-user game history ---- */
     async recordPick(seed, cell, playerId) {
       await load(); const k = `${seed}|${cell}`; const c = (db.picks[k] ||= {}); c[playerId] = (c[playerId] || 0) + 1; flush();
       return { count: c[playerId], total: Object.values(c).reduce((a, b) => a + b, 0) };

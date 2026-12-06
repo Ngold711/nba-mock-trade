@@ -36,7 +36,7 @@ test("HoopGrids: every cell has several answers, guesses are checked server-side
   assert.equal(checkReverse(P, rv, [...rv.answer.rows].reverse(), rv.answer.cols).ok, false);
 });
 
-test("Deep Bench: 7 prompts, each with a 100-point Hidden Gem, tiers from fame, no repeats", () => {
+test("NBA Niche: 7 prompts, each with a 100-point Hidden Gem, tiers from fame, no repeats", () => {
   const run = makeRun(P, "daily:2026-12-05");
   assert.equal(run.length, 7);
   for (const q of run) { const g = graded(P, promptFromKey(q.key)); assert.ok(g.some((a) => a.points === 100), q.text); assert.ok(g.length >= 6); }

@@ -977,3 +977,9 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
 ## Round 33b: live URL
 
 - Until a custom domain exists, every absolute link (canonical, `og:url`, `og:image`, share text, watermark link, Google OAuth default `APP_URL`, feed user agent) points at `https://nba-mock-trade.onrender.com`. Watermarks read "Hooptrax".
+
+## Round 34: HoopGrids grid preview, Who He Play For? card, NBA Niche
+
+- **HoopGrids card:** a solved 3×3 grid with real logos / category headers. Shows the viewer's own solved cells for today; otherwise yesterday's daily grid (no spoilers), each cell filled with a real valid answer and its real share of community picks. A cell nobody picked yet shows `1/N` (one of N valid answers) instead of an invented percentage.
+- **Who He Play For? card:** a desaturated real headshot with the jersey masked, a 10s badge and three team-guess pills (none marked as the answer).
+- **NBA Niche:** "Shot Clock: Deep Bench" is renamed NBA Niche on the Arcade card, game header, Daily Gauntlet, profile badges, saved posts and share text. The 80-point rarity tier is now "Deep Cut". Mechanics are unchanged (7 rounds, 25-second clock, 100-point Hidden Gem). The page URL (`deepbench.html`) and the `deepbench` game id stay, so existing leaderboards, history and links keep working.

@@ -1,9 +1,9 @@
-// "Shot Clock: Deep Bench": 7 rounds, a 25-second clock, 10–100 points per round for the rarest valid answer.
+// "NBA Niche" (formerly Shot Clock: Deep Bench): 7 rounds, a 25-second clock, 10–100 points per round for the rarest valid answer.
 // Pure: player facts (player_facts.json rows) in, prompts and scores out. A prompt is fully described by its key
 // (e.g. "tppg:PHX:1990:2026:20"), so the server can re-check any answer from the key alone.
 import { rng } from "./grid.js";
 
-export const TIERS = [["Common", 10], ["Familiar", 25], ["Uncommon", 40], ["Rare", 60], ["Deep Bench", 80], ["Hidden Gem", 100]];
+export const TIERS = [["Common", 10], ["Familiar", 25], ["Uncommon", 40], ["Rare", 60], ["Deep Cut", 80], ["Hidden Gem", 100]];
 const TEAMS = { ATL: "Hawks", BOS: "Celtics", BKN: "Nets", CHA: "Hornets", CHI: "Bulls", CLE: "Cavaliers", DAL: "Mavericks", DEN: "Nuggets", DET: "Pistons", GSW: "Warriors",
   HOU: "Rockets", IND: "Pacers", LAC: "Clippers", LAL: "Lakers", MEM: "Grizzlies", MIA: "Heat", MIL: "Bucks", MIN: "Timberwolves", NOP: "Pelicans", NYK: "Knicks",
   OKC: "Thunder", ORL: "Magic", PHI: "76ers", PHX: "Suns", POR: "Trail Blazers", SAC: "Kings", SAS: "Spurs", TOR: "Raptors", UTA: "Jazz", WAS: "Wizards" };

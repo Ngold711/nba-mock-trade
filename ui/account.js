@@ -61,7 +61,7 @@ export function itemBody(it, { full = false } = {}) {
     return `<div class="it-trade"><ul class="it-lines">${lines}</ul>${p.verdict?.head ? `<span class="it-verdict ${esc(p.verdict.kind || "")}">${esc(p.verdict.head)}</span>` : ""}</div>`;
   }
   if (it.type === "arcade") {
-    const G = { grid: "HoopGrids", "grid-reverse": "HoopGrids · Reverse", deepbench: "Shot Clock: Deep Bench" };
+    const G = { grid: "HoopGrids", "grid-reverse": "HoopGrids · Reverse", deepbench: "NBA Niche" };
     return `<div class="it-arcade"><span class="it-sub">${esc(G[p.game] || "Arcade")} · ${esc(p.label || "")}</span><b class="it-score num">${esc(String(p.scoreText || p.score))}</b>
       <pre class="it-lines">${(p.lines || []).map(esc).join("\n")}</pre></div>`;
   }

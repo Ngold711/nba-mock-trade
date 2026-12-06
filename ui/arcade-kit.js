@@ -1,4 +1,4 @@
-// Shared pieces for the trivia games (HoopGrids, Deep Bench): player faces (official NBA.com headshot → ESPN →
+// Shared pieces for the trivia games (HoopGrids, NBA Niche): player faces (official NBA.com headshot → ESPN →
 // team-colored monogram), a fast predictive player search, team logos, and zero-repeat "seen" tracking.
 import { esc } from "./avatar.js";
 

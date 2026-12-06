@@ -1719,3 +1719,26 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .ax-tile { min-width: 0; } .ax-tile > * { min-width: 0; max-width: 100%; }
 .pv-deep { overflow: hidden; } .pd-gem { white-space: normal; }
 .lot-card2:has(.pv-lot) .odds-badge { display: none; }
+
+/* Round 34: HoopGrids tall card fills with the solved grid; Who He Play For? masked card */
+.ax-tall { align-content: stretch; grid-template-rows: auto auto auto 1fr; }
+.ax-tall .ax-prev { order: 9; margin: 0.7rem 0 0; padding: 0; align-self: end; }
+.ax-tall .pv-grid { max-width: none; gap: 0.25rem; }
+.pg-h { min-width: 0; } .pg-h small { font-size: 0.48rem; letter-spacing: -0.01em; word-break: break-word; }
+.pg-h.corner { font-size: 0.85rem; }
+.pg-c b { font-size: 0.5rem; padding: 0.05rem 0; line-height: 1.2; white-space: nowrap; }
+.pg-c.solved { background: linear-gradient(180deg, #24604A, #1B4332); } .pg-face { width: 78%; height: 78%; margin-bottom: 0.4rem; border-radius: 50%; }
+.pg-cap { display: block; margin-top: 0.35rem; font-size: 0.55rem !important; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #C14F1C; opacity: 1 !important; }
+.pv-who { display: flex; align-items: center; gap: 0.5rem; height: auto; }
+.pwh-card { position: relative; width: 3.9rem; height: 4.3rem; flex: none; border-radius: 0.6rem; overflow: hidden; background: #0F2A20; box-shadow: inset 0 0 0 2px rgba(246,243,235,.3); }
+.pwh-photo { position: absolute; inset: 0; background-size: 160%; background-position: 50% 12%; background-repeat: no-repeat; filter: grayscale(1) contrast(1.05) brightness(.9); }
+.pwh-jersey { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: repeating-linear-gradient(-45deg, #132238 0 5px, #1B2E48 5px 10px); box-shadow: 0 -2px 0 #D95D24; }
+.pwh-jersey::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 0.9rem; color: rgba(246,243,235,.85); }
+.pwh-card .pwh-clock { position: absolute; top: 0.2rem; right: 0.2rem; width: auto; height: auto; padding: 0.05rem 0.3rem; border-radius: 99px; background: #D95D24; }
+.pwh-card .pwh-clock b { font-size: 0.6rem !important; color: #fff; }
+.pwh-pills { display: grid; gap: 0.2rem; min-width: 0; }
+.pwh-pills i { display: flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.45rem 0.12rem 0.15rem; border-radius: 99px; background: rgba(246,243,235,.14); box-shadow: inset 0 0 0 1px rgba(246,243,235,.22); font-style: normal; font-size: 0.6rem; font-weight: 800; color: #F6F3EB; }
+.pwh-logo { width: 0.95rem; height: 0.95rem; object-fit: contain; background: #F6F3EB; border-radius: 50%; padding: 1px; }
+.ax-tall .ax-prev { align-self: center; margin: 0.9rem 0 0.4rem; }
+.ax-tall .pg-c { aspect-ratio: 0.8; } .ax-tall .pg-h:not(:nth-child(-n+4)) { aspect-ratio: auto; }
+.pg-c b { font-size: 0.46rem; letter-spacing: -0.02em; }

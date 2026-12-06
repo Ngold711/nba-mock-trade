@@ -983,7 +983,7 @@ async function commentsRoute(req, res, m, q) {
   const parentId = body.parentId && /^[A-Za-z0-9_-]{6,24}$/.test(body.parentId) ? body.parentId : null;
   return json(res, 201, { data: { comment: await store.addComment({ target, parentId, userId: user.id, username: user.username, body: c.text }) } });
 }
-/** Public profile: handle, display name, favorite team, avatar and arcade badges (best HoopGrids / Deep Bench, daily streak). */
+/** Public profile: handle, display name, favorite team, avatar and arcade badges (best HoopGrids / NBA Niche, daily streak). */
 async function userProfileRoute(req, res, m) {
   noStore(res);
   const store = await acct();
@@ -1286,7 +1286,7 @@ async function playerFullRoute(req, res, m) {
   return json(res, 200, { data: profile });
 }
 
-/* ---------------- Arcade trivia: HoopGrids + Shot Clock: Deep Bench (player_facts.json, mirrored to Postgres) ---------------- */
+/* ---------------- Arcade trivia: HoopGrids + NBA Niche (player_facts.json, mirrored to Postgres) ---------------- */
 import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 import { makeRun, promptFromKey, graded, CHAPTERS, TIERS as DB_TIERS } from "./service/deepbench.js";
 let factsP = null;

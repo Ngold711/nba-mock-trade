@@ -98,7 +98,7 @@ export function startFeed(el) {
       fetch(`/api/users/${encodeURIComponent(u.dataset.user)}`).then((r) => r.json()).then((j) => {
         const d = j.data; if (!d) return;
         box.innerHTML = `${d.user.favoriteTeam ? `<span class="bdg">${logoImg(d.user.favoriteTeam, "1rem")} ${esc(d.user.favoriteTeam)} fan</span>` : ""}${d.user.displayName ? `<span class="bdg">${esc(d.user.displayName)}</span>` : ""}
-          <span class="bdg">🔥 ${d.badges.dailyStreak}-day arcade streak</span>${d.badges.bestGrid != null ? `<span class="bdg">HoopGrids best ${d.badges.bestGrid}</span>` : ""}${d.badges.bestDeepBench != null ? `<span class="bdg">Deep Bench best ${d.badges.bestDeepBench}/700</span>` : ""}`;
+          <span class="bdg">🔥 ${d.badges.dailyStreak}-day arcade streak</span>${d.badges.bestGrid != null ? `<span class="bdg">HoopGrids best ${d.badges.bestGrid}</span>` : ""}${d.badges.bestDeepBench != null ? `<span class="bdg">NBA Niche best ${d.badges.bestDeepBench}/700</span>` : ""}`;
         box.hidden = false;
       }).catch(() => {});
     }

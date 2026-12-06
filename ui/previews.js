@@ -25,14 +25,47 @@ export function wordlePreview() {
     ${rows.map((r, i) => `<div class="pw-row">${r.map((c) => `<i class="pw-${c[0]}${i === 2 ? " q" : ""}">${i === 2 ? "?" : c[1] || ""}</i>`).join("")}</div>`).join("")}</div>`;
 }
 
+const SHORT = { "5+ Seasons with One Team": "5+ yrs 1 team", "10+ Seasons with One Team": "10+ yrs 1 team", "Played for 5+ Franchises": "5+ teams", "Only 1 Franchise (Career)": "1 franchise",
+  "Active in 2026–27": "Active", "< 500 Career Games": "<500 GP", "1,000+ Career Games": "1K GP", "20,000+ Career Points": "20K PTS", "10,000+ Career Rebounds": "10K REB", "5,000+ Career Assists": "5K AST",
+  "2,000+ Career 3PM": "2K 3PM", "20+ PPG Season": "20 PPG", "25+ PPG Season": "25 PPG", "10+ RPG Season": "10 RPG", "10+ APG Season": "10 APG", "2+ BPG Season": "2 BPG", "2+ SPG Season": "2 SPG",
+  "50/40/90 Club": "50/40/90", "40%+ Career 3P% (500+ 3PA)": "40% 3P", "NBA Champion": "Champ", "Defensive Player of the Year": "DPOY", "Rookie of the Year": "ROY", "Sixth Man of the Year": "6MOY",
+  "Most Improved Player": "MIP", "Finals MVP": "FMVP", "#1 Overall Pick": "#1 Pick", "Top-5 Draft Pick": "Top-5 Pick", "Lottery Pick (Top 14, 1985+)": "Lottery", "2nd Round Pick": "2nd Rd" };
+const shortLabel = (l) => SHORT[l] || String(l).replace(/^Played in the /, "");
+const etDate = (offsetDays = 0) => new Date(Date.now() + offsetDays * 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const gridFace = (pl) => mini({ id: pl?.nba || pl?.espn, name: pl?.name, headshotSmall: pl?.nba ? `https://cdn.nba.com/headshots/nba/latest/260x190/${pl.nba}.png` : pl?.espn ? headUrl(pl.espn) : null }, "pg-face");
+const pctText = (x) => `${x < 10 ? x.toFixed(1).replace(/\.0$/, "") : Math.round(x)}%`;
+
+/**
+ * HoopGrids card: a solved 3×3 grid. If the viewer has solved cells in today's daily, show those (their own picks).
+ * Otherwise show YESTERDAY's daily grid (no spoilers for today), each cell solved with a real valid answer and its real
+ * share of community picks. A cell nobody has picked yet shows "1/N" (one of N valid answers) instead of a made-up percentage.
+ */
 export async function gridsPreview(el) {
-  const g = (await fetch("/api/arcade/grid?mode=daily").then((r) => r.json()).catch(() => null))?.data;
-  if (!g) { el.innerHTML = ""; return; }
-  let st = null; try { st = JSON.parse(localStorage.getItem(`grids:state:${g.seed}`) || "null"); } catch {}
-  const head = (c) => `<span class="pg-h">${c.team ? logo(c.team, "pg-logo") : `<small>${esc(c.label.split(/[\s(]/)[0])}</small>`}</span>`;
-  const cell = (i, j) => { const c = st?.cells?.[`${i}${j}`]; return c ? `<span class="pg-c solved">${mini({ id: c.player?.nba || c.player?.espn, name: c.player?.name, headshotSmall: c.player?.nba ? `https://cdn.nba.com/headshots/nba/latest/260x190/${c.player.nba}.png` : c.player?.espn ? headUrl(c.player.espn) : null }, "pg-face")}<b class="num">${Math.round(c.pct)}%</b></span>` : `<span class="pg-c"></span>`; };
-  el.innerHTML = `<div class="pv-grid" aria-hidden="true"><span class="pg-h corner"><b class="num">${st ? Object.keys(st.cells || {}).length : 0}</b>/9</span>${g.cols.map(head).join("")}
-    ${g.rows.map((r, i) => `${head(r)}${[0, 1, 2].map((j) => cell(i, j)).join("")}`).join("")}</div>`;
+  const get = (u) => fetch(u).then((r) => r.json()).then((j) => j.data).catch(() => null);
+  const today = await get("/api/arcade/grid?mode=daily");
+  let st = null; try { st = today && JSON.parse(localStorage.getItem(`grids:state:${today.seed}`) || "null"); } catch {}
+  const mine = st && Object.keys(st.cells || {}).length;
+  let g = today, cells, caption;
+  if (mine) {
+    cells = (i, j) => { const c = st.cells[`${i}${j}`]; return c ? { pl: c.player, tag: c.pct != null ? pctText(c.pct) : "" } : null; };
+    caption = `Today · ${mine}/9 solved`;
+  } else {
+    const date = etDate(-1);
+    const [yg, ya] = await Promise.all([get(`/api/arcade/grid?mode=daily&date=${date}`), get(`/api/arcade/grid-answers?seed=daily:${date}`)]);
+    if (!yg || !ya) { el.innerHTML = ""; return; }
+    g = yg;
+    cells = (i, j) => {
+      const c = ya.cells?.[i]?.[j]; if (!c) return null;
+      const picked = (c.popular || []).filter((x) => x.pct > 0).sort((x, y) => x.pct - y.pct);   // rarest answer someone actually picked
+      const pl = picked[0] || c.rarest?.[0] || c.popular?.[0]; if (!pl) return null;
+      return { pl, tag: picked[0] ? pctText(picked[0].pct) : `1/${c.total}` };
+    };
+    caption = "Yesterday's grid · real picks";
+  }
+  const head = (c) => `<span class="pg-h">${c.team ? logo(c.team, "pg-logo") : `<small>${esc(shortLabel(c.label))}</small>`}</span>`;
+  const cell = (i, j) => { const c = cells(i, j); return c ? `<span class="pg-c solved">${gridFace(c.pl)}${c.tag ? `<b class="num">${esc(c.tag)}</b>` : ""}</span>` : `<span class="pg-c"></span>`; };
+  el.innerHTML = `<div class="pv-grid" aria-hidden="true"><span class="pg-h corner">🏀</span>${g.cols.map(head).join("")}
+    ${g.rows.map((r, i) => `${head(r)}${[0, 1, 2].map((j) => cell(i, j)).join("")}`).join("")}</div><small class="pg-cap">${esc(caption)}</small>`;
 }
 
 export function zoomPreview(el, players) {
@@ -47,7 +80,14 @@ export function kicksPreview() {
 
 export function whoPreview(el, players) {
   const p = players[11] || players[1]; if (!p) return;
-  el.innerHTML = `<div class="pv-who" aria-hidden="true">${mini(p, "pwh-face")}<span class="pwh-mask">?</span><span class="pwh-clock"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(246,243,235,.25)" stroke-width="3.5"/><circle cx="18" cy="18" r="15" fill="none" stroke="#D95D24" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="28" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><b class="num">10</b></span></div>`;
+  // three guess pills: the player's team plus two others, in a fixed shuffled order (no pill is marked as the answer)
+  const all = ["ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DAL", "DEN", "DET", "GSW", "HOU", "IND", "LAC", "LAL", "MEM", "MIA", "MIL", "MIN", "NOP", "NYK", "OKC", "ORL", "PHI", "PHX", "POR", "SAC", "SAS", "TOR", "UTA", "WAS"];
+  const own = String(p.teamAbbr || p.team || "").toUpperCase();
+  const others = all.filter((c) => c !== own); const pick = (k) => others[(String(p.id).length * 7 + k * 11) % others.length];
+  const pills = own ? [pick(1), own, pick(2)] : [pick(1), pick(2), pick(3)];
+  el.innerHTML = `<div class="pv-who" aria-hidden="true"><span class="pwh-card"><span class="pwh-photo" style="background-image:url('${esc(p.headshot || headUrl(p.id))}')"></span><span class="pwh-jersey"></span>
+      <span class="pwh-clock"><b class="num">10s</b></span></span>
+    <span class="pwh-pills">${pills.map((c) => `<i>${logo(c, "pwh-logo")}${esc(c)}</i>`).join("")}</span></div>`;
 }
 
 export function deepPreview() {

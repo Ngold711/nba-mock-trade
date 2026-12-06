@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Shot Clock: Deep Bench · Hooptrax</title>
-<meta name="description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
+<title>NBA Niche · Hooptrax</title>
+<meta name="description" content="NBA Niche: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
 <meta name="theme-color" content="#0D1622" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F6F3EB" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
@@ -20,16 +20,16 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="Shot Clock: Deep Bench · Hooptrax" />
-<meta property="og:description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
+<meta property="og:title" content="NBA Niche · Hooptrax" />
+<meta property="og:description" content="NBA Niche: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
 <meta property="og:url" content="https://nba-mock-trade.onrender.com/deepbench.html" />
 <meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Shot Clock: Deep Bench · Hooptrax" />
-<meta name="twitter:description" content="Shot Clock: Deep Bench: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
+<meta name="twitter:title" content="NBA Niche · Hooptrax" />
+<meta name="twitter:description" content="NBA Niche: 7 rounds, a 25-second clock, up to 700 points for the rarest valid NBA answers. Daily, unlimited, chapters and practice." />
 <meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -40,13 +40,13 @@
 <body>
 <header class="bar" id="bar"></header>
 <main class="hub-page game deepbench">
-  <h1 class="large-title">Shot Clock: Deep Bench</h1>
+  <h1 class="large-title">NBA Niche</h1>
   <div class="g-seg" role="tablist" aria-label="Mode"><button type="button" role="tab" data-dmode="daily" aria-selected="true">Daily</button><button type="button" role="tab" data-dmode="random" aria-selected="false">Unlimited</button><button type="button" role="tab" data-dmode="chapter" aria-selected="false">Chapters</button><button type="button" role="tab" data-dmode="practice" aria-selected="false">Practice</button></div>
   <div class="db-chapters" id="chapters" hidden></div>
   <div class="g-score"><span>Round <b id="round">1</b>/7</span><span>Score <b id="score">0</b>/700</span><span>Best <b id="best">0</b></span></div>
   <div class="wp-clock" aria-hidden="true" id="clockWrap"><i id="clock"></i></div>
   <div id="stage"><div class="sk" style="height:18rem;border-radius:1.2rem"></div></div>
-  <p class="g-note">Answers are checked against every NBA/BAA player since 1946. The rarer your answer, the more it scores: Common 10 · Familiar 25 · Uncommon 40 · Rare 60 · Deep Bench 80 · Hidden Gem 100.</p>
+  <p class="g-note">Answers are checked against every NBA/BAA player since 1946. The rarer your answer, the more it scores: Common 10 · Familiar 25 · Uncommon 40 · Rare 60 · Deep Cut 80 · Hidden Gem 100.</p>
 </main>
 <script src="data.js"></script>
 <script type="module">
@@ -79,7 +79,7 @@ function drawChapters() {
 function round() {
   const p = RUN.prompts[i]; locked = false;
   $("#round").textContent = i + 1;
-  $("#stage").innerHTML = `<div class="wp-card db-card"><span class="kx-tag">${esc(chapters[p.chapter] || "Deep Bench")}</span><p class="kx-q">${esc(p.text)}</p><small class="db-meta">${p.answers} valid answers in the database</small></div>
+  $("#stage").innerHTML = `<div class="wp-card db-card"><span class="kx-tag">${esc(chapters[p.chapter] || "NBA Niche")}</span><p class="kx-q">${esc(p.text)}</p><small class="db-meta">${p.answers} valid answers in the database</small></div>
     <div id="shot"></div><p class="g-note db-msg" id="msg" aria-live="polite"></p><div id="res"></div>`;
   const s = playerSearch($("#shot"), { placeholder: "Type a player and SHOOT", button: "SHOOT", onPick: shoot });
   $("#shot").addEventListener("ak-nomatch", () => { $("#msg").textContent = "Pick a player from the list (keep shooting, the clock's still running)."; });
@@ -133,8 +133,8 @@ function summary(res) {
     <ol class="db-receipts">${res.receipts.map((r) => `<li><small>${esc(r.text)}</small><span>${esc(r.player || "—")}</span><b class="num">+${r.points}</b></li>`).join("")}</ol>
     <div class="tl-actions"><button class="g-cta ghost press" type="button" id="share">Share</button><button class="g-cta ghost press" type="button" id="board">Leaderboard</button><button class="g-cta press" type="button" id="postIt">Post</button></div>
     ${res.mode !== "daily" ? `<button class="g-cta press" type="button" id="again">New run</button>` : `<p class="g-note">New daily challenge at midnight ET. Try Unlimited or a Chapter meanwhile.</p>`}`;
-  $("#share").onclick = async () => { const t = `Shot Clock: Deep Bench · ${label}\n${res.score}/700 ${icons}\nnba-mock-trade.onrender.com/deepbench.html`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
-  $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Deep Bench ${label}: ${res.score}/700`, payload: { game: "deepbench", score: res.score, scoreText: `${res.score}/700`, label, lines: [icons, ...res.receipts.map((r) => `${r.points.toString().padStart(3)} · ${r.player || "—"}`)] } }) });
+  $("#share").onclick = async () => { const t = `NBA Niche · ${label}\n${res.score}/700 ${icons}\nnba-mock-trade.onrender.com/deepbench.html`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
+  $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `NBA Niche ${label}: ${res.score}/700`, payload: { game: "deepbench", score: res.score, scoreText: `${res.score}/700`, label, lines: [icons, ...res.receipts.map((r) => `${r.points.toString().padStart(3)} · ${r.player || "—"}`)] } }) });
   $("#board").onclick = async () => { const rows = (await fetch(`/api/arcade/leaderboard?game=deepbench&seed=${encodeURIComponent(RUN.seed)}`).then((r) => r.json())).data || [];
     $("#stage").insertAdjacentHTML("beforeend", `<ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || `<li class="tl-empty">No scores yet for this run. Sign in to post yours.</li>`}</ol>`); };
   $("#again")?.addEventListener("click", start);
