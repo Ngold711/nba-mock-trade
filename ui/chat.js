@@ -14,6 +14,7 @@ import { esc, avatar, teamLogo } from "./avatar.js";
 import { reduceMotion, dismissOnBackdrop } from "./motion.js";
 import { account } from "./account.js";
 import { traxSvg } from "./mascot.js";
+import { pushStep, dropSteps } from "./nav.js";
 
 const MAX_THREADS = 50, MAX_MSGS = 80;
 
@@ -349,8 +350,10 @@ export function mountChat({ getClient }) {
     showHist(false); paint(); if (!cur.messages.length) paintStarters();
     if (matchMedia("(pointer: fine)").matches) setTimeout(() => input.focus({ preventScroll: true }), reduceMotion.matches ? 0 : 240);
     else $("[data-chat-close]").focus({ preventScroll: true });
+    pushStep({ owner: "chat", label: "Ask Hooptrax", onBack: hide });   // Back / iOS swipe closes the chat
   }
-  function close() {
+  function close() { if (panel.hidden) return; hide(); dropSteps("chat"); }
+  function hide() {
     if (panel.hidden) return;
     panel.classList.remove("in"); scrim.classList.remove("on"); orb.classList.remove("hide"); document.documentElement.classList.remove("chat-open");
     panel.style.transform = "";

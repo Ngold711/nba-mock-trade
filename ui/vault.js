@@ -85,7 +85,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
       body.querySelectorAll("[data-vtab]").forEach((b) => b.addEventListener("click", () => { vaultTab = b.dataset.vtab; draw(body); if (vaultTab === "schedule") loadSchedule(); }));
       bindMode(body, () => draw(body));
     };
-    sheet.open({ title: "Team Hub", render: draw });
+    sheet.open({ title: "Team Hub", navLabel: look.name, render: draw });
     const refresh = () => sheet.isOpen && sheet.refresh();
     const c = await getClient();
     pickConfig().then((cfg) => { S.inv = pickInventory(code, cfg); refresh(); });
@@ -229,7 +229,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
       body.querySelector("[data-full]").addEventListener("click", () => dispatchEvent(new CustomEvent("htx:profile", { detail: { id: String(id) } })));
       bindMode(body, () => draw(body));
     };
-    sheet.open({ title: "Player", render: draw });
+    sheet.open({ title: "Player", navLabel: () => ((S.roster || S.p || fallback || {}).name || "Player").split(" ").slice(-1)[0], render: draw });
     const c = await getClient();
     c.get("bio", { id: String(id) }).then(({ data: d }) => { S.bio = d; if (sheet.isOpen) sheet.refresh(); }).catch(() => { S.bio = { draft: { text: "" }, experience: "" }; if (sheet.isOpen) sheet.refresh(); });
     const [pl, ij, rt, lg, bk] = await Promise.allSettled([data.stats(), c.get("injuries", {}), data.ratings(), data.league(), data.book()]);

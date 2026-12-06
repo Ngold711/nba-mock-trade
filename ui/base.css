@@ -1329,7 +1329,9 @@ body { background-color: var(--bg); background-image: var(--court), repeating-li
 .avatar::before { opacity: .9; }
 .avatar-initials { color: #fff; font-weight: 800; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
 .avatar.has-photo::before { opacity: .18; }
-@media (max-width: 420px) { .app-bar .nav-back span { display: none; } .app-bar .bar-right { gap: 0.3rem; } }
+@media (max-width: 420px) { .app-bar .bar-right { gap: 0.3rem; } .app-bar .nav-back { font-size: 0.9375rem; gap: 0.2rem; } .app-bar .nav-back span { max-width: 4.8rem; } }
+.nav-back { min-width: 0; } .nav-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9rem; }
+.nav-back-slot { display: contents; }
 .app-bar .topnav { flex: none; justify-content: flex-start; }
 .app-bar .bar-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 @media (max-width: 420px) {
@@ -1674,9 +1676,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pz-bar { position: absolute; left: 0.3rem; right: 0.3rem; bottom: 0.3rem; padding: 0.2rem 0.45rem; border-radius: 0.4rem; background: rgba(19,34,56,.85); font-size: 0.6rem; font-weight: 600; color: rgba(246,243,235,.8); }
 
 /* Whose Kicks? */
-.pv-kicks { display: grid; gap: 0.35rem; } .pk-shoe { width: 5.4rem; transform: rotate(-8deg); filter: drop-shadow(0 4px 5px rgba(0,0,0,.25)); }
-.pk-pills { display: flex; flex-wrap: wrap; gap: 0.2rem; } .pk-pills i { padding: 0.1rem 0.4rem; border-radius: 99px; background: rgba(255,255,255,.2); font-style: normal; font-size: 0.55rem; font-weight: 700; white-space: nowrap; }
-.pk-pills i.on { background: #fff; color: #C14F1C; }
+.pv-kicks { display: grid; gap: 0.35rem; min-width: 0; }
+.pk-stage { display: grid; place-items: center; border-radius: 0.7rem; padding: 0.15rem 0.3rem 0; background: radial-gradient(120% 90% at 50% 25%, rgba(255,255,255,.32), rgba(255,255,255,.06) 60%, transparent), rgba(0,0,0,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.pk-shoe { width: 100%; max-width: 8.5rem; height: auto; transform: rotate(-5deg) translateY(-2px); filter: drop-shadow(0 5px 6px rgba(0,0,0,.3)); }
+.pk-q { font-size: 0.6rem; font-weight: 650; line-height: 1.3; color: #FFF7ED; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pk-pills { display: flex; flex-wrap: wrap; gap: 0.2rem; } .pk-pills i { padding: 0.12rem 0.42rem; border-radius: 99px; background: rgba(255,255,255,.2); font-style: normal; font-size: 0.55rem; font-weight: 700; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 
 /* Who He Play For? */
 .pv-who { position: relative; display: flex; align-items: center; gap: 0.55rem; height: 4rem; }
@@ -1768,3 +1772,14 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .archive.is-hero .arch-top { min-height: 0; justify-content: flex-start; padding-top: clamp(1rem, 9vh, 5rem); }
 .archive.is-hero .arch-links { grid-template-columns: repeat(2, minmax(0, max-content)); gap: 0.45rem 0.5rem; margin-top: 1.3rem; }
 .archive.is-hero .arch-links button { padding: 0.45rem 0.8rem; border-radius: 99px; background: rgba(217,93,36,.1); box-shadow: inset 0 0 0 1px rgba(217,93,36,.25); font-weight: 800; }
+
+/* Sheet navigation: one-step < Back on the left, X closes the whole stack */
+.sheet-back { display: inline-flex; align-items: center; gap: 0.25rem; border: 0; background: none; color: var(--accent); font: inherit; font-size: 1rem; font-weight: 600; padding: 0.35rem 0.4rem 0.35rem 0; min-height: 44px; cursor: pointer; max-width: 40%; flex: none; letter-spacing: -0.01em; }
+.sheet-back svg { width: 0.62rem; height: 1.05rem; flex: none; }
+.sheet-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-back[hidden] { display: none; }
+.sheet-back + h4 { font-size: 1.0625rem; }
+.sheet-x { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; border: 0; background: var(--fill); color: var(--label-2); cursor: pointer; flex: none; margin-left: auto; }
+.sheet-x svg { width: 0.75rem; height: 0.75rem; }
+.sheet-x::after { content: ""; position: absolute; inset: -0.4rem; }
+.sheet-x { position: relative; }

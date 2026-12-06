@@ -2,6 +2,7 @@
 // and a draggable bottom sheet. Shared by the trade builder and the live hub.
 
 import { HooptraxWatermark } from "./brand.js";
+import { pushStep, dropSteps, prevLabel, onNavChange } from "./nav.js";
 
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -90,7 +91,12 @@ export function dismissOnBackdrop(el, close, { isOpen = () => true } = {}) {
 /**
  * Draggable bottom sheet. Enters from and exits to the bottom edge, can be grabbed
  * mid-flight, flicked closed (momentum projection + velocity handoff), rubber-bands upward.
- * open({ title, searchable, placeholder, render(body, query), onClose })
+ * open({ title, searchable, placeholder, render(body, query), onClose, replace, navLabel })   navLabel: what a `< Back` to this screen says
+ *
+ * Navigation: every open() while the sheet is already up is a new step (Team Hub → Player → Compare). `< Back`
+ * (header button, browser back, iOS edge swipe) pops exactly one step and re-renders the screen underneath with its
+ * scroll position; the X closes the sheet and drops all of its steps. Pass `replace: true` to swap the current
+ * screen without adding a step.
  */
 let sheetSingleton = null;
 export function createSheet() {
@@ -105,7 +111,7 @@ function buildSheet() {
   sheet.className = "sheet"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
   sheet.setAttribute("aria-labelledby", "sheetTitle");
   sheet.innerHTML = `<div class="sheet-head"><div class="grabber" aria-hidden="true"></div>
-      <div class="sheet-title"><h4 id="sheetTitle"></h4><button class="btn press" type="button" data-done>Done</button></div>
+      <div class="sheet-title"><button class="sheet-back press" type="button" data-back hidden><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></button><h4 id="sheetTitle"></h4><button class="sheet-x press" type="button" data-done aria-label="Close"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
       <input class="search" id="sheetSearch" type="search" placeholder="Search" autocomplete="off" hidden></div>
     <div class="sheet-body"></div>
     <div class="sheet-foot">${HooptraxWatermark()}</div>`;
@@ -114,6 +120,15 @@ function buildSheet() {
   const title = sheet.querySelector("h4"), search = sheet.querySelector(".search"), done = sheet.querySelector("[data-done]");
 
   let ctx = null, lastFocus = null;
+  const under = [];                 // screens beneath the current one, for one-step back
+  const backBtn = sheet.querySelector("[data-back]");
+  const HANDLERS = ["onclick", "onsubmit", "onchange", "oninput"];
+  const paintBack = () => {
+    const l = ctx ? prevLabel() : null;
+    backBtn.hidden = !l; backBtn.querySelector("span").textContent = l || "";
+    backBtn.setAttribute("aria-label", l ? `Back to ${l}` : "Back");
+  };
+  onNavChange(paintBack);
   const height = () => sheet.offsetHeight + 24;
   const spring = new Spring(0, (y) => {
     sheet.style.transform = `translateY(${y}px)`;
@@ -124,14 +139,22 @@ function buildSheet() {
     get isOpen() { return !!ctx; },
     body,
     refresh() { if (ctx) ctx.render(body, search.value.trim().toLowerCase()); },
-    setTitle(t) { title.textContent = t; },
+    setTitle(t) { title.textContent = t; if (ctx) ctx._title = t; },
+    get depth() { return ctx ? under.length + 1 : 0; },
     open(next) {
       const wasOpen = !!ctx;
-      if (wasOpen && ctx.onClose) ctx.onClose();
-      ctx = next; if (!wasOpen) lastFocus = document.activeElement;
+      if (wasOpen && next.replace) { ctx.onClose?.(); }
+      else if (wasOpen) {
+        // keep the screen underneath alive (its timers and data) so Back can show it again
+        ctx._scroll = body.scrollTop; ctx._q = search.value; ctx._h = Object.fromEntries(HANDLERS.map((k) => [k, body[k]]));
+        under.push(ctx);
+      }
+      ctx = next; next._title = next.title || ""; if (!wasOpen) lastFocus = document.activeElement;
+      if (!next.replace || !wasOpen) { const c = next; pushStep({ owner: "sheet", label: () => (typeof c.navLabel === "function" ? c.navLabel() : c.navLabel) || c._title || "Back", onBack: () => api._pop() }); }
       title.textContent = next.title || "";
       search.value = ""; search.placeholder = next.placeholder || "Search"; search.hidden = !next.searchable;
-      api.refresh(); body.scrollTop = 0;
+      for (const k of HANDLERS) body[k] = null;
+      api.refresh(); body.scrollTop = 0; paintBack();
       sheet.style.visibility = "visible"; scrim.classList.add("on"); document.body.style.overflow = "hidden";
       if (reduceMotion.matches) {
         spring.set(0);
@@ -142,10 +165,29 @@ function buildSheet() {
       }
       setTimeout(() => (next.searchable && matchMedia("(pointer: fine)").matches ? search : done).focus({ preventScroll: true }), 50);
     },
+    /** One step back (called by the navigation stack on Back / popstate). */
+    _pop() {
+      if (!ctx) return;
+      if (!under.length) { api._hide(); return; }
+      ctx.onClose?.();
+      ctx = under.pop();
+      title.textContent = ctx._title || "";
+      search.placeholder = ctx.placeholder || "Search"; search.hidden = !ctx.searchable; search.value = ctx._q || "";
+      for (const k of HANDLERS) body[k] = ctx._h?.[k] || null;
+      api.refresh(); body.scrollTop = ctx._scroll || 0; paintBack();
+    },
+    back() { history.back(); },
+    /** X / backdrop / drag / Escape: close everything and drop all of the sheet's steps. */
     close(velocity) {
+      if (!ctx) return;
+      api._hide(velocity);
+      dropSteps("sheet");
+    },
+    _hide(velocity) {
       if (!ctx) return;
       const c = ctx; ctx = null;
       c.onClose && c.onClose();
+      while (under.length) under.pop().onClose?.();
       scrim.classList.remove("on"); document.body.style.overflow = "";
       const hide = () => { if (!ctx) sheet.style.visibility = "hidden"; };
       if (reduceMotion.matches) {
@@ -159,6 +201,7 @@ function buildSheet() {
 
   dismissOnBackdrop(scrim, () => api.close(), { isOpen: () => !!ctx });
   done.addEventListener("click", () => api.close());
+  backBtn.addEventListener("click", () => api.back());
   search.addEventListener("input", () => api.refresh());
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ctx) api.close(); });
 

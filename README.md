@@ -1009,3 +1009,14 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
   - Playoffs: seeds 1–10 with Play-In results and series records; full bracket (Play-In → First Round → Conference Semifinals → Conference Finals → NBA Finals) with series scores and next game times. Before the postseason starts it shows the projected bracket and links to last season's real playoffs (`?season=last`).
 - **Data.** `service/standings-hub.js` (pure, tested in `test/standings-hub.test.js`) works over ESPN scoreboard days fetched by the server; finished days are cached permanently, others for 60s, and the route is response-cached for 60s.
 - **Honest labels.** ESPN doesn't publish Cup group letters, so groups are derived from the group-play schedule and numbered within each conference (`East Group 1–3`). Official names can be supplied through `cupFromGames(..., groupNames)`. Point differential uses final scores (no Cup tiebreaker caps are applied). Playoff seeding for a projected bracket is "if the season ended today".
+
+## Round 38: Step-by-step Back navigation, sneaker render for Whose Kicks?
+
+- **Navigation stack (`ui/nav.js`).** Every page visit is recorded in a session stack (`htx:nav`), and every in-page screen (sheets such as Team Hub → Player → Compare, Game Center, League Leaders, profiles, and Ask Hooptrax) pushes a history entry.
+  - The header shows `< Previous` (e.g. `< GM Lab`, `< Arcade`) whenever there is a previous page. It pops exactly one step using a real history traversal, so the iOS edge-swipe and the browser back button stay in step.
+  - Sheets have their own `< Back` in the top-left, labeled with the screen underneath (`< Celtics`, `< Tatum`, `< 2026–27 League Leaders`, or the page name on the first screen). Back re-shows that screen with its scroll position and handlers.
+  - Tapping a bottom tab, the top nav or the logo resets the stack to that tab's root. The sheet's **X** closes the whole overlay and drops all of its steps.
+  - `sheet.open({ replace: true })` swaps a screen without adding a step, and `navLabel` sets what a Back to that screen says.
+- **Whose Kicks? visual (`ui/sneaker-art.js`).** The flat shoe outline is replaced by a detailed render: mesh upper with sheen, heel counter, padded collar and pull tab, stitched toe cap and side panel, laces through eyelets, cushioned midsole with a heel window, and a translucent herringbone outsole.
+  - It is unbranded and the colorway is illustrative (stable per question). It is never presented as a specific player's real shoe, so it can't leak an answer.
+  - The Arcade card shows it with a live preview question ("Which Hornets guard wears 'LaFrancé' & 'Toxic' colorways?") and LaMelo Ball / Anthony Edwards / Ja Morant pills. The anti-leak check is covered in `test/nav-kicks.test.js`.

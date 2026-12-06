@@ -3,6 +3,7 @@
 // viewer's own solved cells, live lottery odds. Nothing here reveals a daily answer (the NBA Wordle grid shows clue
 // colors only; Zoom In / Who He Play For? use players from the ratings feed, not today's puzzle).
 import { esc } from "./avatar.js";
+import { sneakerArt } from "./sneaker-art.js";
 
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 export const logoUrl = (code) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[code] || String(code).toLowerCase()}.png`;
@@ -73,9 +74,13 @@ export function zoomPreview(el, players) {
   el.innerHTML = `<div class="pv-zoom" aria-hidden="true"><span class="pz-frame" style="background-image:url('${esc(p.headshot || headUrl(p.id))}')"></span><b class="pz-x">4.5×</b><span class="pz-bar">Guess the player…</span></div>`;
 }
 
+// Whose Kicks? card: detailed sneaker render + a real question from the bank (no name or namesake brand in the
+// prompt; checked by test/kicks-preview.test.js) + the multiple-choice pills, none marked as the answer.
+export const KICKS_PREVIEW = { q: "Which Hornets guard wears 'LaFrancé' & 'Toxic' colorways?", answer: "LaMelo Ball", options: ["LaMelo Ball", "Anthony Edwards", "Ja Morant"] };
 export function kicksPreview() {
-  return `<div class="pv-kicks" aria-hidden="true"><svg viewBox="0 0 120 54" class="pk-shoe"><path d="M6 38c0-12 6-24 16-24 8 0 11 8 21 10l28 6c16 3 28 6 36 12v8H6z" fill="#FDFBF7"/><path d="M6 46h107v6H6z" fill="#132238"/><path d="M42 29h26M45 34h26M48 39h26" stroke="#D95D24" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="24" r="3" fill="#D95D24"/></svg>
-    <span class="pk-pills"><i>Signature #3</i><i class="on">Signature #4</i><i>Team model</i></span></div>`;
+  return `<div class="pv-kicks" aria-hidden="true"><span class="pk-stage">${sneakerArt({ seed: "lb-colors", palette: null, className: "pk-shoe" })}</span>
+    <span class="pk-q">${esc(KICKS_PREVIEW.q)}</span>
+    <span class="pk-pills">${KICKS_PREVIEW.options.map((o) => `<i>${esc(o)}</i>`).join("")}</span></div>`;
 }
 
 export function whoPreview(el, players) {

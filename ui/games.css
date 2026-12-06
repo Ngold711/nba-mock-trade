@@ -103,7 +103,11 @@
 .tl-results small { color: var(--label-3); font-size: 0.75rem; }
 
 /* Whose Kicks? */
-.kx-card { gap: 0.6rem; }
+.kx-card { gap: 0.6rem; padding-top: 0.75rem; }
+.kx-art { width: 100%; display: grid; place-items: center; padding: 0.4rem 0.5rem 0.1rem; border-radius: 0.95rem; background: radial-gradient(110% 85% at 50% 20%, var(--surface), var(--fill) 70%); box-shadow: inset 0 0 0 1px var(--hair, rgba(0,0,0,.06)); }
+.kx-art svg { width: min(100%, 17rem); height: auto; transform: rotate(-4deg); filter: drop-shadow(0 8px 10px rgba(0,0,0,.22)); animation: kxIn .45s cubic-bezier(.2,.8,.2,1); }
+@keyframes kxIn { from { opacity: 0; transform: rotate(-10deg) translateX(-12px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .kx-art svg { animation: none; } }
 .kx-tag { padding: 0.25rem 0.55rem; border-radius: 99px; background: var(--accent-soft-2); color: var(--accent); font: 800 0.625rem/1 var(--font-mono); letter-spacing: 0.12em; }
 .kx-q { margin: 0; font-size: 1.15rem; line-height: 1.35; text-align: center; }
 .kx-q b { color: var(--accent); }

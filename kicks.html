@@ -51,6 +51,7 @@
 import { mountShell } from "./ui/shell.js";
 import { avatar, esc } from "./ui/avatar.js";
 import { face, seen, post, arcadeReact } from "./ui/arcade-kit.js";
+import { sneakerArt } from "./ui/sneaker-art.js";
 mountShell({ active: "kicks" });
 const $ = (s) => document.querySelector(s);
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -64,7 +65,7 @@ function ask() {
   if (round >= qs.length) return finish();
   round++; answered = false; $("#round").textContent = round;
   cur = qs[round - 1];
-  $("#kStage").innerHTML = `<div class="wp-card kx-card"><span class="kx-tag">${cur.kind === "brand" ? "BRAND DEAL" : cur.kind === "count" ? "SIG COUNT" : "SNEAKER HISTORY"}</span><p class="kx-q">${esc(cur.q)}</p></div>
+  $("#kStage").innerHTML = `<div class="wp-card kx-card"><div class="kx-art">${sneakerArt({ seed: cur.id, label: "Basketball sneaker (illustration)" })}</div><span class="kx-tag">${cur.kind === "brand" ? "BRAND DEAL" : cur.kind === "count" ? "SIG COUNT" : "SNEAKER HISTORY"}</span><p class="kx-q">${esc(cur.q)}</p></div>
     <div class="wp-opts">${cur.options.map((o) => `<button class="wp-opt press" type="button" data-o="${esc(o)}"><span>${esc(o)}</span></button>`).join("")}</div>
     <div class="wp-result" id="kRes" aria-live="polite"></div>`;
   t0 = performance.now(); tick();
