@@ -1262,7 +1262,7 @@ async function playerFullRoute(req, res, m) {
 
 
 /* ---------------- Standings hub: Regular Season / NBA Cup / Playoffs (+ brackets) from ESPN scoreboard days ---------------- */
-import { slimEvent, phaseFor, cupFromGames, postseasonFromGames, seedsFor, projectedBracket } from "./service/standings-hub.js";
+import { slimEvent, phaseFor, cupFromGames, postseasonFromGames, seedsFor, projectedBracket, CUP_GROUP_NAMES, cupGroupExtras, cupSeeds } from "./service/standings-hub.js";
 const ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
 const sbDays = new Map();     // YYYYMMDD → { at, games, settled } (a day whose games are all final is never refetched)
 const ymd = (d) => d.toISOString().slice(0, 10).replaceAll("-", "");
@@ -1304,7 +1304,8 @@ async function standingsHubRoute(req, res, m, q) {
   const confOf = new Map(); for (const c of standings?.conferences || []) for (const t of c.teams) confOf.set(t.team.abbr, /east/i.test(c.name) ? "East" : "West");
   // NBA Cup: group play through the championship lives between late October and mid-December of the season's first year
   const cupGames = await espnRange(`${year - 1}1024`, `${year - 1}1220`);
-  const cup = cupFromGames(cupGames, (a) => confOf.get(a));
+  const cup = cupFromGames(cupGames, (a) => confOf.get(a), CUP_GROUP_NAMES[year] || {});
+  if (cup) { cupGroupExtras(cup.groups, cupGames); cup.seeds = cupSeeds(cup.groups); }
   // Playoffs: real games once the postseason has started (through a few days ahead for next-game times), else projected
   const psFrom = ymd(new Date(+new Date(lastRegular) + 864e5));
   const psStarted = last || nowYmd >= psFrom.replace(/^\d{4}/, String(year));

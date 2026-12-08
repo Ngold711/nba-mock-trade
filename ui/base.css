@@ -1770,7 +1770,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sheet-x { position: relative; }
 
 /* Cards, bars and tables keep a crisp 1px edge on the solid canvas. */
-.card, .sum-card, .panel, .group, .game, .board, .hub-team, .sh-card, .wp-card, .hw-card, .alm-card, .ld-board { border: 1px solid var(--card-border); }
+.card, .sum-card, .panel, .group, .game, .board, .hub-team, .wp-card, .hw-card, .alm-card, .ld-board { border: 1px solid var(--card-border); }
 .bar { box-shadow: 0 1px 0 var(--chrome-edge); }
 
 

@@ -1,210 +1,193 @@
-// Standings hub for the Live tab: a collapsed summary card that opens into three competitions
-// (Regular Season / NBA Cup / Playoffs), each with a [Standings | Bracket] toggle.
-// Data: GET /api/standings-hub (ESPN standings + scoreboard days). The competition is pre-selected
-// from the server's calendar phase; the viewer can switch freely.
+// Standings + Playoffs for the Live tab, laid out like the NBA app's standings (dense table, no banners).
+//
+//   mountStandings(el)  Conference | League | Division | Emirates NBA Cup (Group Play | Knockout Bracket)
+//   mountPlayoffs(el)   Bracket only: Official Bracket (TBD until seeds lock) | Live Playoff Bracket (projected
+//                       from today's standings); real series take over automatically once the postseason starts.
+//
+// Data: GET /api/standings-hub (ESPN standings + scoreboard days), shared by both views and refreshed every 60s.
+// Clinch codes appear only when ESPN reports one (service/standings-hub.js maps them to the NBA app's letters).
 import { teamLogo, esc } from "./avatar.js";
+import { conferenceTables, leagueTable, divisionTables, CLINCH_LEGEND } from "../service/standings-hub.js";
 
-const MODES = [["regular", "Regular Season"], ["cup", "NBA Cup"], ["playoffs", "Playoffs"]];
-const VIEWS = [["table", "Standings"], ["bracket", "Bracket"]];
-const PHASE_LABEL = { regular: "Regular Season", cup: "NBA Cup", playoffs: "Playoffs" };
+/* ---------------- shared data (one fetch for both views) ---------------- */
+let cache = { at: 0, data: null, p: null };
+function hub(force = false) {
+  if (!force && cache.data && Date.now() - cache.at < 30e3) return Promise.resolve(cache.data);
+  return (cache.p ||= fetch("/api/standings-hub").then((r) => { if (!r.ok) throw new Error(`Standings ${r.status}`); return r.json(); })
+    .then((j) => { cache = { at: Date.now(), data: j.data, p: null }; return j.data; })
+    .catch((e) => { cache.p = null; throw e; }));
+}
+function poll(el, paint, onError) {
+  let alive = true, timer = 0;
+  const tick = async (force) => {
+    try { const d = await hub(force); if (alive) paint(d); }
+    catch (err) { if (alive && !cache.data) el.innerHTML = `<div class="empty">Standings couldn't load. Try again shortly.</div>`; onError?.(err); }
+    if (alive) timer = setTimeout(() => tick(true), 60e3);
+  };
+  tick(false);
+  return () => { alive = false; clearTimeout(timer); };
+}
+const pref = { get: (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
-const logo = (t, size = "1.4rem") => (t && t.abbr && t.abbr !== "TBD" ? teamLogo(t, { size }) : `<span class="sh-tbd" style="width:${size};height:${size}"></span>`);
+const logo = (t, size = "1.5rem") => (t && t.abbr && t.abbr !== "TBD" ? teamLogo(t, { size }) : `<span class="po-ghost" style="width:${size};height:${size}" aria-hidden="true"></span>`);
 const when = (iso) => { try { return new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
 const day = (iso) => { try { return new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }); } catch { return ""; } };
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
-const seg = (id, items, cur, label) => `<div class="seg sh-seg" role="tablist" aria-label="${label}" data-seg="${id}" style="--n:${items.length}">
+const strk = (s) => `<span class="st-c st-strk ${/^W/.test(s) ? "w" : /^L/.test(s) ? "l" : ""}">${esc(s || "–")}</span>`;
+const statusLine = (g) => g.state === "in" ? `<span class="po-live"><i></i>${esc(g.detail || "Live")}</span>` : g.state === "post" ? esc(g.detail || "Final") : /TBD/i.test(g.detail || "") ? `${esc(day(g.date))} · Time TBD` : esc(when(g.date));
+const segHtml = (id, items, cur, label) => `<div class="seg st-seg" role="tablist" aria-label="${label}" data-seg="${id}" style="--n:${items.length}">
   <span class="thumb" style="transform:translateX(${Math.max(0, items.findIndex(([k]) => k === cur)) * 100}%)"></span>
   ${items.map(([k, t]) => `<button type="button" role="tab" data-k="${k}" aria-pressed="${k === cur}" aria-selected="${k === cur}">${t}</button>`).join("")}</div>`;
-const statusLine = (g) => g.state === "in" ? `<span class="sh-live"><i></i>${esc(g.detail || "Live")}</span>` : g.state === "post" ? esc(g.detail || "Final") : /TBD/i.test(g.detail || "") ? `${esc(day(g.date))} · Time TBD` : esc(when(g.date));
 
-/** Conference of each team from the regular-season standings. */
-function confMap(d) {
-  const m = new Map();
-  for (const c of d.regular?.conferences || []) for (const t of c.teams) m.set(t.team.abbr, /east/i.test(c.name) ? "East" : "West");
-  return m;
+/* ================= STANDINGS ================= */
+const TABS = [["conf", "Conference"], ["league", "League"], ["div", "Division"], ["cup", "Emirates NBA Cup"]];
+const CUP_VIEWS = [["groups", "Group Play"], ["bracket", "Knockout Bracket"]];
+
+function teamCell(r) {
+  return `<span class="st-team" data-team-hub="${esc(r.abbr)}" role="button" tabindex="0" aria-label="${esc(r.team?.displayName || r.abbr)}">
+    <span class="st-rank">${r.rank}</span>${teamLogo(r.team || { abbr: r.abbr }, { size: "1.5rem" })}<b>${esc(r.abbr)}</b>${r.clinch ? `<small class="st-clinch">- ${esc(r.clinch)}</small>` : ""}</span>`;
 }
-
-/* ---------------- summary card ---------------- */
-function summary(d) {
-  const confs = d.regular?.conferences || [];
-  const top = confs.map((c) => { const t = [...c.teams].sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99))[0]; return t ? `${/east/i.test(c.name) ? "East" : "West"} #1 ${esc(t.team.abbr)}` : ""; }).filter(Boolean).join(" • ");
-  let badge = PHASE_LABEL[d.phase] || "Standings", live = false;
-  if (d.phase === "cup" && d.cup) {
-    const k = d.cup.knockout, ko = [...k.qf, ...k.sf, ...(k.final ? [k.final] : [])];
-    live = ko.some((g) => g.state === "in");
-    const done = (l) => l.length > 0 && l.every((g) => g.state === "post");
-    badge = k.final?.state === "post" ? "NBA Cup · Champion crowned" : done(k.sf) ? "NBA Cup · Championship" : done(k.qf) ? "NBA Cup · Semifinals" : k.qf.length ? "NBA Cup · Quarterfinals" : "NBA Cup · Group play";
-  } else if (d.phase === "playoffs" && d.playoffs?.real) {
-    const s = d.playoffs.series; const r = s.length ? Math.max(...s.map((x) => x.round)) : 0;
-    badge = r ? `Playoffs · ${["", "First Round", "Conf. Semis", "Conf. Finals", "NBA Finals"][r]}` : "Play-In Tournament";
-    live = s.some((x) => x.next?.state === "in");
-  }
-  return { top, badge, live };
+function table(sec, { cuts = false } = {}) {
+  const rows = sec.rows.map((r) => `<div class="st-row${cuts && r.rank === 6 ? " cut-pi" : ""}${cuts && r.rank === 10 ? " cut-end" : ""}">${teamCell(r)}
+    <span class="st-c">${r.wins}</span><span class="st-c">${r.losses}</span><span class="st-c">${esc(r.pct)}</span><span class="st-c">${esc(r.gb)}</span>${strk(r.streak)}</div>`).join("");
+  return `<section class="st-sec" aria-label="${esc(sec.title)}"><div class="st-head"><span class="st-h">${esc(sec.title)}</span><span class="st-c">W</span><span class="st-c">L</span><span class="st-c">PCT</span><span class="st-c">GB</span><span class="st-c">STRK</span></div>${rows}</section>`;
 }
+const legend = (cuts) => `<footer class="st-legend">${cuts ? `<p class="st-cutkey"><span class="k dash"></span>Play-In Tournament start (after #6) <span class="k solid"></span>Play-In Tournament end (after #10)</p>` : ""}
+  <dl>${CLINCH_LEGEND.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+  <p>Clinch letters appear as soon as ESPN reports them. Records, PCT, GB and streaks update live with every final.</p></footer>`;
 
-/* ---------------- Regular Season ---------------- */
-function regularTable(d) {
-  const confs = d.regular?.conferences || [];
-  if (!confs.length) return `<div class="empty">Standings aren't available right now.</div>`;
-  return `<div class="standings">${confs.map((c) => {
-    const teams = [...c.teams].sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99));
-    const rows = teams.map((t, i) => {
-      const seed = t.seed ?? i + 1;
-      const line = seed === 7 ? `<tr class="sh-line pi"><td colspan="7"><span>Play-In · 7–10</span></td></tr>` : seed === 11 ? `<tr class="sh-line out"><td colspan="7"><span>Lottery</span></td></tr>` : "";
-      const zone = seed <= 6 ? "z-po" : seed <= 10 ? "z-pi" : "z-out";
-      return `${line}<tr class="${zone}"><td><div class="who" data-team-hub="${esc(t.team.abbr)}" role="button" tabindex="0"><span class="seed">${seed}</span>${teamLogo(t.team, { size: "1.5rem" })}<span class="nm">${esc(t.team.name || t.team.displayName)}</span><span class="ab">${esc(t.team.abbr)}</span></div></td>
-        <td>${t.wins}</td><td>${t.losses}</td><td>${esc(t.pctText)}</td><td>${esc(t.gb)}</td><td>${esc(t.lastTen)}</td><td class="${/^W/.test(t.streak) ? "pos" : /^L/.test(t.streak) ? "neg" : ""}">${esc(t.streak)}</td></tr>`;
-    }).join("");
-    return `<section class="panel"><h3>${esc(c.name)}</h3><p class="note"><span class="sh-key z-po"></span>Playoffs 1–6 <span class="sh-key z-pi"></span>Play-In 7–10</p>
-      <div class="scroll-x"><table class="sh-table sh-reg"><thead><tr><th>Team</th><th>W</th><th>L</th><th>Pct</th><th>GB</th><th>L10</th><th>Strk</th></tr></thead>
-      <tbody><tr class="sh-line po"><td colspan="7"><span>Playoffs · 1–6</span></td></tr>${rows}</tbody></table></div></section>`;
-  }).join("")}</div>`;
-}
-
-const seedTeam = (t, extra = "") => t ? `<div class="sh-tm" data-team-hub="${esc(t.abbr)}" role="button" tabindex="0"><span class="seed">${t.seed}</span>${logo(t)}<b>${esc(t.abbr)}</b><small>${t.w}-${t.l}</small>${extra}</div>` : `<div class="sh-tm tbd"><span class="seed"></span>${logo(null)}<b>TBD</b></div>`;
-function projectedBracket(p, { title = "Projected bracket", note = "If the season ended today. Updates with every result." } = {}) {
-  if (!p) return `<div class="empty">Bracket isn't available right now.</div>`;
-  return `<p class="sh-note"><b>${esc(title)}</b> · ${esc(note)}</p><div class="sh-confs">${["East", "West"].map((k) => {
-    const c = p[k]; if (!c) return "";
-    return `<section class="panel sh-br"><h3>${k}</h3>
-      <h4 class="sh-rnd">Play-In Tournament</h4>
-      <div class="sh-grid2">${c.playIn.map((m) => `<div class="sh-match"><div class="sh-mh">${esc(m.label)}</div>${seedTeam(m.a)}${seedTeam(m.b)}<p class="sh-mf">${esc(m.note)}</p></div>`).join("")}</div>
-      <h4 class="sh-rnd">First Round</h4>
-      <div class="sh-grid2">${c.firstRound.map(([a, b]) => `<div class="sh-match">${seedTeam(a)}${b?.tbd ? `<div class="sh-tm tbd"><span class="seed">${b.seed ?? ""}</span>${logo(null)}<b>${esc(b.tbd)}</b></div>` : seedTeam(b)}</div>`).join("")}</div>
-    </section>`;
-  }).join("")}</div>`;
-}
-
-/* ---------------- NBA Cup ---------------- */
-function cupTable(d) {
+function cupGroups(d) {
   const cup = d.cup;
-  if (!cup?.groups?.length) return `<div class="empty">NBA Cup group play hasn't started yet.</div>`;
-  const groups = cup.groups.map((g) => `<section class="panel sh-cupg"><h3>${esc(g.name)}<small>${g.complete ? "Final" : `${g.played}/${g.scheduled} games`}</small></h3>
-    <table class="sh-table"><thead><tr><th>Team</th><th>W-L</th><th>Diff</th><th></th></tr></thead><tbody>
-    ${g.teams.map((t) => `<tr class="${t.groupWinner ? "z-po" : t.wildCard ? "z-pi" : ""}"><td><div class="who" data-team-hub="${esc(t.abbr)}" role="button" tabindex="0"><span class="seed">${t.rank}</span>${logo(t, "1.5rem")}<span class="nm">${esc(t.name)}</span></div></td>
-      <td>${t.w}-${t.l}</td><td class="${t.diff > 0 ? "pos" : t.diff < 0 ? "neg" : ""}">${signed(t.diff)}</td>
-      <td>${t.groupWinner ? `<span class="sh-badge win" title="${cup.groupPlayComplete ? "Group winner" : "Leads group"}">${cup.groupPlayComplete ? "Won group" : "1st"}</span>` : t.wildCard ? `<span class="sh-badge wc">Wild card</span>` : ""}</td></tr>`).join("")}
-    </tbody></table></section>`).join("");
-  const race = ["East", "West"].map((conf) => {
-    const pool = cup.groups.filter((g) => g.conf === conf).flatMap((g) => g.teams.filter((t) => !t.groupWinner)).sort((a, b) => a.wcRank - b.wcRank).slice(0, 4);
-    if (!pool.length) return "";
-    return `<section class="panel sh-cupg"><h3>${conf} wild card${cup.groupPlayComplete ? "" : " race"}</h3><table class="sh-table"><thead><tr><th>Team</th><th>W-L</th><th>Diff</th><th>PF</th></tr></thead><tbody>
-      ${pool.map((t) => `<tr class="${t.wildCard ? "z-pi" : ""}"><td><div class="who" data-team-hub="${esc(t.abbr)}" role="button" tabindex="0"><span class="seed">${t.wcRank}</span>${logo(t, "1.5rem")}<span class="nm">${esc(t.name)}</span></div></td><td>${t.w}-${t.l}</td><td class="${t.diff > 0 ? "pos" : t.diff < 0 ? "neg" : ""}">${signed(t.diff)}</td><td>${t.pf}</td></tr>`).join("")}
-    </tbody></table></section>`;
-  }).join("");
-  return `<p class="sh-note">Group winners and one wild card per conference reach the knockouts. Ties: record, head-to-head (two-team ties), point differential, points scored. Groups come from the group-play schedule; ESPN doesn't publish group letters, so they're numbered within each conference.</p>
-    <div class="sh-cupgrid">${groups}</div><div class="sh-confs">${race}</div>`;
+  if (!cup?.groups?.length) return `<div class="empty">Emirates NBA Cup group play hasn't started yet.</div>`;
+  const secs = cup.groups.map((g) => `<section class="st-sec cup"><div class="st-head cup"><span class="st-h">${esc(g.name.toUpperCase())}<small>${g.complete ? "Final" : `${g.played}/${g.scheduled}`}</small></span><span class="st-c">W</span><span class="st-c">L</span><span class="st-c">PCT</span><span class="st-c">GB</span><span class="st-c">DIFF</span><span class="st-c">STRK</span></div>
+    ${g.teams.map((t) => `<div class="st-row cup${t.groupWinner ? " lead" : t.wildCard ? " wc" : ""}"><span class="st-team" data-team-hub="${esc(t.abbr)}" role="button" tabindex="0"><span class="st-rank">${t.rank}</span>${logo(t)}<b>${esc(t.abbr)}</b>${t.groupWinner ? `<small class="st-tag lead">${cup.groupPlayComplete ? "Winner" : "1st"}</small>` : t.wildCard ? `<small class="st-tag wc">WC</small>` : ""}</span>
+      <span class="st-c">${t.w}</span><span class="st-c">${t.l}</span><span class="st-c">${esc(t.pct || "")}</span><span class="st-c">${esc(t.gb || "-")}</span><span class="st-c ${t.diff > 0 ? "pos" : t.diff < 0 ? "neg" : ""}">${signed(t.diff)}</span>${strk(t.streak)}</div>`).join("")}</section>`).join("");
+  return `${secs}<footer class="st-legend"><p><span class="st-tag lead">Winner</span> Green stripe: group winner · <span class="st-tag wc">WC</span> Amber stripe: wild card (best second-place record in each conference). Ties: record, head-to-head, point differential, points scored.</p></footer>`;
 }
-
-const koTeam = (s, done, pre = false) => s && s.abbr !== "TBD" ? `<div class="sh-tm${done && s.winner ? " won" : done ? " lost" : ""}" data-team-hub="${esc(s.abbr)}" role="button" tabindex="0">${logo(s)}<b>${esc(s.abbr)}</b><span class="sh-sc">${pre ? "" : s.score ?? ""}</span></div>` : `<div class="sh-tm tbd">${logo(null)}<b>TBD</b></div>`;
-const koGame = (g, head = "") => `<div class="sh-match${g?.state === "in" ? " is-live" : ""}">${head ? `<div class="sh-mh">${head}</div>` : ""}${g ? `${koTeam(g.away, g.state === "post", g.state === "pre")}${koTeam(g.home, g.state === "post", g.state === "pre")}<p class="sh-mf">${statusLine(g)}</p>` : `${koTeam(null)}${koTeam(null)}<p class="sh-mf">To be decided</p>`}</div>`;
+function koCard(g, seeds, head) {
+  const side = (s) => s && s.abbr !== "TBD"
+    ? `<div class="po-tm${g.state === "post" ? (s.winner ? " won" : " lost") : ""}"><span class="po-seed">${seeds[s.abbr] ?? ""}</span>${logo(s, "1.4rem")}<b>${esc(s.abbr)}</b><span class="po-sc">${g.state === "pre" ? "" : s.score ?? ""}</span></div>`
+    : `<div class="po-tm tbd"><span class="po-seed"></span>${logo(null, "1.4rem")}<b>TBD</b></div>`;
+  if (g && g.home?.abbr === "TBD" && g.away?.abbr === "TBD") return `<div class="po-card tbd">${head ? `<div class="po-mh">${head}</div>` : ""}${side(null)}${side(null)}<p class="po-mf">${statusLine(g)}</p></div>`;
+  if (!g) return `<div class="po-card tbd">${head ? `<div class="po-mh">${head}</div>` : ""}${side(null)}${side(null)}<p class="po-mf">To Be Determined</p></div>`;
+  return `<button type="button" class="po-card${g.state === "in" ? " live" : ""}" data-game="${esc(g.id)}" aria-label="Box score">${head ? `<div class="po-mh">${head}</div>` : ""}${side(g.away)}${side(g.home)}<p class="po-mf">${statusLine(g)} <span class="po-go">Box score ›</span></p></button>`;
+}
 function cupBracket(d) {
-  const cup = d.cup, cm = confMap(d);
-  if (!cup) return `<div class="empty">NBA Cup knockouts haven't been scheduled yet.</div>`;
-  const { qf, sf, final } = cup.knockout;
-  const confOfGame = (g) => cm.get(g.home.abbr !== "TBD" ? g.home.abbr : g.away.abbr) || "";
-  const byConf = (list, c) => list.filter((g) => confOfGame(g) === c);
-  if (!qf.length) return `<div class="empty">Quarterfinals are set once group play ends${cup.groupPlayComplete ? "" : " — see the group tables for the race"}.</div>`;
-  const col = (title, items) => `<div class="sh-col"><h4 class="sh-rnd">${title}</h4>${items.join("")}</div>`;
-  const sfFor = (c) => byConf(sf, c)[0] || sf.find((g) => !confOfGame(g) && c === (sf.indexOf(g) === 0 ? "East" : "West")) || null;
-  return `<p class="sh-note">Single elimination. Quarterfinals at higher-seeded teams; Semifinals and the Championship in Las Vegas.</p>
-  <div class="sh-ko">
-    ${col("Quarterfinals", ["East", "West"].flatMap((c) => byConf(qf, c).map((g) => koGame(g, c))))}
-    ${col("Semifinals · Las Vegas", ["East", "West"].map((c) => koGame(sfFor(c), c)))}
-    ${col("Championship · Las Vegas", [koGame(final, "NBA Cup Final")])}
-  </div>`;
+  const cup = d.cup; if (!cup) return `<div class="empty">The Emirates NBA Cup knockouts haven't been scheduled yet.</div>`;
+  const seeds = cup.seeds || {}, { qf, sf, final } = cup.knockout;
+  const confOf = new Map(); for (const g of cup.groups) for (const t of g.teams) confOf.set(t.abbr, g.conf);
+  const cOf = (g) => confOf.get(g.home.abbr) || confOf.get(g.away.abbr) || "";
+  const minSeed = (g) => Math.min(seeds[g.home.abbr] ?? 9, seeds[g.away.abbr] ?? 9);
+  const qfs = (c) => { const l = qf.filter((g) => cOf(g) === c).sort((a, b) => minSeed(a) - minSeed(b)); return [l[0] || null, l[1] || null]; };
+  const sfOf = (c) => sf.find((g) => cOf(g) === c) || null;
+  const col = (title, cards) => `<div class="po-col"><h4>${title}</h4><div class="po-stack">${cards.join("")}</div></div>`;
+  return `<p class="st-note">Single elimination. Quarterfinals at the higher seed; Semifinals and the Championship in Las Vegas. Tap a game for its box score.</p>
+    <div class="po-scroll"><div class="po-bracket cup">
+      ${col("Quarterfinals", ["East", "West"].flatMap((c) => qfs(c).map((g, i) => koCard(g, seeds, `${c} · ${i ? "2 vs 3" : "1 vs 4"}`))))}
+      ${col("Semifinals · Las Vegas", ["East", "West"].map((c) => koCard(sfOf(c), seeds, c)))}
+      ${col("Championship · Las Vegas", [koCard(final, seeds, "Emirates NBA Cup Final")])}
+    </div></div>`;
 }
 
-/* ---------------- Playoffs ---------------- */
-function teamSeries(p, abbr) {
-  const s = p.series.filter((x) => x.teams.some((t) => t.abbr === abbr)).sort((a, b) => b.round - a.round)[0];
-  if (!s) return "";
-  const me = s.teams.find((t) => t.abbr === abbr), op = s.teams.find((t) => t.abbr !== abbr);
-  const rd = ["", "R1", "Semis", "Conf. Finals", "Finals"][s.round];
-  if (s.winner) return s.winner === abbr ? (s.round === 4 ? `Champions ${me.wins}-${op.wins}` : `Won ${rd} ${me.wins}-${op.wins}`) : `Lost ${rd} ${me.wins}-${op.wins}`;
-  return `${rd}: ${me.wins === op.wins ? "Tied" : me.wins > op.wins ? "Leads" : "Trails"} ${me.wins}-${op.wins}`;
-}
-function playoffTable(d, lastBtn) {
-  const p = d.playoffs; if (!p?.seeds) return `<div class="empty">Playoff seeds aren't available right now.</div>`;
-  const head = p.real ? `<p class="sh-note"><b>${esc(d.season)} postseason</b> · seeds, Play-In results and series records.</p>` : `<p class="sh-note"><b>Projected</b> · the ${esc(d.season)} postseason starts in April. Seeds as of today. ${lastBtn}</p>`;
-  const confs = ["East", "West"].map((k) => {
-    const seeds = p.seeds[k] || [];
-    return `<section class="panel"><h3>${k}</h3><table class="sh-table"><thead><tr><th>Team</th><th>W-L</th><th>${p.real ? "Postseason" : "Path"}</th></tr></thead><tbody>
-      ${seeds.map((t) => `${t.seed === 7 ? `<tr class="sh-line pi"><td colspan="3"><span>Play-In · 7–10</span></td></tr>` : ""}<tr class="${t.seed <= 6 ? "z-po" : "z-pi"}"><td><div class="who" data-team-hub="${esc(t.abbr)}" role="button" tabindex="0"><span class="seed">${t.seed}</span>${logo(t, "1.5rem")}<span class="nm">${esc(t.name)}</span></div></td>
-        <td>${t.w}-${t.l}</td><td class="sh-path">${esc(p.real ? [t.playIn, teamSeries(p, t.abbr)].filter(Boolean).join(" · ") || (t.seed <= 6 ? "Clinched" : "") : t.seed <= 6 ? "Playoffs" : "Play-In")}</td></tr>`).join("")}
-    </tbody></table></section>`;
-  }).join("");
-  const pi = p.playIn.length ? `<section class="panel sh-br"><h3>Play-In results</h3><div class="sh-grid2">${p.playIn.map((g) => koGame(g, `${esc(g.conf)} · ${esc(g.label)}`)).join("")}</div></section>` : "";
-  return `${head}<div class="standings">${confs}</div>${pi}`;
-}
-function seriesCard(s, seedOf) {
-  const done = !!s.winner;
-  const row = (t) => `<div class="sh-tm${done && s.winner === t.abbr ? " won" : done ? " lost" : ""}" data-team-hub="${esc(t.abbr)}" role="button" tabindex="0"><span class="seed">${seedOf(t.abbr) ?? ""}</span>${logo(t)}<b>${esc(t.abbr)}</b><span class="sh-sc">${t.wins}</span></div>`;
-  const foot = done ? esc(s.summary || `${s.winner} wins series`) : s.next ? (s.next.state === "in" ? `<span class="sh-live"><i></i>Game ${s.gamesPlayed + 1} · ${esc(s.next.detail)}</span>` : `Game ${s.gamesPlayed + 1} · ${esc(when(s.next.date))}`) : esc(s.summary || "Series tied 0-0");
-  return `<div class="sh-match${s.next?.state === "in" ? " is-live" : ""}">${row(s.teams[0])}${row(s.teams[1])}<p class="sh-mf">${foot}</p></div>`;
-}
-function playoffBracket(d, lastBtn) {
-  const p = d.playoffs; if (!p) return `<div class="empty">Bracket isn't available right now.</div>`;
-  if (!p.real) return projectedBracket(p.projected, { title: "Projected playoff bracket", note: `The ${d.season} postseason starts in April. Seeds as of today.` }) + `<p class="sh-note">${lastBtn}</p>`;
-  const seedOf = (abbr) => { for (const k of ["East", "West"]) { const t = (p.seeds[k] || []).find((x) => x.abbr === abbr); if (t) return t.finalSeed ?? t.seed; } return null; };
-  const ORDER = [1, 8, 4, 5, 3, 6, 2, 7]; const pos = (s) => Math.min(...s.teams.map((t) => { const i = ORDER.indexOf(seedOf(t.abbr)); return i < 0 ? 9 : i; }));
-  const rounds = [1, 2, 3].map((r) => `<div class="sh-col"><h4 class="sh-rnd">${["", "First Round", "Conference Semifinals", "Conference Finals"][r]}</h4>
-    ${["East", "West"].map((c) => { const list = p.series.filter((s) => s.round === r && s.conf === c).sort((a, b) => pos(a) - pos(b)); return list.length ? `<div class="sh-sub">${c}</div>${list.map((s) => seriesCard(s, seedOf)).join("")}` : ""; }).join("") || `<p class="sh-mf">Not started</p>`}</div>`).join("");
-  const fin = p.series.find((s) => s.round === 4);
-  const piCol = p.playIn.length ? `<div class="sh-col"><h4 class="sh-rnd">Play-In</h4>${["East", "West"].map((c) => { const l = p.playIn.filter((g) => g.conf === c); return l.length ? `<div class="sh-sub">${c}</div>${l.map((g) => koGame(g, esc(g.label))).join("")}` : ""; }).join("")}</div>` : "";
-  return `<p class="sh-note"><b>${esc(d.season)} postseason</b> · series scores and next game times. ${lastBtn}</p>
-    <div class="sh-ko sh-ko5">${piCol}${rounds}<div class="sh-col"><h4 class="sh-rnd">NBA Finals</h4>${fin ? seriesCard(fin, seedOf) : `<div class="sh-match">${koTeam(null)}${koTeam(null)}<p class="sh-mf">To be decided</p></div>`}</div></div>`;
-}
-
-/* ---------------- mount ---------------- */
-export function mountStandings(el, { onError } = {}) {
-  const st = { open: false, mode: null, view: "table", last: false, data: null, lastData: null };
-  let timer = 0, alive = true;
-  const load = async (last = false) => {
-    const r = await fetch(`/api/standings-hub${last ? "?season=last" : ""}`);
-    if (!r.ok) throw new Error(`Standings ${r.status}`);
-    return (await r.json()).data;
-  };
-  const cur = () => (st.mode === "playoffs" && st.last ? st.lastData : st.data);
-  function render() {
-    const d = st.data;
-    if (!d) { el.innerHTML = `<button class="sh-card press" type="button" disabled><span class="sh-t">Standings</span><span class="sh-pill">Loading…</span></button>`; return; }
-    st.mode ||= d.phase;
-    const s = summary(d);
-    const card = `<button class="sh-card press" type="button" aria-expanded="${st.open}" aria-controls="shBody" data-act="toggle">
-      <span class="sh-t">Standings<small>${esc(d.season)}</small></span>
-      <span class="sh-pills"><span class="sh-pill">${s.top || "—"}</span><span class="sh-pill phase${s.live ? " live" : ""}">${s.live ? "<i></i>" : ""}${esc(s.badge)}</span></span>
-      <svg class="sh-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
-    if (!st.open) { el.innerHTML = card; return; }
-    const lastBtn = st.mode === "playoffs" ? `<button class="sh-link" type="button" data-act="last">${st.last ? `Back to ${esc(d.season)}` : `View ${Number(d.year) - 2}–${String(Number(d.year) - 1).slice(2)} playoffs`}</button>` : "";
-    const v = cur();
+export function mountStandings(el, { onError, onGame } = {}) {
+  const st = { tab: pref.get("htx:stTab", "conf"), cup: pref.get("htx:stCup", "groups") };
+  if (!TABS.some(([k]) => k === st.tab)) st.tab = "conf";
+  let data = null;
+  function paint(d = data) {
+    data = d; if (!d) { el.innerHTML = `<div class="skeleton"></div>`; return; }
+    const confs = d.regular?.conferences || [];
     let body;
-    if (!v) body = `<div class="skeleton"></div>`;
-    else if (st.mode === "regular") body = st.view === "table" ? regularTable(v) : projectedBracket(v.playoffs?.projected || null, {});
-    else if (st.mode === "cup") body = st.view === "table" ? cupTable(v) : cupBracket(v);
-    else body = st.view === "table" ? playoffTable(v, lastBtn) : playoffBracket(v, lastBtn);
-    el.innerHTML = `${card}<div class="sh-body" id="shBody">
-      ${seg("mode", MODES, st.mode, "Competition")}
-      <div class="sh-sub-row">${seg("view", VIEWS, st.view, "Display")}${st.mode === d.phase && !st.last ? `<span class="sh-auto">Auto-selected for today</span>` : ""}</div>
-      <div class="sh-content">${body}</div></div>`;
+    if (st.tab === "cup") body = `${segHtml("cup", CUP_VIEWS, st.cup, "NBA Cup view")}${st.cup === "bracket" ? cupBracket(d) : cupGroups(d)}`;
+    else if (!confs.length) body = `<div class="empty">Standings aren't available right now.</div>`;
+    else if (st.tab === "conf") body = conferenceTables(confs).map((s) => table(s, { cuts: true })).join("") + legend(true);
+    else if (st.tab === "league") body = leagueTable(confs).map((s) => table(s)).join("") + legend(false);
+    else body = divisionTables(confs).map((s) => table(s)).join("") + legend(false);
+    el.innerHTML = `<nav class="st-tabs" role="tablist" aria-label="Standings view">${TABS.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === st.tab}">${t}</button>`).join("")}</nav>
+      <div class="st-body">${body}</div><p class="st-asof">${esc(d.season)} · updated ${new Date(d.asOf || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>`;
   }
-  el.addEventListener("click", async (e) => {
-    const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "toggle") { st.open = !st.open; render(); return; }
-    if (act === "last") {
-      st.last = !st.last; render();
-      if (st.last && !st.lastData) { try { st.lastData = await load(true); } catch (err) { st.last = false; onError?.(err); } if (alive) render(); }
-      return;
-    }
-    const b = e.target.closest("[data-seg] button"); if (!b) return;
-    const which = b.closest("[data-seg]").dataset.seg;
-    if (which === "mode") { st.mode = b.dataset.k; if (st.mode !== "playoffs") st.last = false; } else st.view = b.dataset.k;
-    render();
+  el.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tab]"); if (t) { st.tab = t.dataset.tab; pref.set("htx:stTab", st.tab); return paint(); }
+    const s = e.target.closest('[data-seg="cup"] button'); if (s) { st.cup = s.dataset.k; pref.set("htx:stCup", st.cup); return paint(); }
+    const g = e.target.closest("[data-game]"); if (g) onGame?.(g.dataset.game);
   });
-  const tick = async () => {
-    try { st.data = await load(); if (alive) render(); } catch (err) { if (!st.data) el.innerHTML = `<div class="empty">Standings couldn't load. Pull to refresh or try again shortly.</div>`; onError?.(err); }
-    if (alive) timer = setTimeout(tick, 60e3);
+  paint(null);
+  const bar = document.getElementById("bar");                // section headers stick just under the app bar
+  el.style.setProperty("--st-stick", `${bar?.offsetHeight || 0}px`);
+  return poll(el, paint, onError);
+}
+
+/* ================= PLAYOFFS (bracket only) ================= */
+const PO_MODES = [["official", "Official Bracket"], ["live", "Live Playoff Bracket"]];
+const R1 = [[1, 8], [4, 5], [3, 6], [2, 7]];
+const tbdTeam = (seed = "") => `<div class="po-tm tbd"><span class="po-seed">${seed}</span>${logo(null, "1.4rem")}<b>TBD</b></div>`;
+const seedRow = (t, seed, extra = "") => t ? `<div class="po-tm"><span class="po-seed">${seed ?? t.seed}</span>${logo(t, "1.4rem")}<b>${esc(t.abbr)}</b><span class="po-rec">${t.w}-${t.l}</span>${extra}</div>` : tbdTeam(seed);
+const tbdCard = (head = "", n = 2) => `<div class="po-card tbd">${head ? `<div class="po-mh">${head}</div>` : ""}${tbdTeam()}${n > 1 ? tbdTeam() : ""}<p class="po-mf">To Be Determined</p></div>`;
+
+/** Bracket model for one conference: { playIn: [3 cards], r1: [4], semis: [2], finals: [1] } as HTML. */
+function confBracket(conf, d, mode) {
+  const p = d.playoffs || {}, seeds = p.seeds?.[conf] || [];
+  const at = (n) => seeds[n - 1] || null;
+  const real = !!p.real;
+  if (!real && mode === "official") {
+    return { playIn: ["7 vs 8", "9 vs 10", "For the #8 seed"].map((h) => tbdCard(h)), r1: R1.map(([a, b]) => tbdCard(`${a} vs ${b}`)), semis: [tbdCard(), tbdCard()], finals: [tbdCard("Conference Finals")] };
+  }
+  if (!real) {   // live projection: Play-In and First Round from today's standings; later rounds stay TBD
+    const pi = [[7, 8, "7 vs 8 · winner is #7"], [9, 10, "9 vs 10"]].map(([a, b, h]) => `<div class="po-card proj"><div class="po-mh">${h}</div>${seedRow(at(a), a)}${seedRow(at(b), b)}<p class="po-mf">Projected</p></div>`);
+    pi.push(`<div class="po-card tbd"><div class="po-mh">For the #8 seed</div>${tbdTeam()}${tbdTeam()}<p class="po-mf">7/8 loser vs 9/10 winner</p></div>`);
+    const r1 = R1.map(([a, b]) => `<div class="po-card proj"><div class="po-mh">${a} vs ${b}${b >= 7 ? " · via Play-In" : ""}</div>${seedRow(at(a), a)}${seedRow(at(b), b)}<p class="po-mf">Projected</p></div>`);
+    return { playIn: pi, r1, semis: [tbdCard(), tbdCard()], finals: [tbdCard("Conference Finals")] };
+  }
+  // real postseason: Play-In games, then series by round
+  const seedOf = (abbr) => { const t = seeds.find((x) => x.abbr === abbr); return t ? t.finalSeed ?? t.seed : ""; };
+  const piG = (slot) => (p.playIn || []).find((g) => g.conf === conf && g.slot === slot) || null;
+  const piCard = (slot, head) => { const g = piG(slot); if (!g) return tbdCard(head);
+    const side = (s) => `<div class="po-tm${g.state === "post" ? (s.winner ? " won" : " lost") : ""}"><span class="po-seed">${seedOf(s.abbr)}</span>${logo(s, "1.4rem")}<b>${esc(s.abbr)}</b><span class="po-sc">${g.state === "pre" ? "" : s.score ?? ""}</span></div>`;
+    return `<button type="button" class="po-card${g.state === "in" ? " live" : ""}" data-game="${esc(g.id)}"><div class="po-mh">${head}</div>${side(g.away)}${side(g.home)}<p class="po-mf">${statusLine(g)} <span class="po-go">Box score ›</span></p></button>`; };
+  const ser = (round) => (p.series || []).filter((s) => s.round === round && s.conf === conf);
+  const card = (s, head = "") => { if (!s) return tbdCard(head);
+    const done = !!s.winner;
+    const row = (t) => `<div class="po-tm${done ? (s.winner === t.abbr ? " won" : " lost") : ""}"><span class="po-seed">${seedOf(t.abbr)}</span>${logo(t, "1.4rem")}<b>${esc(t.abbr)}</b><span class="po-sc">${t.wins}</span></div>`;
+    const foot = done ? esc(s.summary || `${s.winner} wins series`) : s.next ? (s.next.state === "in" ? `<span class="po-live"><i></i>Game ${s.gamesPlayed + 1} · ${esc(s.next.detail)}</span>` : `Game ${s.gamesPlayed + 1} · ${esc(when(s.next.date))}`) : esc(s.summary || "Series tied 0-0");
+    return `<button type="button" class="po-card${s.next?.state === "in" ? " live" : ""}"${s.gameId ? ` data-game="${esc(s.gameId)}"` : ""}>${head ? `<div class="po-mh">${head}</div>` : ""}${row(s.teams[0])}${row(s.teams[1])}<p class="po-mf">${foot}</p></button>`; };
+  const r1s = ser(1), bySeed = (a) => r1s.find((s) => s.teams.some((t) => +seedOf(t.abbr) === a)) || null;
+  const semis = ser(2), ORDER = [1, 8, 4, 5, 3, 6, 2, 7];
+  const pos = (s) => Math.min(...s.teams.map((t) => { const i = ORDER.indexOf(+seedOf(t.abbr)); return i < 0 ? 9 : i; }));
+  semis.sort((a, b) => pos(a) - pos(b));
+  return {
+    playIn: [piCard("7v8", "7 vs 8"), piCard("9v10", "9 vs 10"), piCard("8th", "For the #8 seed")],
+    r1: R1.map(([a, b]) => card(bySeed(a), `${a} vs ${b}`)),
+    semis: [card(semis[0] || null), card(semis[1] || null)],
+    finals: [card(ser(3)[0] || null, "Conference Finals")],
   };
-  render(); tick();
-  return () => { alive = false; clearTimeout(timer); };
+}
+function playoffBracket(d, mode) {
+  const p = d.playoffs || {};
+  const col = (title, cards) => `<div class="po-col"><h4>${title}</h4><div class="po-stack">${cards.join("")}</div></div>`;
+  const conf = (c) => { const b = confBracket(c, d, mode);
+    return `<section class="po-conf"><h3>${c === "East" ? "Eastern" : "Western"} Conference</h3><div class="po-scroll"><div class="po-bracket">
+      ${col("Play-In", b.playIn)}${col("First Round", b.r1)}${col("Conf. Semifinals", b.semis)}${col("Conf. Finals", b.finals)}</div></div></section>`; };
+  const fin = p.real ? (p.series || []).find((s) => s.round === 4) : null;
+  const finals = fin ? (() => { const row = (t) => `<div class="po-tm${fin.winner ? (fin.winner === t.abbr ? " won" : " lost") : ""}">${logo(t, "1.4rem")}<b>${esc(t.abbr)}</b><span class="po-sc">${t.wins}</span></div>`;
+      return `<button type="button" class="po-card"${fin.gameId ? ` data-game="${esc(fin.gameId)}"` : ""}><div class="po-mh">NBA Finals</div>${row(fin.teams[0])}${row(fin.teams[1])}<p class="po-mf">${esc(fin.summary || (fin.next ? `Game ${fin.gamesPlayed + 1} · ${when(fin.next.date)}` : ""))}</p></button>`; })()
+    : tbdCard("NBA Finals");
+  return `${conf("East")}${conf("West")}<section class="po-conf po-finals"><h3>NBA Finals</h3>${finals}</section>`;
+}
+export function mountPlayoffs(el, { onError, onGame } = {}) {
+  let mode = pref.get("htx:poMode", "official"), data = null;
+  if (!PO_MODES.some(([k]) => k === mode)) mode = "official";
+  function paint(d = data) {
+    data = d; if (!d) { el.innerHTML = `<div class="skeleton"></div>`; return; }
+    const real = !!d.playoffs?.real;
+    const note = real ? `<p class="st-note"><span class="po-badge live"><i></i>Playoffs underway</span> Official series, best-of-7 scores and box scores, live.</p>`
+      : mode === "live" ? `<p class="st-note"><span class="po-badge">Projected as of Today</span> Play-In and First Round from the current ${esc(d.season)} standings. Later rounds stay TBD until series are decided.</p>`
+      : `<p class="st-note">Matchups appear here once seeding is official. Switch to <b>Live Playoff Bracket</b> for today's projection.</p>`;
+    el.innerHTML = `<div class="po-top">${segHtml("po", PO_MODES, mode, "Bracket mode")}</div>${note}${playoffBracket(d, real ? "official" : mode)}
+      <p class="st-asof">${esc(d.season)} · updated ${new Date(d.asOf || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>`;
+  }
+  el.addEventListener("click", (e) => {
+    const s = e.target.closest('[data-seg="po"] button'); if (s) { mode = s.dataset.k; pref.set("htx:poMode", mode); return paint(); }
+    const g = e.target.closest("[data-game]"); if (g) onGame?.(g.dataset.game);
+  });
+  paint(null);
+  return poll(el, paint, onError);
 }

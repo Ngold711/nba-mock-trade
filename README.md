@@ -1097,3 +1097,22 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
     - 2 Rounds: picks 1–60.
   - The board, On the Clock, sim-to-my-pick, Auto-fill, "Draft complete" and saved/posted payloads (`length`, `totalPicks`) all follow the mode.
   - Picks beyond a shorter mode are kept for when you switch back.
+
+## Round 42: NBA-app-style Standings, Emirates NBA Cup, Playoffs bracket
+
+- **Standings** (Live › Standings) use a plain, ad-free table layout like the official NBA app.
+  - Underline tabs: Conference | League | Division | Emirates NBA Cup. The chosen tab is remembered (`htx:stTab`).
+  - Each row has rank, logo and abbreviation, then right-aligned W, L, PCT, GB and STRK (green W / red L).
+  - Rows alternate `#FFFFFF` / `#F8F9FA` in light; dark uses `#121721` / `#161C27`. Section headers (EAST/WEST, TEAMS, the six divisions) are sticky.
+  - Conference view: a dashed line after seed 6 (Play-In start) and a solid line after seed 10 (Play-In end).
+  - The footer legend lists x, o, e, w, nw, p, sw, a, c, se, pi, the two cut lines, and ps. Codes are shown only when ESPN reports a clinch (ESPN's `clincher` stat, now in `normalizeStandings`).
+- **Emirates NBA Cup tab**
+  - Segmented toggle: Group Play | Knockout Bracket.
+  - Group Play: East/West Groups A–C with W, L, PCT, GB, DIFF, STRK. Group winners have a green stripe and wild cards an amber one.
+    - Group letters come from nba.com's published 2026 Cup groups. They are applied only when a group's ESPN-derived membership matches exactly.
+  - Knockout Bracket: QF → SF (Las Vegas) → Championship, with seeds, logos and live/final scores. Tap a game for its box score.
+- **Playoffs tab** (new, right after Standings). It shows the bracket only: Play-In → First Round → Conf Semis → Conf Finals → NBA Finals.
+  - Official Bracket: before the postseason, every slot is a grayed TBD card with a silhouette.
+  - Live Playoff Bracket: fills the Play-In and First Round from today's standings, marked "Projected as of Today". Later rounds stay TBD.
+  - Once postseason games exist on ESPN's scoreboard, both modes show real series, best-of-7 scores and box-score links.
+- **Data:** `/api/standings-hub` serves standings views, Cup groups/seeds/knockouts and playoff series from ESPN. The UI refreshes it every 60s.

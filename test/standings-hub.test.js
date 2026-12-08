@@ -100,3 +100,31 @@ test("projectedBracket: Play-In 7v8 / 9v10 and 1v8, 4v5, 3v6, 2v7", () => {
   assert.deepEqual(b.West.firstRound.map(([a, x]) => [a.seed, x.seed]), [[1, 8], [4, 5], [3, 6], [2, 7]]);
   assert.ok(b.East.firstRound[0][1].tbd);
 });
+
+import { conferenceTables, leagueTable, divisionTables, clinchCode, cupSeeds, cupGroupExtras, CUP_GROUP_NAMES, DIVISIONS } from "../service/standings-hub.js";
+test("NBA-app views: conference seeds, league GB from the leader, division tables, clinch codes", () => {
+  const T = (abbr, w, l, seed, extra = {}) => ({ team: { abbr }, wins: w, losses: l, pctText: (w / (w + l)).toFixed(3).replace(/^0/, ""), gb: "-", seed, streak: "W2", ...extra });
+  const confs = [{ name: "Eastern Conference", teams: [T("BOS", 20, 4, 1, { clincher: "x" }), T("NY", 18, 6, 2, { gb: "2" }), T("PHI", 10, 14, 3, { gb: "10", clincher: "y" })] },
+    { name: "Western Conference", teams: [T("OKC", 22, 2, 1, { clincher: "z" }), T("SA", 12, 12, 2, { gb: "10", clincher: "e" })] }];
+  const c = conferenceTables(confs);
+  assert.deepEqual(c.map((x) => x.title), ["EAST", "WEST"]);
+  assert.deepEqual(c[0].rows.map((r) => [r.rank, r.abbr, r.clinch]), [[1, "BOS", "x"], [2, "NY", ""], [3, "PHI", "a"]]);
+  assert.deepEqual(c[1].rows.map((r) => r.clinch), ["w", "o"]);
+  const L = leagueTable(confs)[0];
+  assert.equal(L.title, "TEAMS"); assert.deepEqual(L.rows.map((r) => [r.abbr, r.gb]), [["OKC", "-"], ["BOS", "2"], ["NY", "4"], ["SA", "10"], ["PHI", "12"]]);
+  const D = divisionTables(confs);
+  assert.deepEqual(D.map((d) => d.title), ["ATLANTIC", "CENTRAL", "SOUTHEAST", "NORTHWEST", "PACIFIC", "SOUTHWEST"]);
+  assert.deepEqual(D[0].rows.map((r) => [r.abbr, r.gb]), [["BOS", "-"], ["NY", "2"], ["PHI", "10"]]);
+  assert.equal(Object.values(DIVISIONS).flat().flatMap(([, l]) => l).length, 30);
+  assert.equal(clinchCode("", "BOS"), ""); assert.equal(clinchCode("pb", "MIA"), "pi"); assert.equal(clinchCode("y", "LAL"), "p");
+});
+test("NBA Cup: published group letters, seeds 1–3 + wild card 4, group GB/PCT/streak", () => {
+  assert.equal(Object.keys(CUP_GROUP_NAMES[2027]).length, 6);
+  const t = (abbr, w, l, diff, extra = {}) => ({ abbr, w, l, diff, pf: 100, ...extra });
+  const groups = [{ conf: "East", teams: [t("DET", 4, 0, 40, { groupWinner: true }), t("TOR", 3, 1, 5)] }, { conf: "East", teams: [t("ATL", 3, 1, 20, { groupWinner: true }), t("BOS", 3, 1, 10, { wildCard: true })] },
+    { conf: "East", teams: [t("PHI", 3, 1, 30, { groupWinner: true })] }];
+  assert.deepEqual(cupSeeds(groups), { DET: 1, PHI: 2, ATL: 3, BOS: 4 });
+  const g = (h, a, hs, as) => ({ note: "NBA Cup - Group Play", state: "post", date: `2026-11-0${hs % 9}`, home: { abbr: h, score: hs }, away: { abbr: a, score: as } });
+  cupGroupExtras(groups.slice(0, 1), [g("DET", "TOR", 110, 100)]);
+  assert.deepEqual([groups[0].teams[1].gb, groups[0].teams[1].pct, groups[0].teams[1].streak, groups[0].teams[0].streak], ["1", ".750", "L1", "W1"]);
+});

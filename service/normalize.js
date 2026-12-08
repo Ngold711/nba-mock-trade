@@ -303,6 +303,7 @@ export function normalizeStandings(json) {
         ppg: val("avgpointsfor", null),
         oppPpg: val("avgpointsagainst", null),
         diff: val("differential", null),
+        clincher: disp("clincher", ""),   // ESPN clinch code (x, y, z, e, pb, *) once a team clinches or is eliminated
       };
     });
     teams.sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99) || b.pct - a.pct);

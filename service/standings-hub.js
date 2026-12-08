@@ -126,7 +126,7 @@ export function postseasonFromGames(games) {
     for (const g of done) { const w = g.home.score > g.away.score ? g.home.abbr : g.away.abbr; teams.find((t) => t.abbr === w).wins++; }
     const winner = teams.find((t) => t.wins >= 4)?.abbr || null;
     const next = winner ? null : s.games.find((g) => g.state !== "post") || null;
-    return { round: s.round, roundName: s.roundName, conf: s.conf, teams, winner, completed: !!winner, summary: last?.series?.summary || "", next: next ? { date: next.date, detail: next.detail, state: next.state, home: next.home.abbr } : null, gamesPlayed: done.length };
+    return { round: s.round, roundName: s.roundName, conf: s.conf, gameId: (s.games.find((g) => g.state === "in") || done.at(-1) || s.games[0])?.id || null, teams, winner, completed: !!winner, summary: last?.series?.summary || "", next: next ? { date: next.date, detail: next.detail, state: next.state, home: next.home.abbr } : null, gamesPlayed: done.length };
   }).sort((a, b) => a.round - b.round || a.conf.localeCompare(b.conf));
   return { playIn, series, started: playIn.length > 0 || series.length > 0 };
 }
@@ -161,4 +161,92 @@ export function projectedBracket(conferences) {
     };
   };
   return { East: conf("East"), West: conf("West"), seeds };
+}
+
+/* ------------------------------------------------------------------ NBA-app views (Round 42) */
+// The six divisions (ESPN abbreviations). Fixed by the league, not by data.
+export const DIVISIONS = {
+  East: [["Atlantic", ["BOS", "BKN", "NY", "PHI", "TOR"]], ["Central", ["CHI", "CLE", "DET", "IND", "MIL"]], ["Southeast", ["ATL", "CHA", "MIA", "ORL", "WSH"]]],
+  West: [["Northwest", ["DEN", "MIN", "OKC", "POR", "UTAH"]], ["Pacific", ["GS", "LAC", "LAL", "PHX", "SAC"]], ["Southwest", ["DAL", "HOU", "MEM", "NO", "SA"]]],
+};
+const DIV_CODE = { Atlantic: "a", Central: "c", Southeast: "se", Northwest: "nw", Pacific: "p", Southwest: "sw" };
+export const divisionOf = (abbr) => { for (const c of ["East", "West"]) for (const [d, list] of DIVISIONS[c]) if (list.includes(abbr)) return { conf: c, division: d }; return null; };
+// The NBA app's clinch legend. Codes are shown only when ESPN reports a clinch (never inferred).
+export const CLINCH_LEGEND = [["x", "Clinched Playoff Berth"], ["o", "Eliminated from Playoff Contention"], ["e", "Clinched Eastern Conference"], ["w", "Clinched Western Conference"],
+  ["nw", "Clinched Northwest Division"], ["p", "Clinched Pacific Division"], ["sw", "Clinched Southwest Division"], ["a", "Clinched Atlantic Division"], ["c", "Clinched Central Division"],
+  ["se", "Clinched Southeast Division"], ["pi", "Clinched Play-In Tournament"], ["ps", "Clinched Postseason"], ["--", "Play-In Tournament Start"], ["-", "Play-In Tournament End"]];
+/** ESPN clinch code → NBA-app code: z/* (conference) → e|w, y (division) → its division code, x → x, e (eliminated) → o, pb → pi. */
+export function clinchCode(espn, abbr) {
+  const c = String(espn || "").trim().toLowerCase(); if (!c) return "";
+  const where = divisionOf(abbr);
+  if (c === "z" || c === "*") return where ? (where.conf === "East" ? "e" : "w") : "";
+  if (c === "y") return where ? DIV_CODE[where.division] : "";
+  if (c === "e") return "o";
+  if (c === "pb" || c === "pi") return "pi";
+  return ["x", "ps", "o"].includes(c) ? c : "";
+}
+const winPct = (t) => (t.wins + t.losses ? t.wins / (t.wins + t.losses) : 0);
+const gbFrom = (lead) => (t) => { const g = ((lead.wins - t.wins) + (t.losses - lead.losses)) / 2; return g <= 0 ? "-" : Number.isInteger(g) ? String(g) : g.toFixed(1); };
+const byRecord = (a, b) => winPct(b) - winPct(a) || b.wins - a.wins || (a.seed ?? 99) - (b.seed ?? 99);
+const row = (t, rank, gb, conf) => ({ rank, abbr: t.team.abbr, team: t.team, wins: t.wins, losses: t.losses, pct: t.pctText || winPct(t).toFixed(3).replace(/^0/, ""), gb, streak: t.streak || "", clinch: clinchCode(t.clincher, t.team.abbr), conf });
+/** Conference view: seed order with ESPN's conference GB. */
+export function conferenceTables(conferences) {
+  return (conferences || []).map((c) => {
+    const conf = /east/i.test(c.name || c.abbr) ? "East" : "West";
+    const teams = [...c.teams].sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99) || byRecord(a, b));
+    return { key: conf, title: conf.toUpperCase(), rows: teams.map((t, i) => row(t, t.seed ?? i + 1, t.gb || "-", conf)) };
+  }).sort((a, b) => a.key.localeCompare(b.key));
+}
+/** League view: all 30 by record, GB from the league leader. */
+export function leagueTable(conferences) {
+  const all = (conferences || []).flatMap((c) => c.teams.map((t) => ({ t, conf: /east/i.test(c.name || c.abbr) ? "East" : "West" })));
+  all.sort((a, b) => byRecord(a.t, b.t));
+  const gb = all.length ? gbFrom(all[0].t) : () => "-";
+  return [{ key: "league", title: "TEAMS", rows: all.map(({ t, conf }, i) => row(t, i + 1, gb(t), conf)) }];
+}
+/** Division view: six tables, GB from each division leader. */
+export function divisionTables(conferences) {
+  const by = new Map((conferences || []).flatMap((c) => c.teams.map((t) => [t.team.abbr, t])));
+  return ["East", "West"].flatMap((conf) => DIVISIONS[conf].map(([name, abbrs]) => {
+    const teams = abbrs.map((a) => by.get(a)).filter(Boolean).sort(byRecord);
+    const gb = teams.length ? gbFrom(teams[0]) : () => "-";
+    return { key: name, title: name.toUpperCase(), conf, rows: teams.map((t, i) => row(t, i + 1, gb(t), conf)) };
+  }));
+}
+/** NBA Cup group letters, as published by the NBA for each Cup (keyed by the sorted ESPN abbreviations of the group).
+ *  2026 Emirates NBA Cup (2026–27 season): nba.com/news/emirates-nba-cup-2026-groups-announced. Groups that don't
+ *  match a published list exactly keep a neutral number. */
+export const CUP_GROUP_NAMES = {
+  2027: {
+    "BKN,DET,MIL,ORL,TOR": "East Group A", "CLE,IND,MIA,NY,PHI": "East Group B", "ATL,BOS,CHA,CHI,WSH": "East Group C",
+    "DAL,DEN,HOU,PHX,UTAH": "West Group A", "LAC,MEM,MIN,NO,OKC": "West Group B", "GS,LAL,POR,SA,SAC": "West Group C",
+  },
+};
+/** Cup knockout seeds per conference: group winners 1–3 by record, point differential, points scored; wild card 4. */
+export function cupSeeds(groups) {
+  const out = {};
+  for (const conf of ["East", "West"]) {
+    const gs = (groups || []).filter((g) => g.conf === conf);
+    const winners = gs.map((g) => g.teams.find((t) => t.groupWinner)).filter(Boolean)
+      .sort((x, y) => y.w - x.w || x.l - y.l || y.diff - x.diff || y.pf - x.pf);
+    winners.forEach((t, i) => { out[t.abbr] = i + 1; });
+    const wc = gs.flatMap((g) => g.teams).find((t) => t.wildCard); if (wc) out[wc.abbr] = 4;
+  }
+  return out;
+}
+/** Group GB (from the group leader) and streak within Cup group games. */
+export function cupGroupExtras(groups, games) {
+  const fin = (games || []).filter((g) => CUP_GROUP.test(g.note) && isFinal(g)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  for (const g of groups || []) {
+    const lead = g.teams[0];
+    for (const t of g.teams) {
+      const d = ((lead.w - t.w) + (t.l - lead.l)) / 2;
+      t.gb = d <= 0 ? "-" : Number.isInteger(d) ? String(d) : d.toFixed(1);
+      t.pct = t.w + t.l ? (t.w / (t.w + t.l)).toFixed(3).replace(/^0/, "") : ".000";
+      const res = fin.filter((x) => x.home.abbr === t.abbr || x.away.abbr === t.abbr).map((x) => ((x.home.abbr === t.abbr) === (x.home.score > x.away.score) ? "W" : "L"));
+      let n = 0; const lastR = res.at(-1); for (let i = res.length - 1; i >= 0 && res[i] === lastR; i--) n++;
+      t.streak = lastR ? `${lastR}${n}` : "";
+    }
+  }
+  return groups;
 }
