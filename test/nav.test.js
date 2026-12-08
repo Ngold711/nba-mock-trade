@@ -1,9 +1,7 @@
-// Navigation stack reconciliation + Whose Kicks? preview anti-leak + sneaker render.
+// Navigation stack reconciliation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reconcile } from "../ui/nav.js";
-import { leaks } from "../service/kicks-trivia.js";
-import { readFileSync } from "node:fs";
 
 const P = (t, u) => ({ t, u });
 
@@ -28,19 +26,3 @@ test("nav: forward traversal to a page not in the stack pushes it", () => {
   assert.deepEqual(reconcile(s, P("Arcade", "arcade.html"), { type: "back_forward" }).map((x) => x.t), ["Live", "Arcade"]);
 });
 
-test("kicks preview question never names the answer or its namesake line", async () => {
-  const src = readFileSync(new URL("../ui/previews.js", import.meta.url), "utf8");
-  const q = /q: "([^"]+)", answer: "([^"]+)"/.exec(src);
-  assert.ok(q, "KICKS_PREVIEW present");
-  const bank = JSON.parse(readFileSync(new URL("../sneaker_trivia.json", import.meta.url), "utf8"));
-  assert.equal(leaks(q[1], q[2], bank.aliases?.[q[2]] || []), false);
-  assert.ok(!/LaMelo|Melo|\bMB\.?0|Ball/i.test(q[1]));
-});
-
-test("sneaker art is a detailed, unbranded render with a stable palette per question", async () => {
-  const { sneakerArt, paletteFor } = await import("../ui/sneaker-art.js");
-  const svg = sneakerArt({ seed: "lb-colors" });
-  for (const part of ["mesh", "tread", "glass", "clip-path", "<circle"]) assert.ok(svg.includes(part), part);
-  assert.ok(!/swoosh|jumpman|nike|adidas|puma/i.test(svg));
-  assert.deepEqual(paletteFor("lb-colors"), paletteFor("lb-colors"));
-});

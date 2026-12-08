@@ -3,7 +3,6 @@
 // viewer's own solved cells, live lottery odds. Nothing here reveals a daily answer (the NBA Wordle grid shows clue
 // colors only; Zoom In / Who He Play For? use players from the ratings feed, not today's puzzle).
 import { esc } from "./avatar.js";
-import { sneakerArt } from "./sneaker-art.js";
 
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 export const logoUrl = (code) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[code] || String(code).toLowerCase()}.png`;
@@ -72,15 +71,6 @@ export function gridsPreview(el, initial) {
 export function zoomPreview(el, players) {
   const p = players[7] || players[0]; if (!p) return;
   el.innerHTML = `<div class="pv-zoom" aria-hidden="true"><span class="pz-frame" style="background-image:url('${esc(p.headshot || headUrl(p.id))}')"></span><b class="pz-x">4.5×</b><span class="pz-bar">Guess the player…</span></div>`;
-}
-
-// Whose Kicks? card: detailed sneaker render + a real question from the bank (no name or namesake brand in the
-// prompt; checked by test/kicks-preview.test.js) + the multiple-choice pills, none marked as the answer.
-export const KICKS_PREVIEW = { q: "Which Hornets guard wears 'LaFrancé' & 'Toxic' colorways?", answer: "LaMelo Ball", options: ["LaMelo Ball", "Anthony Edwards", "Ja Morant"] };
-export function kicksPreview() {
-  return `<div class="pv-kicks" aria-hidden="true"><span class="pk-stage">${sneakerArt({ seed: "lb-colors", palette: null, className: "pk-shoe" })}</span>
-    <span class="pk-q">${esc(KICKS_PREVIEW.q)}</span>
-    <span class="pk-pills">${KICKS_PREVIEW.options.map((o) => `<i>${esc(o)}</i>`).join("")}</span></div>`;
 }
 
 export function whoPreview(el, players) {

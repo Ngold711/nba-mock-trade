@@ -1033,3 +1033,38 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
   - Bars stay frosted (`backdrop-filter`).
   - Cards are solid rather than blurred, because `backdrop-filter` on a card would break the fixed-position popovers inside it.
   - The few translucent controls that sit directly on the page (segmented controls, date and gear buttons, Almanac quick-link pills) now paint their tint over an opaque surface, so nothing shows through them.
+
+## Round 40: Full-viewport ticker wall, LED box and Whose Kicks? removed
+
+This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose Kicks? game (Rounds 27/38). Those sections above are kept as history.
+
+- **`<StockTickerWall />` (`ui/ticker-wall.js`, mounted by the shell on every page).**
+  - A fixed, full-viewport wall of 38px ledger rows (at least 20; 24 on a phone) from behind the header down behind the tab bar.
+  - Its own surface is the frosted glass: `rgba(248,247,244,.78)` light / `rgba(18,20,24,.82)` dark with `blur(10px)` over the court texture. Ledger lines are `rgba(0,0,0,.06)` / `rgba(255,255,255,.07)`.
+  - Quotes are 12px / 600 mono, tabular numbers, `.04em` tracking. ▲ is green `#1E7E50` and ▼ / OUT is red `#C83E3B` (lighter equivalents in dark).
+  - Each row loops at 26–44s with a GPU `translate3d` keyframe, alternating direction. Its phase comes from the wall clock, and the data is cached in localStorage (`htx:tickerwall`), so moving between tabs never visibly resets it.
+  - It pauses for `prefers-reduced-motion`, a hidden tab, and an open sheet or chat.
+- **Live data (`GET /api/ticker-wall`, `service/ticker-wall.js`, cached 60s).** Each pool fills its own rows:
+  - Scores (`BOS @ ATL 7:00P` ET, `MIL 118 • NYK 114 F`).
+  - Box-score movers vs. the player's season average (`SELLERS 13P ▲ +7.0`).
+  - Season leaders (`DONCIC 35.9 PPG ▲ #1`).
+  - Official 2K27 ratings only (`Y. LENDEBORG 2K 83 ▲ +10`).
+  - ESPN injuries (`INJ: D. MURRAY PHX (OUT) ▼`, `(DAY-TO-DAY)`).
+  - News, and the cap lines, labeled `(PROJ.)`.
+  - An empty source leaves its rows to the other pools; nothing is invented.
+- **Tappable quotes.**
+  - Every quote is a `<button>` (the container is `pointer-events: none`).
+  - The wall sits under the page at z-index −1 (paints the same as wall 0 / foreground 10). Page wrappers still cover it as hit targets, so a capturing click handler forwards a tap only when it lands on exposed whitespace: no surface, no text, nothing interactive.
+  - Where a tap goes:
+    - A score opens that game's box score (in place on Live, otherwise `live.html?game=`).
+    - A player opens the Almanac profile.
+    - An injury or news quote opens Live's Injuries or News view.
+  - Mouse hover (or a press on touch) over exposed area pauses that row and underlines the quote.
+- **Legibility.**
+  - Cards, bars and controls keep solid surfaces.
+  - Floating titles, ledes and view headings get a soft halo in the wall's glass colour.
+  - The footer note sits in a frosted pill.
+- **Removed.**
+  - The dark LED box on Live (`ui/ledboard.js`, `#ledBoard`, `.led` CSS).
+  - Whose Kicks? (`kicks.html`, `service/kicks-trivia.js`, `sneaker_trivia.json`, `ui/sneaker-art.js`, the Arcade tile and preview, the `kicks-run` API, its arcade-finish id and nav title). `/kicks.html` now 301s to `/arcade.html`.
+  - Sneaker deal data (`sneakers.json`) stays for player profiles and the tier list.

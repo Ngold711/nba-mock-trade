@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseEspnArticles, parseRssArticles, classify, parseExtraction, draftConsensus, narrative, playerTags, intelId, drawerRow } from "../service/intel.js";
 import { computeAllStar, buzzBoost, foldName } from "../service/awards.js";
-import { buildQuestions, leaks, leakTerms } from "../service/kicks-trivia.js";
 import { createJsonStore } from "../service/accounts-store.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -81,17 +80,6 @@ test("All-Star blend: voting buzz can flip a close call, never a big gap", () =>
   const narr = { allstar: { [foldName("B Guard")]: { rank: 1 }, [foldName("C Guard")]: { rank: 1 } } };
   const ids = computeAllStar(players, narr).East.starters.map((p) => p.id);
   assert.ok(ids.includes("2") && ids.includes("1") && !ids.includes("3"));
-});
-
-test("Whose Kicks? bank: no prompt leaks the answer's name, initials or aliases; one question per player", () => {
-  const bank = JSON.parse(readFileSync(new URL("../sneaker_trivia.json", import.meta.url)));
-  for (const f of bank.facts) assert.equal(leaks(f.q, f.player, bank.aliases[f.player] || []), false, f.id);
-  assert.ok(new Set(bank.facts.map((f) => f.player)).size >= 60);
-  const deals = JSON.parse(readFileSync(new URL("../sneakers.json", import.meta.url)));
-  const qs = buildQuestions({ facts: bank, deals, n: 10, rng: () => 0.42 });
-  assert.equal(new Set(qs.map((q) => q.player)).size, qs.length);
-  for (const q of qs) assert.equal(leaks(q.q, q.answer, bank.aliases[q.answer] || []), false, q.q);
-  assert.ok(leaks("Whose shoes did LeBron wear?", "LeBron James", []) && leaks("The LBJ 4", "LeBron James", ["LBJ"]) && !leaks("Which forward wore the Soldier line?", "LeBron James", ["LBJ"]));
 });
 
 test("JSON store: intel dedupe + prospects upsert", async () => {

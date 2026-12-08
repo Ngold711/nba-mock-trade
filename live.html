@@ -293,7 +293,6 @@ tr.z-pi td:first-child { box-shadow: inset 3px 0 0 var(--warn, #c98a12); }
 <main>
   <div class="hub-top"><h1 class="large-title hub-title">Live Hub</h1><span class="nba-live"><i></i>NBA Live</span><span class="date-chip num" id="hubDate"></span></div>
   <div id="myTeam" hidden></div>
-  <div id="ledBoard"></div>
   <div class="toolbar">
     <h2 id="viewTitle">Games</h2>
     <div class="seg tabs" role="tablist" aria-label="View" id="tabs">
@@ -343,7 +342,6 @@ import { createClient } from "./ui/client.js";
 import { avatar, teamLogo, esc } from "./ui/avatar.js";
 import { Spring, createSheet, scrollEdge, springIn } from "./ui/motion.js";
 import { mountShell } from "./ui/shell.js";
-import { mountLedBoard } from "./ui/ledboard.js";
 import { mountStandings } from "./ui/standings.js";
 import { traxLoading, traxSvg } from "./ui/mascot.js";
 import { advanced, inMode } from "./service/advanced.js";
@@ -790,7 +788,12 @@ function startMoves() {
 
 createClient().then((c) => {
   client = c;
-  mountLedBoard($("#ledBoard"), { client, onGame: (id) => openBox(id) });
+  // The ticker wall behind the page: a tapped score opens its box score in place, an injury/news quote its view.
+  addEventListener("htx:ticker", (e) => {
+    const { game, view } = e.detail || {};
+    if (game) { e.preventDefault(); openBox(game); }
+    else if (view) { e.preventDefault(); if (location.hash.slice(1) === view) show(view); else location.hash = view; scrollTo({ top: 0, behavior: "smooth" }); }
+  });
   client.watch("teamstats", {}, (d) => { eff = d.efficiency; });
   show(location.hash.slice(1) || "games", false);
   // LiveWire lives in the app shell; on this page, scores open the box score in place.

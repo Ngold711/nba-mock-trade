@@ -1417,8 +1417,6 @@ body { background-color: var(--bg); background-image: var(--court), repeating-li
 .mt-empty select { flex: none; min-height: 40px; border-radius: 99px; border: 0; padding: 0 0.9rem; background: var(--leather); color: #fff; font-weight: 700; }
 
 /* ---------- Arena ticker: forest/obsidian pill, SCORES / MOVERS / NEWS ---------- */
-#ledBoard .led, .led { border-radius: 1.1rem !important; background: linear-gradient(180deg, #16382A, #0F241B) !important; box-shadow: 0 8px 22px rgba(19,34,56,.25), inset 0 0 0 1px rgba(246,243,235,.08) !important; }
-.led-lab { color: #F6F3EB !important; font-style: italic; font-weight: 900 !important; }
 
 /* ---------- Live game cards ---------- */
 .game { border: 1px solid var(--card-border); border-radius: 1.15rem !important; }
@@ -1446,7 +1444,6 @@ body { background-color: var(--bg); background-image: var(--court), repeating-li
 .ai-orb .orb-trax { width: 2rem; height: 2rem; margin: -0.3rem 0 -0.3rem -0.3rem; overflow: hidden; border-radius: 50%; background: var(--cream); }
 .ai-orb .orb-trax .trax { width: 2.6rem !important; margin-top: 0.1rem; }
 :root, :root[data-theme="light"], :root[data-theme="dark"] { --font-mono: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-.led, .led * { --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
 body { font-variant-numeric: tabular-nums; }
 
 /* ---------- Hardwood hub cards (GM Lab / Arcade) ---------- */
@@ -1676,11 +1673,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pz-bar { position: absolute; left: 0.3rem; right: 0.3rem; bottom: 0.3rem; padding: 0.2rem 0.45rem; border-radius: 0.4rem; background: rgba(19,34,56,.85); font-size: 0.6rem; font-weight: 600; color: rgba(246,243,235,.8); }
 
 /* Whose Kicks? */
-.pv-kicks { display: grid; gap: 0.35rem; min-width: 0; }
-.pk-stage { display: grid; place-items: center; border-radius: 0.7rem; padding: 0.15rem 0.3rem 0; background: radial-gradient(120% 90% at 50% 25%, rgba(255,255,255,.32), rgba(255,255,255,.06) 60%, transparent), rgba(0,0,0,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-.pk-shoe { width: 100%; max-width: 8.5rem; height: auto; transform: rotate(-5deg) translateY(-2px); filter: drop-shadow(0 5px 6px rgba(0,0,0,.3)); }
-.pk-q { font-size: 0.6rem; font-weight: 650; line-height: 1.3; color: #FFF7ED; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pk-pills { display: flex; flex-wrap: wrap; gap: 0.2rem; } .pk-pills i { padding: 0.12rem 0.42rem; border-radius: 99px; background: rgba(255,255,255,.2); font-style: normal; font-size: 0.55rem; font-weight: 700; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 
 /* Who He Play For? */
 .pv-who { position: relative; display: flex; align-items: center; gap: 0.55rem; height: 4rem; }
@@ -1784,13 +1776,17 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sheet-x::after { content: ""; position: absolute; inset: -0.4rem; }
 .sheet-x { position: relative; }
 
-/* Round 39: ambient ticker backdrop (ui/ambient.js) sits under everything; cards, bars, tables and inputs keep solid
+/* Round 39/40: the ticker wall (ui/ticker-wall.js) sits under everything; cards, bars, tables and inputs keep solid
    surfaces with a crisp 1px edge so nothing in the background ever competes with foreground text. */
 .card, .sum-card, .panel, .group, .game, .board, .hub-team, .sh-card, .wp-card, .hw-card, .alm-card, .ld-board { border: 1px solid var(--card-border); }
-/* Translucent controls that sit straight on the page get the same tint over an opaque surface, so the ambient ticker
+/* Translucent controls that sit straight on the page get the same tint over an opaque surface, so the ticker wall
    never shows through them (found by scanning every tab for translucent elements with no card behind them). */
 .seg.tabs, .sh-seg, .filters .seg, .datebar .icon-btn, .seg.years, .seg.lot-view, .seg.board-mode, .icon-btn.gear, .tm-head .plus, span.plus {
   background-color: var(--surface); background-image: linear-gradient(var(--fill), var(--fill)); }
 .ref-field { background-color: var(--surface); }
 .archive.is-hero .arch-links button { background-color: var(--surface) !important; background-image: linear-gradient(var(--accent-soft), var(--accent-soft)) !important; }
 .bar { box-shadow: 0 1px 0 var(--chrome-edge); }
+
+/* Round 40: small footer copy sits in a frosted pill over the ticker wall; the Arcade grid's last odd tile spans the row. */
+.app-footer-note { background: color-mix(in srgb, var(--tw-halo, var(--bg)) 90%, transparent); border-radius: 0.5rem; padding: 0.3rem 0.6rem; }
+.ax-grid > .ax-tile[href="hilo.html"] { grid-column: 1 / -1; }   /* HoopGrids is tall, so this sixth tile would sit alone */

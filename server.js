@@ -73,7 +73,7 @@ async function resolveTeam(input) {
 const RCACHE = new Map();               // key → { at, ttl, body: Buffer, gz: Buffer|null }
 const SEC = 1000;
 const RCACHE_RULES = [
-  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC], [/^\/api\/ambient-ticker$/, 90 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
+  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC], [/^\/api\/ticker-wall$/, 60 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
   [/^\/api\/(standings|players|team-stats|sos|lineups|starters|positions|league|teams|coaches|starts)$/, 5 * 60 * SEC],
   [/^\/api\/(injuries|news|transactions)$/, 2 * 60 * SEC],
   [/^\/api\/(2k27-ratings|2k-ratings|alltime-positions|sneakers|front-offices)$/, 10 * 60 * SEC],
@@ -1337,19 +1337,18 @@ async function playerFullRoute(req, res, m) {
 
 
 
-/* ---------------- Ambient ticker: the full-screen background tape on every page (service/ambient.js) ---------------- */
-import { buildAmbient } from "./service/ambient.js";
-async function ambientRoute(req, res) {
+/* ---------------- Ticker wall: the full-viewport stock-exchange background on every page (service/ticker-wall.js) ---------------- */
+import { buildTickerWall } from "./service/ticker-wall.js";
+async function tickerWallRoute(req, res) {
   const tmo = (p, ms, fb) => Promise.race([p, new Promise((r) => setTimeout(() => r(fb), ms))]);
+  const data = (r) => r.then((x) => x.data).catch(() => null);
   const today = easternDate().replace(/-/g, ""), y = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
-  const [sb, sbY, players, moves, d] = await Promise.all([
-    tmo(store.get("scoreboard", { date: today }).then((r) => r.data).catch(() => null), 4000, null),
-    tmo(store.get("scoreboard", { date: y }).then((r) => r.data).catch(() => null), 4000, null),
-    tmo(store.get("players").then((r) => r.data?.players).catch(() => null), 5000, null),
-    tmo(store.get("transactions").then((r) => r.data).catch(() => null), 4000, null),
-    chatData().catch(() => ({})),
+  const [sb, sbY, pl, ratings, injuries, moves, d] = await Promise.all([
+    tmo(data(store.get("scoreboard", { date: today })), 4000, null), tmo(data(store.get("scoreboard", { date: y })), 4000, null),
+    tmo(data(store.get("players")), 5000, null), tmo(data(store.get("ratings")), 4000, null),
+    tmo(data(store.get("injuries")), 4000, null), tmo(data(store.get("transactions")), 4000, null), chatData().catch(() => ({})),
   ]);
-  return json(res, 200, { data: { lanes: buildAmbient({ today: sb, yesterday: sbY, players, moves, cba: d.book?.cba }), asOf: new Date().toISOString() } });
+  return json(res, 200, { data: { pools: buildTickerWall({ today: sb, yesterday: sbY, players: pl?.players, ratings, injuries, moves, cba: d.book?.cba }), asOf: new Date().toISOString() } });
 }
 /* ---------------- Standings hub: Regular Season / NBA Cup / Playoffs (+ brackets) from ESPN scoreboard days ---------------- */
 import { slimEvent, phaseFor, cupFromGames, postseasonFromGames, seedsFor, projectedBracket } from "./service/standings-hub.js";
@@ -1548,19 +1547,6 @@ async function arcadeRoute(req, res, m, q) {
       const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
       return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
     }
-    case "kicks-run": {                                      // Whose Kicks?: 10 leak-checked questions the player hasn't seen
-      const { buildQuestions } = await import("./service/kicks-trivia.js");
-      const facts = JSON.parse(await readFile(join(ROOT, "sneaker_trivia.json"), "utf8"));
-      const deals = await liveStore.get("sneakers").then((r) => r.data).catch(() => null);
-      const exclude = String(q.get("exclude") || "").split(",").filter(Boolean).slice(0, 3000);
-      if (user) for (const h of await store.arcadeFor(user.id, "kicks")) for (const k of h.result?.keys || []) exclude.push(k);
-      let qs = buildQuestions({ facts, deals, exclude });
-      const recycled = qs.length < 10;
-      if (recycled) qs = [...qs, ...buildQuestions({ facts, deals, exclude: qs.map((x) => x.id), n: 10 - qs.length })];   // pool exhausted: start over
-      const byName = new Map(); for (const p of F.players) { const k = F.fold(p.n), cur = byName.get(k); if (!cur || p.g > cur.g) byName.set(k, p); }   // namesakes: the longer career
-      const label = (name) => (deals?.players || []).find((p) => F.fold(p.name) === F.fold(name))?.label || "";
-      return json(res, 200, { data: { seed: `kicks:${Date.now().toString(36)}`, recycled, questions: qs.map((x) => { const p = byName.get(F.fold(x.player)); return { ...x, face: p ? card(p) : { name: x.player, teams: [] }, label: label(x.player) }; }) } });
-    }
     case "zoom": {                                          // Zoom In: a signed puzzle token (the player stays hidden until the end)
       const pool = q.get("pool") === "deep" ? "deep" : "core", mode = q.get("mode") === "unlimited" ? "unlimited" : "daily";
       const list = zoomPool(F, pool);
@@ -1621,7 +1607,7 @@ async function arcadeRoute(req, res, m, q) {
     }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};
-      if (!["grid", "grid-reverse", "deepbench", "kicks", "zoom"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!["grid", "grid-reverse", "deepbench", "zoom"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
       if (!user) return json(res, 200, { data: { saved: false } });
       const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
       await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
@@ -1702,7 +1688,7 @@ const routes = [
     } catch (err) { json(res, 502, { error: `Couldn't reach ESPN: ${err.message}` }); }
   }],
   [/^\/api\/standings-hub$/, standingsHubRoute],
-  [/^\/api\/ambient-ticker$/, ambientRoute],
+  [/^\/api\/ticker-wall$/, tickerWallRoute],
   [/^\/api\/standings$/, (req, res, m, q) => {
     const season = q.get("season");
     if (season && !/^\d{4}$/.test(season)) return json(res, 400, { error: "season must be a year like 2026" });
@@ -1720,7 +1706,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|kicks-run|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1822,6 +1808,8 @@ export const server = createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "Unknown endpoint" });
   // Live is the home hub. "/" → /live.html, unless the URL carries a deep link for the Trade Machine
   // (?trade=…). The fragment (#t=…, #draft) survives the redirect and live.html forwards it.
+  // Whose Kicks? was retired (Round 40): old links land on the Arcade
+  if (url.pathname === "/kicks.html") { res.writeHead(301, { location: "/arcade.html" }); return res.end(); }
   if (url.pathname === "/" && ![...url.searchParams.keys()].some((k) => k !== "source")) {
     res.writeHead(302, { location: "/live.html", "cache-control": "no-cache" }); return res.end();
   }

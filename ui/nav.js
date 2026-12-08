@@ -23,7 +23,7 @@ const ss = {
 export const PAGE_TITLES = {
   "live.html": "Live", "gmlab.html": "GM Lab", "archive.html": "Almanac", "arcade.html": "Arcade",
   "index.html": "Trade Machine", "draft.html": "Draft Sim", "awards.html": "Awards", "reference.html": "Almanac",
-  "kicks.html": "Whose Kicks?", "grids.html": "HoopGrids", "zoom.html": "Zoom In", "whoplays.html": "Who He Play For?",
+  "grids.html": "HoopGrids", "zoom.html": "Zoom In", "whoplays.html": "Who He Play For?",
   "deepbench.html": "NBA Niche", "tierlist.html": "Tier List", "hilo.html": "Higher or Lower", "mcconnell.html": "Wordle",
 };
 const pageOf = (u) => (new URL(u, location.href).pathname.split("/").pop() || "live.html");
