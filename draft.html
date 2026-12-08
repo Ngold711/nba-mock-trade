@@ -6,10 +6,10 @@
 <title>3-2-1 Draft Lottery and Mock Draft · Hooptrax</title>
 <meta name="description" content="Exact 3-2-1 and 2019 lottery odds, traded-pick protections and swaps, and 2027–2029 mock drafts with live college stats." />
 <meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#FAF8F4" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#FAF8F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8F7F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="/public/manifest.json?v=3" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -167,7 +167,19 @@ th:first-child, td:first-child { text-align: left; }
 }
 
 /* Rounds toggle + prospect picker filters */
-.rounds { --n: 2; min-width: 15rem; }
+.rounds { --n: 3; min-width: 15rem; }
+.dk-set-row .seg.rounds { --n: 3; }
+/* Draft scope: chosen before the first pick, switchable any time */
+.scope { margin: 0.6rem 0 0.7rem; padding: 0.85rem; border-radius: 1.1rem; background: var(--surface); border: 1px solid var(--card-border); box-shadow: var(--shadow-sm); }
+.scope-h { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.6rem; }
+.scope-h b { font-size: 1rem; font-weight: 800; } .scope-h small { font-size: 0.75rem; color: var(--label-3); font-weight: 600; }
+.scope-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; padding: 0.2rem; border-radius: 0.95rem; background: var(--fill); }
+.scope-seg button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 0.12rem; justify-items: center; text-align: center; padding: 0.55rem 0.3rem; border-radius: 0.75rem; color: var(--label-2); -webkit-tap-highlight-color: transparent; }
+.scope-seg button b { font-size: 0.875rem; font-weight: 800; color: var(--label); white-space: nowrap; }
+.scope-seg button small { font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scope-seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow-sm); color: var(--accent); }
+.scope-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.scope.compact { padding: 0.45rem; } .scope.compact .scope-h { display: none; } .scope.compact .scope-seg button { padding: 0.4rem 0.3rem; } .scope.compact .scope-seg button small { display: none; }
 .pk-filters { display: grid; gap: 0.45rem; margin: 0.25rem 0 0.5rem; }
 .pk-bar { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; font-size: 0.8125rem; color: var(--label-2); margin: 0.35rem 0; }
 .pk-bar select { border: 1px solid var(--hair); background: transparent; border-radius: 99px; padding: 0.3rem 0.6rem; font-size: 0.8125rem; font-weight: 600; color: var(--label); }
@@ -367,6 +379,7 @@ body.stage-open { overflow: hidden; }
     </div>
     <button class="icon-btn press gear" type="button" id="settingsBtn" aria-label="Draft settings" aria-haspopup="dialog">⚙</button>
   </div>
+  <section class="scope" id="scope" aria-label="Mock draft length"></section>
   <button class="btn primary press start-lottery" type="button" id="lotteryBtn">🎲 Start Draft Lottery <span class="sim-count" id="simCount" hidden></span></button>
   <p class="source" id="source"></p>
   <div id="intelPill" class="intel-wrap"></div>
@@ -397,7 +410,7 @@ body.stage-open { overflow: hidden; }
       <button type="button" data-format="321" aria-pressed="true">3-2-1 · 16 teams</button><button type="button" data-format="2019" aria-pressed="false">Classic 2019 · 14</button></div></div>
   <div class="dk-set-row"><span>Draft length</span>
     <div class="seg rounds" role="group" aria-label="Draft length" id="rounds"><span class="thumb"></span>
-      <button type="button" data-rounds="1" aria-pressed="true">Round 1 · 30</button><button type="button" data-rounds="2" aria-pressed="false">2 Rounds · 60</button></div></div>
+      <button type="button" data-len="lottery" aria-pressed="false">Lottery · 16</button><button type="button" data-len="r1" aria-pressed="true">Round 1 · 30</button><button type="button" data-len="full" aria-pressed="false">2 Rounds · 60</button></div></div>
   <label class="switch dk-set-row"><span>Draft-night animations</span><input type="checkbox" id="animToggle" checked /><span class="track"></span></label>
   <div class="dk-set-actions">
     <button class="btn ghost press" type="button" id="mcBtn">📊 Sim 1,000x Odds Matrix</button>
@@ -458,7 +471,17 @@ let year = "2027";
 let format = LOTTERY_FORMATS[store.get("draft:format")] ? store.get("draft:format") : DEFAULT_FORMAT;
 let proj = null;                      // projectLottery(): { order, balls, lottery[] } from live standings
 const F = () => LOTTERY_FORMATS[format];
-let rounds = store.get("draft:rounds") === 2 ? 2 : 1;
+// Draft length: "lottery" (picks 1–16 under the 3-2-1 format; 1–14 under 2019), "r1" (1–30) or "full" (1–60).
+const LENS = ["lottery", "r1", "full"];
+let dlen = LENS.includes(store.get("draft:len")) ? store.get("draft:len") : store.get("draft:rounds") === 2 ? "full" : "r1";
+let rounds = dlen === "full" ? 2 : 1;
+const pickLimit = () => (dlen === "lottery" ? F().teams : 30 * rounds);
+const LEN_LABEL = { lottery: () => `Lottery Mock`, r1: () => "First Round", full: () => "Full Two Rounds" };
+const lenRange = (v) => (v === "lottery" ? `Picks 1–${F().teams}` : v === "r1" ? "Picks 1–30" : "Picks 1–60");
+function setLen(v) {
+  if (!LENS.includes(v)) return;
+  dlen = v; rounds = v === "full" ? 2 : 1; store.set("draft:len", v); store.set("draft:rounds", rounds);
+}
 /** Second round: every team in record order (worst first, no lottery); owners stay with the original team
     because second-round obligations aren't in the pick config. */
 const secondRound = () => (proj?.order || []).map((team, i) => ({ pick: 31 + i, owner: team, originalTeam: team, status: "own", second: true }));
@@ -567,6 +590,7 @@ function renderGrid() {
     </tbody></table></div><p class="odds-note">From draft_picks_2027_2029.json. * terms unconfirmed. Hover or long-press a pill for the exact protection.</p>`;
 }
 function paintBoardMode() {
+  paintScope();
   $("#board").hidden = boardMode !== "board"; $("#grid").hidden = boardMode !== "grid";
   const seg = $("#boardMode"); seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bm === boardMode)));
   seg.querySelector(".thumb").style.transform = `translateX(${boardMode === "grid" ? 100 : 0}%)`;
@@ -627,6 +651,7 @@ fmtSeg.addEventListener("click", (e) => {
 /* ---------- render ---------- */
 function render() {
   $("#title").textContent = `${year} Draft`;
+  paintScope();
   pruneBoard();
   const order = currentOrder();
   const s = yearState();
@@ -638,7 +663,7 @@ function render() {
   const simmed = simValid(s);
   const moved = simmed ? Object.fromEntries((s.lottery || []).map((l) => [l.pick, l.moved])) : {};
   if (simmed) renderSimResults(picks, s.lottery);
-  const allPicks = rounds === 2 ? [...picks, ...secondRound()] : picks;
+  const allPicks = (rounds === 2 ? [...picks, ...secondRound()] : picks).filter((p) => p.pick <= pickLimit());
   const nextOpen = allPicks.find((p) => !s.picks[p.pick])?.pick;
 
   $("#warnings").innerHTML = warnings.length ? `<p class="warn-line">${warnings.map(esc).join("<br>")}</p>` : "";
@@ -824,7 +849,7 @@ $("#clearBtn").addEventListener("click", () => {
 $("#autoBtn").addEventListener("click", () => {
   const s = yearState(); const taken = new Set(Object.values(s.picks));
   const avail = board().filter((p) => !taken.has(p.id));
-  for (let n = 1; n <= 30 * rounds && avail.length; n++) if (!s.picks[n]) s.picks[n] = avail.shift().id;
+  for (let n = 1; n <= pickLimit() && avail.length; n++) if (!s.picks[n]) s.picks[n] = avail.shift().id;
   save(); render();
 });
 const yearsSeg = $("#years");
@@ -844,15 +869,33 @@ yearsSeg.addEventListener("click", (e) => {
 });
 
 const roundsSeg = $("#rounds");
-const roundThumb = new Spring(rounds - 1, (x) => { roundsSeg.querySelector(".thumb").style.transform = `translateX(${x * 100}%)`; }, 0.001);
-const paintRounds = () => roundsSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.rounds === rounds)));
+const lenIdx = () => LENS.indexOf(dlen);
+const roundThumb = new Spring(lenIdx(), (x) => { roundsSeg.querySelector(".thumb").style.transform = `translateX(${x * 100}%)`; }, 0.001);
+function paintRounds() {
+  roundsSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.len === dlen)));
+  roundThumb.to(lenIdx(), { damping: 1, response: 0.3 });
+  paintScope();
+}
+/** The scope card: a full "Choose your mock" prompt until the first pick of this year, then a compact switcher. */
+function paintScope() {
+  const el = $("#scope"); if (!el) return;
+  document.querySelector('#rounds [data-len="lottery"]')?.replaceChildren(`Lottery · ${F().teams}`);
+  const started = Object.keys(yearState().picks || {}).length > 0;
+  el.classList.toggle("compact", started);
+  // shown on both board views: the length applies to the whole mock
+  el.innerHTML = `<div class="scope-h"><b>Choose your mock</b><small>Switch any time</small></div>
+    <div class="scope-seg" role="group" aria-label="Mock draft length">${LENS.map((v) => `<button type="button" data-len="${v}" aria-pressed="${v === dlen}"><b>${v === "lottery" ? "Lottery" : v === "r1" ? "Round 1" : "2 Rounds"}</b><small>${lenRange(v)}</small></button>`).join("")}</div>`;
+}
+function chooseLen(v) {
+  if (!LENS.includes(v) || v === dlen) return;
+  const s = yearState(), before = pickLimit();
+  setLen(v); paintRounds(); render();
+  const extra = Object.keys(s.picks || {}).filter((n) => +n > pickLimit()).length;
+  toast(`${LEN_LABEL[v]()} · ${lenRange(v)}${extra && pickLimit() < before ? ` · ${extra} later pick${extra > 1 ? "s" : ""} kept for when you switch back` : ""}`);
+}
 paintRounds(); roundThumb.onUpdate(roundThumb.x);
-roundsSeg.addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  rounds = +b.dataset.rounds; store.set("draft:rounds", rounds); paintRounds();
-  roundThumb.to(rounds - 1, { damping: 1, response: 0.3 });
-  render();
-});
+roundsSeg.addEventListener("click", (e) => { const b = e.target.closest("[data-len]"); if (b) chooseLen(b.dataset.len); });
+$("#scope").addEventListener("click", (e) => { const b = e.target.closest("[data-len]"); if (b) chooseLen(b.dataset.len); });
 
 /* ---------- pick sheet ---------- */
 // Positions: prospects use PG/SG/SF/PF/C combos plus a few words ("Guard", "Forward", "Center").
@@ -1102,7 +1145,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sta
 /* ---------- ON THE CLOCK ---------- */
 function allPicksNow() {
   const { picks } = resolvePickOwnership(currentOrder(), year, config);
-  return rounds === 2 ? [...picks, ...secondRound()] : picks;
+  return (rounds === 2 ? [...picks, ...secondRound()] : picks).filter((p) => p.pick <= pickLimit());
 }
 const NEED_WORD = { PG: "Point guard", SG: "Shooting guard", SF: "Wing", PF: "Forward", C: "Center" };
 function paintClock() {
@@ -1110,7 +1153,7 @@ function paintClock() {
   if (!currentOrder() || !board().length || boardMode !== "board") { el.hidden = true; return; }
   const s = yearState();
   const next = allPicksNow().find((p) => !s.picks[p.pick]);
-  if (!next) { el.hidden = false; el.style.setProperty("--c", "#334155"); el.innerHTML = `<div class="clk-done"><b>Draft complete</b><span>All ${30 * rounds} picks are in. Save it, post it, or clear picks in ⚙ to redo it.</span>
+  if (!next) { el.hidden = false; el.style.setProperty("--c", "#334155"); el.innerHTML = `<div class="clk-done"><b>${esc(LEN_LABEL[dlen]())} complete</b><span>All ${pickLimit()} picks are in. Save it, post it, or clear picks in ⚙ to redo it.</span>
       <div class="save-row clk-save"><button class="clk-btn primary" type="button" data-save="private">🔒 Save Privately</button><button class="clk-btn" type="button" data-save="public">🌎 Save &amp; Post</button></div></div>`; return; }
   const own = teamOf(next.owner);
   const ctrl = ctrlSet(), mine = ctrl.has(next.owner);
@@ -1219,7 +1262,7 @@ function draftPayload() {
   const top = rows[0];
   return {
     title: `${year} mock: ${teamOf(top.team).name} take ${top.name} at #${top.pick}`.slice(0, 140),
-    payload: { year, format, formatLabel: F().label, rounds, order: s.order || currentOrder(), lottery: s.lottery || null, picks: s.picks, control: s.control || [], board: rows },
+    payload: { year, format, formatLabel: F().label, rounds, length: dlen, totalPicks: pickLimit(), order: s.order || currentOrder(), lottery: s.lottery || null, picks: s.picks, control: s.control || [], board: rows },
   };
 }
 document.addEventListener("click", (e) => {
@@ -1238,13 +1281,13 @@ async function loadSharedDraft() {
     if (it.type !== "draft" || !p?.year) throw new Error("That post isn't a mock draft");
     const y = String(p.year);
     if (p.format && LOTTERY_FORMATS[p.format]) { format = p.format; store.set("draft:format", format); }
-    if (p.rounds === 2 || p.rounds === 1) { rounds = p.rounds; store.set("draft:rounds", rounds); }
+    if (LENS.includes(p.length)) setLen(p.length); else if (p.rounds === 2 || p.rounds === 1) setLen(p.rounds === 2 ? "full" : "r1");
     perYear[y] = { format: p.format || null, order: p.order || null, lottery: p.lottery || null, picks: p.picks || {}, control: p.control || [] };
     store.set(`draft:v2:${y}`, perYear[y]);
     const yb = document.querySelector(`#years [data-year="${y}"]`);
     if (yb && year !== y) yb.click(); else { render(); paintBoardMode(); }
     boardMode = "board"; store.set("draft:boardMode", "board"); paintBoardMode(); render();
-    document.querySelectorAll("#fmt [data-fmt], #rounds [data-rounds]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.fmt ? x.dataset.fmt === format : +x.dataset.rounds === rounds)));
+    document.querySelectorAll("#fmt [data-fmt]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.fmt === format))); paintRounds();
     toast(`Loaded @${it.username}'s ${y} mock draft`);
     setTimeout(() => $("#board").scrollIntoView({ behavior: "smooth", block: "start" }), 200);
   } catch (e) { toast(`Couldn't open that mock draft: ${e.message}`); }

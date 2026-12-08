@@ -180,7 +180,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
 
   /* ---------- coaches, executives, owners (and the non-player eras of multi-role people) ---------- */
   const careerCard = (c) => `<div class="enc-facts">${[["Games", c.gp], ["PPG", c.pts], ["RPG", c.reb], ["APG", c.ast], ["Career points", c.totals?.pts?.toLocaleString("en-US")]].filter(([, v]) => v != null).map(([k, v]) => `<div class="enc-fact"><small>${k}</small><b>${typeof v === "number" ? (k === "Games" ? v.toLocaleString("en-US") : v.toFixed(1)) : v}</b></div>`).join("")}</div>
-    <p class="enc-note">Career totals from the Hooptrax Almanac; ESPN has no season-by-season line for this player.</p>`;
+    <p class="enc-note">Career totals from Hooptrax NBA Wikipedia; ESPN has no season-by-season line for this player.</p>`;
   const yearsChips = (label, ys, icon) => (ys?.length ? `<div class="tro" title="${esc(label)}: ${ys.join(", ")}"><span class="tro-i">${icon}</span><b>${ys.length > 1 ? `${ys.length}× ` : ""}${esc(label)}</b><small>${esc(yearsTxt(ys))}</small></div>` : "");
   const teamRow = (t, right = "", sub = "") => `<li class="pp-row"><img src="${esc(t.logo)}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer"><span class="pp-who"><b>${esc(t.name)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="pp-r">${right}</span></li>`;
   const pct3 = (x) => (x == null ? "—" : x.toFixed(3).replace(/^0/, ""));

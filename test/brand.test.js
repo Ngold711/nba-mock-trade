@@ -26,7 +26,7 @@ test("manifest lists root-path PNG icons only", () => {
   const srcs = m.icons.map((i) => i.src.split("?")[0]);
   for (const s of ["/icon-192.png", "/icon-512.png"]) assert.ok(srcs.includes(s), s);
   assert.ok(m.icons.every((i) => i.type === "image/png" && !/\.svg/.test(i.src)));
-  assert.equal(m.theme_color, "#1B4332"); assert.equal(m.background_color, "#FAF8F4");
+  assert.equal(m.theme_color, "#1B4332"); assert.equal(m.background_color, "#F8F7F4");
 });
 
 test("every app page links the 180x180 PNG apple-touch-icon at the root", () => {

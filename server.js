@@ -73,12 +73,12 @@ async function resolveTeam(input) {
 const RCACHE = new Map();               // key → { at, ttl, body: Buffer, gz: Buffer|null }
 const SEC = 1000;
 const RCACHE_RULES = [
-  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC], [/^\/api\/ticker-wall$/, 60 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
+  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC],  [/^\/api\/games\/\d+$/, 15 * SEC],
   [/^\/api\/(standings|players|team-stats|sos|lineups|starters|positions|league|teams|coaches|starts)$/, 5 * 60 * SEC],
   [/^\/api\/(injuries|news|transactions)$/, 2 * 60 * SEC],
   [/^\/api\/(2k27-ratings|2k-ratings|alltime-positions|sneakers|front-offices)$/, 10 * 60 * SEC],
-  [/^\/api\/(trade-rumors|trending-trades|rumor-preview)$/, 2 * 60 * SEC],
-  [/^\/api\/(draft-prospects|ai-trade\/players|intel\/narrative)$/, 10 * 60 * SEC],
+  [/^\/api\/(trade-rumors|trending-trades|featured-trade)$/, 2 * 60 * SEC],
+  [/^\/api\/(draft-prospects|intel\/narrative)$/, 10 * 60 * SEC],
   [/^\/api\/rosters\/\w+$/, 5 * 60 * SEC], [/^\/api\/(bio|career|honors)\/\d+$/, 30 * 60 * SEC],
   [/^\/api\/arcade\/(grid-answers|leaderboard)$/, 60 * SEC], [/^\/api\/arcade\/players$/, 10 * 60 * SEC],
 ];
@@ -703,9 +703,8 @@ async function tradeRumorsRoute(req, res) {
   return json(res, 200, { data: { players: [...by.values()].sort((a, b) => b.mentions - a.mentions).slice(0, 20).map((e) => ({ ...e, interested: [...e.interested], latest: { headline: e.latest.headline, source: e.latest.source, url: e.latest.url, publishedAt: e.latest.publishedAt } })) } });
 }
 
-/* ---------------- AI Trade Generator (service/ai-trade.js): live rosters + rumors → Gemini → CBA engine → retry ---------------- */
-import { generateTrade, teamContext, tradeLocks, rumorPreview, pickPartners, ARCHETYPES, CODE as AI_CODE } from "./service/ai-trade.js";
-const aiTradeLimiter = createLimiter({ max: 12, windowMs: 3600e3 });
+/* ---------------- Gemini JSON helper (news intel extraction) ---------------- */
+import { teamContext, tradeLocks, featuredTrade } from "./service/trade-context.js";
 async function geminiJson(prompt) {
   const key = process.env.GEMINI_API_KEY; if (!key) throw new Error("no-key");
   for (const model of GEMINI_MODELS) {
@@ -718,98 +717,23 @@ async function geminiJson(prompt) {
   }
   throw new Error("model-unavailable");
 }
-/** GET /api/rumor-preview → GM Lab card: a CBA-legal deal around the most-rumored player and an interested team (30-min cache). */
-async function buildTradePreview() {
+/* ---------------- GM Lab cover: ESPN's Anthony Davis mock trade, checked by the CBA engine (10-min cache) ---------------- */
+let featuredMemo = { at: 0, body: null, p: null };
+async function buildFeatured() {
   const [league, stats, moves, d] = await Promise.all([store.get("league").then((r) => r.data), store.get("players").then((r) => r.data).catch(() => null), store.get("transactions").then((r) => r.data).catch(() => []), chatData()]);
   const pickCfg = JSON.parse(await readFile(join(ROOT, "draft_picks_2027_2029.json"), "utf8"));
   const ctxArgs = { league, book: d.book, stats, pickCfg, locks: tradeLocks(moves) };
   const memo = new Map(), ctxOf = (c) => memo.get(c) || memo.set(c, teamContext(c, ctxArgs)).get(c);
-  const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
-  const count = new Map(); for (const r of rumors) count.set(r.playerId, (count.get(r.playerId) || 0) + 1);
-  const RUMORY = /\b(trade|rumou?rs?|deadline|interest(ed)?|pursu\w*|targets?|shopping|available|on the block|request\w*|suitors?|eye(s|ing)?|explor\w*|calls? on|market)\b/i;
-  const DONE = /\b(traded|acquired?|acquires|lands?|in the [\w\s.-]*trade|trade (grades|winners|reaction)|deal sends|completed)\b/i;   // finished deals aren't rumors
-  const ranked = [...new Map(rumors.filter((r) => RUMORY.test(r.headline) && !DONE.test(r.headline)).map((r) => [r.playerId, r])).values()].sort((x, y) => count.get(y.playerId) - count.get(x.playerId));
-  for (const r of ranked.slice(0, 12)) {
-    const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
-    for (const B of [...new Set(r.interested.filter((t) => t !== A && TEAM_CODES.has(t)))].slice(0, 3)) {
-      const out = rumorPreview({ a: ctxOf(A), b: ctxOf(B), focusId: r.playerId, cba: d.book.cba });
-      if (out) return { ...out, kind: "rumor", headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName };
-    }
-  }
-  const roomy = [...TEAM_CODES].map(ctxOf).sort((x, y) => x.payroll - y.payroll);
-  for (const r of ranked.slice(0, 6)) {   // no suitor named in the reporting: partner = the teams with the most cap room (labeled as a Hooptrax pick)
-    const A = AI_CODE[r.team] || r.team; if (!TEAM_CODES.has(A)) continue;
-    for (const B of roomy.filter((c) => c.code !== A).slice(0, 4)) {
-      const out = rumorPreview({ a: ctxOf(A), b: B, focusId: r.playerId, cba: d.book.cba });
-      if (out) return { ...out, kind: "rumor", headline: r.headline, source: r.source, url: r.url, publishedAt: r.publishedAt, player: r.playerName, partnerNote: `${B.code} has the most cap room` };
-    }
-  }
-  return rosterTradePreview({ ctxOf, roomy, cba: d.book.cba });
+  return featuredTrade(ctxOf, d.book.cba);
 }
-/** No usable rumor (feeds still syncing): a real, CBA-validated 2-team deal built from today's rosters. The highest
- *  payrolls move a $12–35M rotation player to one of the roomiest teams for salary-matched players. Labeled as such. */
-export function rosterTradePreview({ ctxOf, roomy, cba }) {
-  const spenders = [...roomy].reverse().slice(0, 10);
-  for (const A of spenders) {
-    for (const focus of A.players.filter((p) => !p.locked && p.salary >= 12 && p.salary <= 35 && !p.salaryEstimate).slice(0, 4)) {
-      for (const B of roomy.filter((c) => c.code !== A.code).slice(0, 6)) {
-        const out = rumorPreview({ a: ctxOf(A.code), b: B, focusId: focus.id, cba });
-        if (out) return { ...out, kind: "roster", headline: `${focus.name} to ${B.code}: a cap-legal deal from today's rosters`, source: "Hooptrax · CBA-checked", player: focus.name, partnerNote: `${A.code} sheds salary; ${B.code} has cap room` };
-      }
-    }
-  }
-  return null;
+function kickFeatured() {
+  if (featuredMemo.p || (featuredMemo.body && Date.now() - featuredMemo.at < 10 * 60e3)) return featuredMemo.p;
+  return (featuredMemo.p = buildFeatured().then((body) => { featuredMemo = { at: Date.now(), body: body || featuredMemo.body, p: null }; })
+    .catch((e) => { log("[featured-trade]", e.message); featuredMemo.p = null; }));
 }
-let previewMemo = { at: 0, body: null, p: null };
-function kickTradePreview() {
-  if (previewMemo.p || (previewMemo.body && Date.now() - previewMemo.at < 30 * 60e3)) return previewMemo.p;
-  return (previewMemo.p = buildTradePreview().then((body) => { previewMemo = { at: Date.now(), body: body || previewMemo.body, p: null }; })
-    .catch((e) => { log("[trade-preview]", e.message); previewMemo.p = null; }));
-}
-async function rumorPreviewRoute(req, res) {
-  const p = kickTradePreview(); if (!previewMemo.body) await p;     // stale-while-revalidate
-  return json(res, 200, { data: previewMemo.body });
-}
-async function aiTradeRoute(req, res) {
-  noStore(res);
-  const body = await readJson(req, res, 4096); if (!body) return;
-  if (!process.env.GEMINI_API_KEY) return json(res, 503, { error: "AI trades need GEMINI_API_KEY on the server" });
-  const user = await currentUser(req).catch(() => null);
-  if (!aiTradeLimiter.hit(user?.id || clientIp(req))) return json(res, 429, { error: "AI trade limit reached for this hour" });
-  const [league, stats, moves, d] = await Promise.all([store.get("league").then((r) => r.data), store.get("players").then((r) => r.data).catch(() => null), store.get("transactions").then((r) => r.data).catch(() => []), chatData()]);
-  const pickCfg = JSON.parse(await readFile(join(ROOT, "draft_picks_2027_2029.json"), "utf8"));
-  const locks = body.override ? new Map() : tradeLocks(moves);
-  const lp = body.playerId ? league.players.find((p) => String(p.id) === String(body.playerId)) : null;
-  const teamA = lp ? (AI_CODE[lp.teamAbbr] || lp.teamAbbr) : String(body.team || "").toUpperCase();
-  if (!TEAM_CODES.has(teamA)) return json(res, 400, { error: "Pick a player or a team" });
-  const rumors = await (await acct()).listRumors({ days: 14 }).catch(() => []);
-  const archetype = ARCHETYPES[body.archetype] ? body.archetype : null;
-  const ctxArgs = { league, book: d.book, stats, pickCfg, locks };
-  const memo = new Map(), ctxOf = (c) => memo.get(c) || memo.set(c, teamContext(c, ctxArgs)).get(c);
-  const standings = await store.get("standings").then((r) => r.data).catch(() => null);
-  const wins = new Map((standings?.conferences || []).flatMap((c) => c.teams || []).map((t) => [AI_CODE[t.team.abbr] || t.team.abbr, t.pct]));
-  const explicit = [...(Array.isArray(body.partners) ? body.partners : []), body.partner].map((c) => String(c || "").toUpperCase()).filter((c) => TEAM_CODES.has(c));
-  const rumored = lp ? rumors.filter((r) => r.playerId === String(lp.id)).flatMap((r) => r.interested) : rumors.filter((r) => r.team === teamA).flatMap((r) => r.interested);
-  const partners = pickPartners({ teamA, archetype, explicit, rumored, codes: TEAM_CODES, ctxOf, wins, size: Math.min(4, Math.max(3, +body.size || 3)) });
-  if (!partners.length) return json(res, 400, { error: "Couldn't find a trade partner" });
-  const teamB = partners[0];
-  const ctx = [ctxOf(teamA), ...partners.map(ctxOf)];
-  const focus = lp ? { id: String(lp.id), name: lp.name, team: teamA } : null;
-  if (focus && ctx[0].players.find((p) => p.id === focus.id)?.locked) return json(res, 409, { error: `${lp.name} is trade-restricted right now (${ctx[0].players.find((p) => p.id === focus.id).locked}).` });
-  const codes = ctx.map((c) => c.code);
-  const relevant = rumors.filter((r) => codes.includes(r.team) || r.interested.some((t) => codes.includes(t)));
-  try {
-    const out = await generateTrade({ ctx, focus, rumors: relevant, cba: d.book.cba, ask: geminiJson, archetype });
-    log(`[ai-trade] ${codes.join("↔")}${focus ? ` (${focus.name})` : ""}${archetype ? ` [${archetype}]` : ""}: ${out.ok ? "legal" : "no legal version"} after ${out.attempts.length} attempt(s)`);
-    if (!out.ok) return json(res, 422, { error: `The AI couldn't find a cap-legal ${archetype ? ARCHETYPES[archetype].label.toLowerCase() : "deal"} after ${out.attempts.length} tries. Try another partner or trade type.`, attempts: out.attempts });
-    return json(res, 200, { data: { ...out, teams: out.teams, partner: teamB, partners, rumors: relevant.slice(0, 3).map((r) => ({ headline: r.headline, source: r.source, url: r.url })) } });
-  } catch (e) { return json(res, 503, { error: e.message === "no-key" ? "AI trades need GEMINI_API_KEY" : "The AI is busy. Try again in a minute." }); }
-}
-/** GET /api/ai-trade/players → every rostered player [{ id, name, team, pos }] for the AI generator's search box. */
-async function aiPlayersRoute(req, res) {
-  const league = await store.get("league").then((r) => r.data).catch(() => null);
-  res.setHeader("cache-control", "public, max-age=900");
-  return json(res, 200, { data: { players: (league?.players || []).map((p) => ({ id: String(p.id), name: p.name, team: AI_CODE[p.teamAbbr] || p.teamAbbr, pos: p.position || "" })).sort((a, b) => a.name.localeCompare(b.name)) } });
+async function featuredTradeRoute(req, res) {
+  const p = kickFeatured(); if (!featuredMemo.body) await p;
+  return json(res, 200, { data: featuredMemo.body });
 }
 async function tradeAddsRoute(req, res) {
   if (req.method !== "POST") { res.writeHead(405); return res.end(); }
@@ -1032,17 +956,17 @@ async function commentsRoute(req, res, m, q) {
   const parentId = body.parentId && /^[A-Za-z0-9_-]{6,24}$/.test(body.parentId) ? body.parentId : null;
   return json(res, 201, { data: { comment: await store.addComment({ target, parentId, userId: user.id, username: user.username, body: c.text }) } });
 }
-/** Public profile: handle, display name, favorite team, avatar and arcade badges (best HoopGrids / NBA Niche, daily streak). */
+/** Public profile: handle, display name, favorite team, avatar and arcade badges (best HoopGrids, daily streak). */
 async function userProfileRoute(req, res, m) {
   noStore(res);
   const store = await acct();
   const u = await store.findUserByName(m[1]); if (!u) return json(res, 404, { error: "No Hooptrax user with that handle" });
-  const [grid, deep, posts] = await Promise.all([store.arcadeFor(u.id, "grid"), store.arcadeFor(u.id, "deepbench"), store.listItems({ userId: u.id, visibility: "public", limit: 30 })]);
-  const days = new Set([...grid, ...deep].filter((h) => /^daily:/.test(h.seed)).map((h) => h.seed.slice(6)));
+  const [grid, zoom, posts] = await Promise.all([store.arcadeFor(u.id, "grid"), store.arcadeFor(u.id, "zoom"), store.listItems({ userId: u.id, visibility: "public", limit: 30 })]);
+  const days = new Set([...grid, ...zoom].filter((h) => /^daily:/.test(h.seed)).map((h) => h.seed.slice(6)));
   let streak = 0; for (let d = new Date(); days.has(d.toLocaleDateString("en-CA", { timeZone: "America/New_York" })); d.setDate(d.getDate() - 1)) streak++;
   const p = publicUser(u);
   return json(res, 200, { data: { user: { username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl, favoriteTeam: p.favoriteTeam, bio: p.bio, createdAt: p.createdAt },
-    badges: { bestGrid: grid.length ? Math.min(...grid.map((h) => h.score)) : null, bestDeepBench: deep.length ? Math.max(...deep.map((h) => h.score)) : null, dailyStreak: streak },
+    badges: { bestGrid: grid.length ? Math.min(...grid.map((h) => h.score)) : null, dailyStreak: streak },
     posts: posts.map((it) => publicItem(it)) } });
 }
 /** My Team strip: record/seed, next + last game, injuries, payroll and apron status. All from the warm caches. */
@@ -1337,19 +1261,6 @@ async function playerFullRoute(req, res, m) {
 
 
 
-/* ---------------- Ticker wall: the full-viewport stock-exchange background on every page (service/ticker-wall.js) ---------------- */
-import { buildTickerWall } from "./service/ticker-wall.js";
-async function tickerWallRoute(req, res) {
-  const tmo = (p, ms, fb) => Promise.race([p, new Promise((r) => setTimeout(() => r(fb), ms))]);
-  const data = (r) => r.then((x) => x.data).catch(() => null);
-  const today = easternDate().replace(/-/g, ""), y = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
-  const [sb, sbY, pl, ratings, injuries, moves, d] = await Promise.all([
-    tmo(data(store.get("scoreboard", { date: today })), 4000, null), tmo(data(store.get("scoreboard", { date: y })), 4000, null),
-    tmo(data(store.get("players")), 5000, null), tmo(data(store.get("ratings")), 4000, null),
-    tmo(data(store.get("injuries")), 4000, null), tmo(data(store.get("transactions")), 4000, null), chatData().catch(() => ({})),
-  ]);
-  return json(res, 200, { data: { pools: buildTickerWall({ today: sb, yesterday: sbY, players: pl?.players, ratings, injuries, moves, cba: d.book?.cba }), asOf: new Date().toISOString() } });
-}
 /* ---------------- Standings hub: Regular Season / NBA Cup / Playoffs (+ brackets) from ESPN scoreboard days ---------------- */
 import { slimEvent, phaseFor, cupFromGames, postseasonFromGames, seedsFor, projectedBracket } from "./service/standings-hub.js";
 const ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
@@ -1402,9 +1313,8 @@ async function standingsHubRoute(req, res, m, q) {
   const playoffs = { real: ps.started, playIn: ps.playIn, series: ps.series, seeds: seedsFor(standings?.conferences, ps.playIn), projected: ps.started ? null : projectedBracket(standings?.conferences) };
   return json(res, 200, { data: { phase: last ? "playoffs" : phase, year, season: `${year - 1}–${String(year).slice(2)}`, last, regular: standings, cup, playoffs, asOf: new Date().toISOString() } });
 }
-/* ---------------- Arcade trivia: HoopGrids + NBA Niche (player_facts.json, mirrored to Postgres) ---------------- */
+/* ---------------- Arcade trivia: HoopGrids (player_facts.json, mirrored to Postgres) ---------------- */
 import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
-import { makeRun, promptFromKey, graded, CHAPTERS, TIERS as DB_TIERS } from "./service/deepbench.js";
 let factsP = null;
 const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "utf8").then((t) => {
   const j = JSON.parse(t); const byId = new Map(j.players.map((p) => [p.id, p]));
@@ -1579,35 +1489,9 @@ async function arcadeRoute(req, res, m, q) {
       const over = correct || n >= 5;
       return json(res, 200, { data: { correct, points: correct ? ZOOM_POINTS[n - 1] : 0, over, answer: over ? card(p) : null } });
     }
-    case "deepbench-run": {
-      const mode = ["daily", "random", "chapter", "practice"].includes(q.get("mode")) ? q.get("mode") : "daily";
-      const chapter = CHAPTERS[q.get("chapter")] ? q.get("chapter") : null;
-      const exclude = String(q.get("exclude") || "").split(",").filter(Boolean).slice(0, 2000);
-      if (user && mode !== "daily") for (const h of await store.arcadeFor(user.id, "deepbench")) for (const k of h.result?.keys || []) exclude.push(k);
-      const date = okDate(q.get("date"));
-      const seed = mode === "daily" ? `daily:${date}` : `${mode}:${Math.random().toString(36).slice(2, 10)}`;
-      const run = makeRun(F.players, seed, { chapter: mode === "chapter" ? chapter : null, exclude: mode === "daily" ? [] : exclude });
-      return json(res, 200, { data: { seed, mode, chapter, chapters: CHAPTERS, date: mode === "daily" ? date : null, tiers: DB_TIERS, prompts: run } });
-    }
-    case "deepbench-shoot": {
-      const { key, playerId, practice } = body || {};
-      const pr = promptFromKey(key); const p = F.byId.get(String(playerId));
-      if (!pr) return json(res, 400, { error: "Unknown prompt" });
-      if (!p) return json(res, 200, { data: { ok: false, reason: "unknown" } });
-      if (!pr.test(p)) return json(res, 200, { data: { ok: false, reason: "invalid", player: card(p) } });
-      const picks = (await store.pickCounts(`db:${key}`))["0"] || {};
-      const g = graded(F.players, pr, picks).find((x) => x.id === p.id);
-      if (!practice) await store.recordPick(`db:${key}`, "0", p.id);
-      return json(res, 200, { data: { ok: true, player: card(p), points: g.points, tier: g.tier, label: g.label } });
-    }
-    case "deepbench-reveal": {
-      const pr = promptFromKey(q.get("key")); if (!pr) return json(res, 400, { error: "Unknown prompt" });
-      const all = graded(F.players, pr, (await store.pickCounts(`db:${pr.key}`))["0"] || {});
-      return json(res, 200, { data: { total: all.length, gems: all.filter((a) => a.tier === 5).slice(0, 6).map((a) => ({ ...a, ...card(F.byId.get(a.id)) })), common: all.filter((a) => a.tier === 0).slice(0, 3).map((a) => a.name) } });
-    }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};
-      if (!["grid", "grid-reverse", "deepbench", "zoom"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!["grid", "grid-reverse", "zoom"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
       if (!user) return json(res, 200, { data: { saved: false } });
       const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
       await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
@@ -1651,12 +1535,10 @@ const routes = [
   [/^\/api\/profile$/, (req, res, m) => meRoute(req, res, [m[0]])],
   [/^\/api\/trending-trades$/, trendingRoute],
   [/^\/api\/trade-rumors$/, tradeRumorsRoute],
-  [/^\/api\/rumor-preview$/, rumorPreviewRoute],
+  [/^\/api\/featured-trade$/, featuredTradeRoute],
   [/^\/api\/intel\/recent$/, intelRecentRoute],
   [/^\/api\/intel\/narrative$/, intelNarrativeRoute],
   [/^\/api\/draft-prospects$/, draftProspectsRoute],
-  [/^\/api\/ai-trade\/players$/, aiPlayersRoute],
-  [/^\/api\/ai-trade$/, aiTradeRoute],
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
@@ -1688,7 +1570,6 @@ const routes = [
     } catch (err) { json(res, 502, { error: `Couldn't reach ESPN: ${err.message}` }); }
   }],
   [/^\/api\/standings-hub$/, standingsHubRoute],
-  [/^\/api\/ticker-wall$/, tickerWallRoute],
   [/^\/api\/standings$/, (req, res, m, q) => {
     const season = q.get("season");
     if (season && !/^\d{4}$/.test(season)) return json(res, 400, { error: "season must be a year like 2026" });
@@ -1706,7 +1587,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|deepbench-run|deepbench-shoot|deepbench-reveal|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1743,7 +1624,7 @@ const STATIC = new Map();               // absolute path → { mtime, buf, gz, e
 /** Inline first-paint data per hub page. Values come from memos that are warmed at startup and refreshed in the background. */
 const BOOT_PAGES = {
   "arcade.html": () => { kickGridPreview(); return { gridPreview: gridPreviewMemo.body }; },
-  "gmlab.html": () => { kickTradePreview(); return { tradePreview: previewMemo.body }; },
+  "gmlab.html": () => { kickFeatured(); return { featuredTrade: featuredMemo.body }; },
 };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 async function serveStatic(req, res, pathname) {
@@ -1809,6 +1690,7 @@ export const server = createServer(async (req, res) => {
   // Live is the home hub. "/" → /live.html, unless the URL carries a deep link for the Trade Machine
   // (?trade=…). The fragment (#t=…, #draft) survives the redirect and live.html forwards it.
   // Whose Kicks? was retired (Round 40): old links land on the Arcade
+  if (url.pathname === "/deepbench.html") { res.writeHead(301, { location: "/arcade.html" }); return res.end(); }
   if (url.pathname === "/kicks.html") { res.writeHead(301, { location: "/arcade.html" }); return res.end(); }
   if (url.pathname === "/" && ![...url.searchParams.keys()].some((k) => k !== "source")) {
     res.writeHead(302, { location: "/live.html", "cache-control": "no-cache" }); return res.end();
@@ -1873,6 +1755,6 @@ export async function dailyRefresh() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // bind first (Render's health check sees the port right away), then start the background sync worker
-  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); setTimeout(() => { kickTradePreview(); kickGridPreview(); }, 4000); });
+  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); setTimeout(() => { kickFeatured(); kickGridPreview(); }, 4000); });
     const g = googleConfig(); log(g ? `[auth] Google sign-in on. Authorized redirect URI: ${g.redirect}` : "[auth] Google sign-in off (set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL)"); });
 }

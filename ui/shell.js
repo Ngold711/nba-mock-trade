@@ -15,7 +15,6 @@ import { mountChat } from "./chat.js";
 import { mountAccount, account } from "./account.js";
 import { mountEncyclopedia } from "./encyclopedia.js";
 import { initNav, onNavChange, prevPage, back as navBack } from "./nav.js";
-import { mountTickerWall } from "./ticker-wall.js";
 
 const ICON = {
   gmlab: '<path d="M9 3h6M10 3v6.2L5.2 17.4A2.4 2.4 0 0 0 7.3 21h9.4a2.4 2.4 0 0 0 2.1-3.6L14 9.2V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -31,9 +30,9 @@ const ICON = {
 const svg = (k, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 // Four sections. Tools live inside a section and show an iOS-style back link to their hub.
 export const TABS = [
-  ["live", "Live", "live.html"], ["gmlab", "GM Lab", "gmlab.html"], ["archive", "Almanac", "archive.html"], ["arcade", "Arcade", "arcade.html"],
+  ["live", "Live", "live.html"], ["gmlab", "GM Lab", "gmlab.html"], ["archive", "NBA Wikipedia", "archive.html"], ["arcade", "Arcade", "arcade.html"],
 ];
-const SECTION_OF = { trade: "gmlab", draft: "gmlab", awards: "gmlab", mcconnell: "arcade", hilo: "arcade", whoplays: "arcade", tierlist: "arcade", grids: "arcade", deepbench: "arcade", zoom: "arcade" };
+const SECTION_OF = { trade: "gmlab", draft: "gmlab", awards: "gmlab", mcconnell: "arcade", hilo: "arcade", whoplays: "arcade", tierlist: "arcade", grids: "arcade", zoom: "arcade" };
 const BACK_TO = { gmlab: ["GM Lab", "gmlab.html"], arcade: ["Arcade", "arcade.html"] };
 const ESPN_SLUG = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 const CODE_TO_ESPN = { GSW: "GS", NOP: "NO", NYK: "NY", SAS: "SA", UTA: "UTAH", WAS: "WSH" };
@@ -63,7 +62,7 @@ export function mountShell({ active = "live" } = {}) {
   const section = SECTION_OF[active] || active;
   const back = SECTION_OF[active] ? BACK_TO[section] : null;      // fallback when the page was opened directly
   initNav();
-  mountTickerWall();
+  try { localStorage.removeItem("htx:tickerwall"); localStorage.removeItem("htx:ambient"); } catch {}   // retired background caches
   const tabLink = ([k, label, href]) => `<a href="${href}"${k === section ? ' aria-current="page"' : ""}>${svg(k)}<span>${label}</span></a>`;
   const bar = document.getElementById("bar") || document.body.insertBefore(document.createElement("header"), document.body.firstChild);
   bar.id = "bar"; bar.className = "bar app-bar";
@@ -98,7 +97,7 @@ export function mountShell({ active = "live" } = {}) {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem("htx:theme", next); } catch {}
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", next === "light" ? "#FAF8F4" : "#0A0D12"));
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", next === "light" ? "#F8F7F4" : "#0A0D12"));
     paintTheme();
     window.dispatchEvent(new CustomEvent("htx:theme", { detail: next }));
   });
@@ -241,8 +240,8 @@ export function mountShell({ active = "live" } = {}) {
 
 /* Prefetch the other main tabs (HTML + their shared modules) and warm their first API calls once this page is idle,
    so switching tabs is instant. Skipped on Save-Data / 2G. */
-const TAB_WARM = { "live.html": ["/api/scoreboard"], "gmlab.html": ["/api/rumor-preview", "/api/standings", "/api/2k27-ratings"], "archive.html": [], "arcade.html": ["/api/2k27-ratings", "/api/arcade/grid-preview"] };
-const MODULES = ["ui/shell.js", "ui/base.css", "ui/avatar.js", "ui/mascot.js", "ui/brand.js", "ui/previews.js", "ui/boot.js", "ui/boot-snapshot.js", "ui/myteam.js", "ui/leaders.js", "ui/standings.js", "ui/nav.js", "ui/ticker-wall.js"];
+const TAB_WARM = { "live.html": ["/api/scoreboard"], "gmlab.html": ["/api/featured-trade", "/api/standings", "/api/2k27-ratings"], "archive.html": [], "arcade.html": ["/api/2k27-ratings", "/api/arcade/grid-preview"] };
+const MODULES = ["ui/shell.js", "ui/base.css", "ui/avatar.js", "ui/mascot.js", "ui/brand.js", "ui/previews.js", "ui/boot.js", "ui/boot-snapshot.js", "ui/myteam.js", "ui/leaders.js", "ui/standings.js", "ui/nav.js"];
 function prefetchTabs() {
   const c = navigator.connection; if (c?.saveData || /2g/.test(c?.effectiveType || "")) return;
   const here = location.pathname.split("/").pop() || "live.html", seen = new Set([...document.querySelectorAll('link[rel="prefetch"],link[rel="modulepreload"]')].map((l) => l.href));

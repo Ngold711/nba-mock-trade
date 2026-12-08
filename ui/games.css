@@ -143,21 +143,7 @@
 .gr-ans { display: grid; gap: 0.45rem; text-align: left; } .gr-ans div { display: grid; } .gr-ans small { color: var(--label-3); font-size: 0.75rem; }
 .gr-board { margin: 0.5rem 0 0; padding-left: 1.3rem; } .gr-board li { display: flex; justify-content: space-between; padding: 0.3rem 0; border-bottom: 1px solid var(--sep); }
 
-/* ---------- Deep Bench ---------- */
-.deepbench { max-width: 36rem; }
-.db-chapters { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.3rem 0 0.5rem; }
-.db-card { margin-bottom: 0.6rem; } .db-meta { color: var(--label-3); font-size: 0.75rem; }
-.db-msg { min-height: 1.3em; color: var(--bad); }
-.db-hit { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem; border-radius: 0.9rem; background: var(--surface); }
-.db-hit div { display: grid; gap: 0.2rem; }
-.db-tier { justify-self: start; padding: 0.15rem 0.5rem; border-radius: 99px; font: 800 0.72rem var(--font-mono); color: #0D1622; }
-.db-tier.common { background: #94A3B8; } .db-tier.familiar { background: #60A5FA; } .db-tier.uncommon { background: #4ADE80; }
-.db-tier.rare { background: #FACC15; } .db-tier.deep { background: #FB923C; } .db-tier.gem { background: linear-gradient(90deg, #A78BFA, #F472B6); color: #fff; }
-.db-gems { margin-top: 0.5rem; } .db-gems small { color: var(--label-3); font-size: 0.75rem; }
-.db-gems div { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.3rem; } .db-gems span { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.5rem 0.2rem 0.2rem; border-radius: 99px; background: var(--fill); font-size: 0.78rem; }
-.db-receipts { margin: 0.6rem 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
-.db-receipts li { display: grid; grid-template-columns: 1fr auto; gap: 0 0.5rem; } .db-receipts small { grid-column: 1 / -1; color: var(--label-3); font-size: 0.72rem; }
-.db-chapters[hidden], .gr-picker[hidden] { display: none; }
+.gr-picker[hidden] { display: none; }
 .gr-grid.rev { grid-template-columns: 6.2rem repeat(3, minmax(0, 1fr)); }
 .gr-grid.rev .gr-h { padding: 0; }
 

@@ -61,7 +61,7 @@ export function itemBody(it, { full = false } = {}) {
     return `<div class="it-trade"><ul class="it-lines">${lines}</ul>${p.verdict?.head ? `<span class="it-verdict ${esc(p.verdict.kind || "")}">${esc(p.verdict.head)}</span>` : ""}</div>`;
   }
   if (it.type === "arcade") {
-    const G = { grid: "HoopGrids", "grid-reverse": "HoopGrids · Reverse", deepbench: "NBA Niche" };
+    const G = { grid: "HoopGrids", "grid-reverse": "HoopGrids · Reverse" };
     return `<div class="it-arcade"><span class="it-sub">${esc(G[p.game] || "Arcade")} · ${esc(p.label || "")}</span><b class="it-score num">${esc(String(p.scoreText || p.score))}</b>
       <pre class="it-lines">${(p.lines || []).map(esc).join("\n")}</pre></div>`;
   }
@@ -80,7 +80,7 @@ export function itemBody(it, { full = false } = {}) {
 /** Counter Trade / Remix Draft: open the post's deal in the GM Lab, marked as a counter to this post. */
 export const counterHref = (it) => (it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}&counter=${encodeURIComponent(it.id)}`
   : it.type === "draft" ? `draft.html?item=${encodeURIComponent(it.id)}&counter=${encodeURIComponent(it.id)}` : null);
-export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "deepbench" ? "deepbench.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
+export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "zoom" ? "zoom.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
 export const openLabel = (it) => (it.type === "arcade" ? "Play" : it.type === "trade" ? "Open in Trade Machine" : it.type === "tierlist" ? "Open Tier List" : "Open in Mock Draft");
 
 /* ---------- module state ---------- */

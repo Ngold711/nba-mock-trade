@@ -1,5 +1,5 @@
 // 2026–27 League Leaders: the full interactive board (per game / per 36 / totals × 8 stats × conference), opened in a
-// sheet from the Almanac quick-links. Data: /api/players (ESPN season stats). Rows carry [data-player], so the app
+// sheet from the NBA Wikipedia quick-links. Data: /api/players (ESPN season stats). Rows carry [data-player], so the app
 // shell's global delegation opens the player's Quick-View.
 import { avatar, esc } from "./avatar.js";
 import { advanced, inMode } from "../service/advanced.js";

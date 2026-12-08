@@ -6,10 +6,10 @@
 <title>Hooptrax — Live NBA Trade Machine, 3-2-1 Lottery Simulator &amp; Draft Hub</title>
 <meta name="description" content="Build multi-team NBA trades on live ESPN rosters and 2026–27 salaries, simulate the 3-2-1 draft lottery, run mock drafts and track the awards race." />
 <meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
-<meta name="theme-color" content="#FAF8F4" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
 <script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
-<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#FAF8F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8F7F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
 <link rel="manifest" href="/public/manifest.json?v=3" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -245,28 +245,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .trend { margin: 0 0 0.9rem; }
 .trend-head { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.45rem; min-width: 0; }
 .trend-title { font: 800 0.75rem/1 var(--font); letter-spacing: 0.06em; color: var(--accent); white-space: nowrap; flex: none; }
-.ai-trade-btn { flex: none; min-height: 2rem; padding: 0 0.75rem; border: 0; border-radius: 99px; background: linear-gradient(160deg, #E8763F, #C14F1C); color: #fff; font: 800 0.75rem var(--font-sans); cursor: pointer; }
 .trend-head { flex-wrap: wrap; row-gap: 0.35rem; } .trend-head .trend-title { min-width: 0; }
-.ai-form { display: grid; gap: 0.7rem; margin-bottom: 0.8rem; }
-.ai-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.25rem; padding: 0.2rem; border-radius: 0.8rem; background: var(--fill); }
-.ai-seg button { all: unset; cursor: pointer; text-align: center; padding: 0.45rem 0.4rem; border-radius: 0.6rem; font-weight: 700; font-size: 0.85rem; color: var(--label-2); }
-.ai-seg button[aria-selected="true"] { background: var(--surface); color: var(--label); box-shadow: var(--shadow-sm); }
-.ai-field { display: grid; gap: 0.3rem; } .ai-field span, .ai-partners > span { font-size: 0.75rem; font-weight: 700; color: var(--label-3); }
-.ai-field input, .ai-field select, .ai-partners select { min-height: 2.6rem; border-radius: 0.7rem; border: 1px solid var(--sep); background: var(--surface); color: var(--label); padding: 0 0.7rem; font: 600 0.95rem var(--font-sans); width: 100%; box-sizing: border-box; }
-.ai-types { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
-.ai-types button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 0.15rem; padding: 0.6rem 0.65rem; border-radius: 0.85rem; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--sep); }
-.ai-types button b { font-size: 0.85rem; } .ai-types button small { font-size: 0.7rem; color: var(--label-3); line-height: 1.25; }
-.ai-types button[aria-checked="true"] { background: #1B4332; color: #F6F3EB; box-shadow: none; } .ai-types button[aria-checked="true"] small { color: rgba(246,243,235,.75); }
-.ai-partners { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; } .ai-partners > span { width: 100%; } .ai-partners select { flex: 1; min-width: 5.5rem; width: auto; }
-.ai-go { width: 100%; } .ai-h { margin: 1rem 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--label-3); }
-.ai-row.press { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem; border-radius: 0.9rem; background: var(--surface-2); width: 100%; }
-.ai-to { font-size: 0.75rem; font-weight: 800; color: var(--leather, #D95D24); white-space: nowrap; }
-.ai-wait { display: grid; place-items: center; padding: 0.5rem 0; }
-.ai-block { display: grid; gap: 0.5rem; } .ai-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem; border-radius: 0.9rem; background: var(--surface-2); }
-.ai-row .ai-who { flex: 1; min-width: 0; display: grid; } .ai-row .ai-who small { color: var(--label-3); font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-row select { max-width: 6.5rem; min-height: 2.4rem; border-radius: 0.6rem; border: 1px solid var(--sep); background: var(--surface); color: var(--label); font: 600 0.8rem var(--font-sans); }
-.ai-res { display: grid; gap: 0.6rem; } .ai-team { padding: 0.6rem 0.7rem; border-radius: 0.9rem; background: var(--surface-2); } .ai-team b { display: block; margin-bottom: 0.2rem; }
-.ai-team small { display: block; color: var(--label-2); font-size: 0.8rem; } .ai-ok { color: var(--good); font-weight: 800; } .ai-src { font-size: 0.75rem; color: var(--label-3); }
 .trend-sub { font-size: 0.6875rem; color: var(--label-3); font-weight: 600; margin-left: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trend-row { display: flex; gap: 0.5rem; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 calc(-1 * var(--space, 1rem)); padding: 0.1rem var(--space, 1rem) 0.4rem; scrollbar-width: none; overscroll-behavior-x: contain; }
 .trend-row::-webkit-scrollbar { display: none; }
@@ -296,7 +275,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 
 <main>
   <section class="trend" id="trend" aria-label="Trending trade block: most rumored players in the last 48 hours" hidden>
-    <div class="trend-head"><span class="trend-title">🔥 TRENDING TRADE BLOCK</span><span class="trend-sub" id="trendSub">Live</span><button class="ai-trade-btn press" type="button" id="aiTradeBtn">✨ AI Trade</button></div>
+    <div class="trend-head"><span class="trend-title">🔥 TRENDING TRADE BLOCK</span><span class="trend-sub" id="trendSub">Live</span></div>
     <div class="trend-row" id="trendRow" role="list"></div>
     <div id="intelPill"></div>
   </section>
@@ -932,63 +911,6 @@ function loadTrendPlayer(p, suitor = null) {
   const others = (p.landing || []).filter((c) => c !== partner);
   toast(partner ? `${p.name} → ${partner}${others.length ? ` · also linked: ${others.join(", ")}` : ""}` : `${p.name} is on the block. Now pick Team B`);
 }
-/* ---------- ✨ AI Trade Generator: any player or team, four trade types, live rosters + rumors → Gemini → CBA engine (3 auto-fixes) ---------- */
-const AI_TYPES = [["role", "Role-Player Upgrade", "Rotation wings, backup bigs, 3-and-D + 2nds"], ["blockbuster", "Star Blockbuster", "Centerpiece + multiple 1sts"], ["dump", "Salary Dump", "Shed salary, duck the tax or an apron"], ["multi", "Multi-Team", "3 or 4 teams"]];
-let AI_PLAYERS = null;
-async function openAiTrade(pre = {}) {
-  AI_PLAYERS ||= fetch("/api/ai-trade/players").then((r) => r.json()).then((j) => j.data.players).catch(() => []);
-  const st = { mode: pre.team && !pre.playerId ? "team" : "player", playerId: pre.playerId || null, team: pre.team || "", archetype: pre.archetype || "role", size: 3, partners: pre.partner ? [pre.partner] : [] };
-  const teamOpts = (sel, first = "Auto") => `<option value="">${first}</option>${Object.keys(TEAMS).sort().map((c) => `<option ${c === sel ? "selected" : ""}>${c}</option>`).join("")}`;
-  sheet.open({ title: "✨ AI Trade Generator", render(body) {
-    const draw = async () => {
-      const players = await AI_PLAYERS;
-      const sel = players.find((p) => p.id === st.playerId);
-      const partnerSlots = st.archetype === "multi" ? st.size - 1 : 1;
-      body.innerHTML = `<div class="ai-form">
-        <div class="ai-seg" role="tablist" aria-label="Build around">${[["player", "A player"], ["team", "A team"]].map(([k, l]) => `<button type="button" role="tab" aria-selected="${st.mode === k}" data-mode="${k}">${l}</button>`).join("")}</div>
-        ${st.mode === "player" ? `<label class="ai-field"><span>Any NBA player: star, starter, sixth man or role player</span>
-            <input id="aiQ" list="aiList" placeholder="Search a player…" autocomplete="off" value="${sel ? esc(`${sel.name} · ${sel.team}`) : ""}"><datalist id="aiList">${players.map((p) => `<option value="${esc(`${p.name} · ${p.team}`)}"></option>`).join("")}</datalist></label>`
-          : `<label class="ai-field"><span>Build a trade for</span><select id="aiTeam">${teamOpts(st.team, "Choose a team")}</select></label>`}
-        <div class="ai-types" role="radiogroup" aria-label="Trade type">${AI_TYPES.map(([k, l, d]) => `<button type="button" role="radio" aria-checked="${st.archetype === k}" data-type="${k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
-        ${st.archetype === "multi" ? `<div class="ai-seg small" role="tablist" aria-label="Teams in the deal">${[3, 4].map((n) => `<button type="button" role="tab" aria-selected="${st.size === n}" data-size="${n}">${n} teams</button>`).join("")}</div>` : ""}
-        <div class="ai-partners"><span>Partner${partnerSlots > 1 ? "s" : ""}</span>${Array.from({ length: partnerSlots }, (_, i) => `<select data-partner-slot="${i}" aria-label="Partner ${i + 1}">${teamOpts(st.partners[i] || "")}</select>`).join("")}</div>
-        <button class="btn primary press ai-go" type="button" id="aiGo">Generate cap-legal trade</button>
-        <p class="ai-src">Live 2026–27 rosters, salaries, owned picks and trade rumors. Every draft goes through the CBA engine (cap, aprons, salary matching, Stepien) with up to 3 automatic fixes; trade-restricted players are left out.</p>
-      </div><div id="aiOut"></div>
-      ${TREND.length ? `<h3 class="ai-h">Rumored right now (48h)</h3><div class="ai-block">${TREND.slice(0, 8).map((p) => `<button type="button" class="ai-row press" data-quick="${esc(p.id)}">${teamLogo({ abbr: p.team.code, logo: logoUrl(p.team.code) }, { size: "1.8rem" })}<span class="ai-who"><b>${esc(p.name)}</b><small>${esc(p.headline?.title || "")}</small></span>${p.landing[0] ? `<span class="ai-to">→ ${esc(p.landing[0])}</span>` : ""}</button>`).join("")}</div>` : ""}`;
-    };
-    body.onclick = async (e) => {
-      const t = e.target.closest("button"); if (!t) return;
-      if (t.dataset.mode) { st.mode = t.dataset.mode; return draw(); }
-      if (t.dataset.type) { st.archetype = t.dataset.type; return draw(); }
-      if (t.dataset.size) { st.size = +t.dataset.size; return draw(); }
-      if (t.dataset.quick) { const p = TREND.find((x) => x.id === t.dataset.quick); if (p) { st.mode = "player"; st.playerId = p.id; st.partners = p.landing.slice(0, 1); await draw(); body.scrollTop = 0; } return; }
-      if (t.id !== "aiGo") return;
-      const players = await AI_PLAYERS;
-      if (st.mode === "player") { const v = body.querySelector("#aiQ")?.value.trim().toLowerCase() || ""; const hit = players.find((p) => `${p.name} · ${p.team}`.toLowerCase() === v) || players.find((p) => p.name.toLowerCase() === v) || players.find((p) => v && p.name.toLowerCase().includes(v)); st.playerId = hit?.id || null; }
-      else st.team = body.querySelector("#aiTeam")?.value || "";
-      st.partners = [...body.querySelectorAll("[data-partner-slot]")].map((x) => x.value).filter(Boolean);
-      const out = body.querySelector("#aiOut");
-      if (st.mode === "player" ? !st.playerId : !st.team) { out.innerHTML = `<div class="empty">${st.mode === "player" ? "Pick a player from the list." : "Pick a team."}</div>`; return; }
-      const who = st.mode === "player" ? players.find((p) => p.id === st.playerId)?.name : st.team;
-      out.innerHTML = `<div class="ai-wait">${traxLoading(`Building a cap-legal ${AI_TYPES.find((x) => x[0] === st.archetype)[1].toLowerCase()} around ${esc(who)}…`, "4rem")}</div>`;
-      t.disabled = true;
-      try {
-        const r = await fetch("/api/ai-trade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ playerId: st.mode === "player" ? st.playerId : null, team: st.mode === "team" ? st.team : null, archetype: st.archetype, size: st.size, partners: st.partners }) });
-        const j = await r.json(); if (!r.ok) throw new Error(j.error || "AI trade failed");
-        const d = j.data;
-        out.innerHTML = `<div class="ai-res"><span class="ai-ok">✓ ${esc(d.archetype?.label || "Trade")} passes the 2026–27 CBA check${d.attempts.length > 1 ? ` (fixed after ${d.attempts.length - 1} rejected draft${d.attempts.length > 2 ? "s" : ""})` : ""}</span>
-          ${d.teams.map((x) => `<div class="ai-team"><b>${esc(x.abbr)} receives</b><small>${x.receives.map(esc).join(", ") || "—"}</small><small>Sends ${x.sends.map(esc).join(", ") || "—"} · ${money(x.out)} out, ${money(x.inc)} in</small><small>${esc(x.rule || "")}</small></div>`).join("")}
-          <p>${esc(d.summary)}</p>${d.rumors?.length ? `<p class="ai-src">Rumor context: ${d.rumors.map((x) => esc(x.headline)).join(" · ")}</p>` : ""}
-          <a class="btn primary press" href="${esc(d.link)}">Load into Trade Machine</a></div>`;
-        traxPop("hype", "Cap-legal! Passed the CBA check.");
-      } catch (x) { out.innerHTML = `<div class="empty">${esc(x.message)}</div>`; traxPop("referee", "No legal version found"); }
-      t.disabled = false;
-    };
-    draw();
-  } });
-}
-$("#aiTradeBtn").addEventListener("click", () => openAiTrade());
 $("#trendRow").addEventListener("click", (e) => { const b = e.target.closest("[data-trend]"); if (!b) return; const p = TREND.find((x) => x.id === b.dataset.trend); if (p) loadTrendPlayer(p, b.dataset.suitor || null); });
 loadTrending();
 

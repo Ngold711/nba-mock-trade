@@ -4,7 +4,6 @@ import { readFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeGrid, checkCell, makeReverse, checkReverse, answers, CAT, CATEGORIES, MIN_ANSWERS } from "../service/grid.js";
-import { makeRun, promptFromKey, graded, CHAPTERS, fame } from "../service/deepbench.js";
 import { createJsonStore } from "../service/accounts-store.js";
 
 const F = JSON.parse(readFileSync(new URL("../player_facts.json", import.meta.url), "utf8"));
@@ -34,19 +33,6 @@ test("HoopGrids: every cell has several answers, guesses are checked server-side
   assert.equal(new Set(rv.board.flat().map((c) => c.id)).size, 9);
   assert.equal(checkReverse(P, rv, rv.answer.rows, rv.answer.cols).ok, true);
   assert.equal(checkReverse(P, rv, [...rv.answer.rows].reverse(), rv.answer.cols).ok, false);
-});
-
-test("NBA Niche: 7 prompts, each with a 100-point Hidden Gem, tiers from fame, no repeats", () => {
-  const run = makeRun(P, "daily:2026-12-05");
-  assert.equal(run.length, 7);
-  for (const q of run) { const g = graded(P, promptFromKey(q.key)); assert.ok(g.some((a) => a.points === 100), q.text); assert.ok(g.length >= 6); }
-  for (const c of Object.keys(CHAPTERS)) assert.equal(makeRun(P, "c1", { chapter: c }).length, 7, c);
-  const a = makeRun(P, "r1"), b = makeRun(P, "r2", { exclude: a.map((x) => x.key) });
-  assert.equal(a.filter((x) => b.some((y) => y.key === x.key)).length, 0);
-  const lb = graded(P, promptFromKey("multi:4"));
-  assert.ok(lb.find((x) => x.name === "Kareem Abdul-Jabbar").points <= 25, "stars score low");
-  assert.ok(fame(by("LeBron James")) > fame(by("Udonis Haslem")));
-  assert.equal(promptFromKey("nope:1"), null);
 });
 
 test("arcade store: global pick counts, history, leaderboards (JSON store)", async () => {

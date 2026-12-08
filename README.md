@@ -1068,3 +1068,32 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   - The dark LED box on Live (`ui/ledboard.js`, `#ledBoard`, `.led` CSS).
   - Whose Kicks? (`kicks.html`, `service/kicks-trivia.js`, `sneaker_trivia.json`, `ui/sneaker-art.js`, the Arcade tile and preview, the `kicks-run` API, its arcade-finish id and nav title). `/kicks.html` now 301s to `/arcade.html`.
   - Sneaker deal data (`sneakers.json`) stays for player profiles and the tier list.
+
+## Round 41: Solid canvas, NBA Wikipedia, ESPN cover trade, draft length; ticker wall, NBA Niche and AI Mock Trade removed
+
+- **Ticker wall removed.**
+  - Gone: `ui/ticker-wall.js`, `service/ticker-wall.js`, `/api/ticker-wall`, its keyframes, the heading halos, the footer pill and the Round 39 translucent-control tints.
+  - The page is a solid canvas: `#F8F7F4` light, `#0A0D12` dark, with no court texture or background text. Theme-color metas and the manifest match.
+  - The old `htx:tickerwall` / `htx:ambient` caches are cleared on load.
+- **NBA Niche removed** (formerly Shot Clock: Deep Bench).
+  - Gone: `deepbench.html`, `service/deepbench.js`, the `deepbench-*` arcade APIs, the Arcade tile and preview, CSS, nav titles, the account/feed badges and its test. `/deepbench.html` 301s to `/arcade.html`.
+  - The Daily Gauntlet is now HoopGrids, Zoom In (daily) and NBA Wordle.
+- **Almanac → NBA Wikipedia.** The tab, page title and OG tags, Back labels, search placeholder and tier-list hint are renamed. The tab label stays on one line at 390px.
+- **GM Lab Trade Machine cover (`/api/featured-trade`, `service/trade-context.js`).**
+  - The deal is the Anthony Davis trade from ESPN's NBA Trade Lab (December 2026):
+    - Denver receives Davis.
+    - Washington receives Aaron Gordon, Christian Braun, Zeke Nnaji and the 2031 1st (via CLE).
+  - Salaries come from today's rosters and go through `validateTrade` (strict). The pill is the engine's verdict:
+    - ✓ TRADE SUCCESS when legal.
+    - CBA FLAG with the reason otherwise. On 2026-12-08 Denver is over the second apron in our numbers, so it can't aggregate three contracts.
+  - The 2031 pick is shown as ESPN lists it; our pick ledger covers 2027–29.
+- **AI Mock Trade removed.**
+  - Gone: the ✨ AI Trade button and sheet in the Trade Machine, `/api/ai-trade`, `/api/ai-trade/players`, the Gemini trade generator and its tests, plus `/api/rumor-preview`.
+  - Trade locks and team contexts used by the trending block live on in `service/trade-context.js`. The Gemini helper stays for news-intel extraction. The Postgres tables are untouched.
+- **Mock draft length.**
+  - A "Choose your mock" card at the top of the draft offers three modes; once the first pick is made it collapses into a compact switcher. The same three options are in ⚙ settings.
+    - Lottery: picks 1–16 under the 3-2-1 format, 1–14 under 2019.
+    - Round 1: picks 1–30.
+    - 2 Rounds: picks 1–60.
+  - The board, On the Clock, sim-to-my-pick, Auto-fill, "Draft complete" and saved/posted payloads (`length`, `totalPicks`) all follow the mode.
+  - Picks beyond a shorter mode are kept for when you switch back.

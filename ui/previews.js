@@ -85,12 +85,6 @@ export function whoPreview(el, players) {
     <span class="pwh-pills">${pills.map((c) => `<i>${logo(c, "pwh-logo")}${esc(c)}</i>`).join("")}</span></div>`;
 }
 
-export function deepPreview() {
-  return `<div class="pv-deep" aria-hidden="true"><span class="pd-round">Round 3 / 7</span><span class="pd-q">Name a player who…</span>
-    <span class="pd-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3.5"/><circle cx="18" cy="18" r="15" fill="none" stroke="#fff" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="20" stroke-linecap="round" transform="rotate(-90 18 18)"/></svg><b class="num">25s</b></span>
-    <span class="pd-gem">💎 100 PT HIDDEN GEM</span></div>`;
-}
-
 export function tierPreview(el, players) {
   if (players.length < 9) return;
   const rows = [["S", players.slice(0, 3)], ["A", players.slice(3, 6)], ["B", players.slice(6, 8)], ["C", players.slice(8, 9)]];

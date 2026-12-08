@@ -1270,7 +1270,7 @@ a.intel-title:hover { text-decoration: underline; }
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #FAF8F4; --surface: #FDFBF7; --surface-2: #F1ECE1;
+  --bg: #F8F7F4; --surface: #FDFBF7; --surface-2: #F1ECE1;
   --fill: rgba(19, 34, 56, 0.055); --fill-strong: rgba(19, 34, 56, 0.10);
   --label: #132238; --label-2: rgba(19, 34, 56, 0.76); --label-3: rgba(19, 34, 56, 0.56);
   --sep: #E5DDCD; --hair: #E5DDCD; --card-border: rgba(110, 84, 50, 0.14);
@@ -1279,7 +1279,7 @@ a.intel-title:hover { text-decoration: underline; }
   --good: #1F7A55; --bad: #C8372D; --warn: #B76E12; --live: #D92D20;
   --good-soft: rgba(31,122,85,.10); --bad-soft: rgba(200,55,45,.09); --warn-soft: rgba(183,110,18,.10); --live-soft: rgba(217,45,32,.10);
   --focus: rgba(217,93,36,.55); --ring: rgba(217,93,36,.3);
-  --chrome: rgba(250, 248, 244, 0.9); --chrome-edge: rgba(19,34,56,.06); --scrim: rgba(19, 34, 56, 0.34);
+  --chrome: rgba(248, 247, 244, 0.9); --chrome-edge: rgba(19,34,56,.06); --scrim: rgba(19, 34, 56, 0.34);
   --thumb: #FDFBF7;
   --shadow-sm: 0 1px 0 rgba(255,255,255,.7) inset, 0 2px 10px rgba(92, 64, 30, .08);
   --shadow-lg: 0 18px 48px rgba(60, 42, 20, .18), 0 0 0 1px #E5DDCD;
@@ -1288,8 +1288,7 @@ a.intel-title:hover { text-decoration: underline; }
   --skel: #ECE5D7; --skel-shine: rgba(255,255,255,.7);
   --court: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 1200 900'%3E%3Cg fill='none' stroke='%238B5A2B' stroke-opacity='.10' stroke-width='3'%3E%3Ccircle cx='600' cy='450' r='90'/%3E%3Cpath d='M600 0v900'/%3E%3Cpath d='M0 330h190v240H0M1200 330h-190v240h190'/%3E%3Ccircle cx='190' cy='450' r='60'/%3E%3Ccircle cx='1010' cy='450' r='60'/%3E%3Cpath d='M0 120h60a330 330 0 0 1 0 660H0M1200 120h-60a330 330 0 0 0 0 660h60'/%3E%3C/g%3E%3C/svg%3E");
 }
-body { background-color: var(--bg); background-image: var(--court), repeating-linear-gradient(90deg, transparent 0 46px, rgba(139,90,43,.025) 46px 47px, transparent 47px 140px); background-size: 1200px 900px, auto; background-position: center -120px, 0 0; background-attachment: fixed, fixed; }
-:root[data-theme="dark"] body { background-image: var(--court); }
+body { background: var(--bg); }   /* solid canvas: no court texture, watermark or background text */
 /* Athletic italic display type for page titles; SF Pro for UI; tabular numbers everywhere numbers live */
 .large-title, .hub-title, .dk-head h2, .page-head h1, .page-head h2, .ht-display { font-family: var(--display); font-style: italic; font-weight: 900; letter-spacing: -0.035em; color: var(--forest); }
 :root[data-theme="dark"] .large-title, :root[data-theme="dark"] .hub-title, :root[data-theme="dark"] .dk-head h2, :root[data-theme="dark"] .page-head h1, :root[data-theme="dark"] .page-head h2, :root[data-theme="dark"] .ht-display { color: var(--cream); }
@@ -1680,12 +1679,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pwh-mask { position: absolute; left: 0; width: 3.6rem; text-align: center; font-family: var(--display); font-style: italic; font-weight: 900; font-size: 1.8rem; color: #F6F3EB; }
 .pwh-clock { position: relative; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; } .pwh-clock svg { position: absolute; inset: 0; } .pwh-clock b { font-size: 0.85rem !important; font-family: inherit !important; font-style: normal !important; }
 
-/* Deep Bench */
-.pv-deep { position: relative; display: grid; gap: 0.15rem; padding: 0.5rem 3rem 0.5rem 0.55rem; border-radius: 0.7rem; background: rgba(255,255,255,.1); }
-.pd-round { font-size: 0.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; opacity: .75; } .pd-q { font-size: 0.7rem; font-weight: 700; }
-.pd-ring { position: absolute; right: 0.4rem; top: 0.4rem; width: 2.3rem; height: 2.3rem; display: grid; place-items: center; } .pd-ring svg { position: absolute; inset: 0; } .pd-ring b { font-size: 0.6rem !important; font-family: inherit !important; font-style: normal !important; }
-.pd-gem { justify-self: start; margin-top: 0.2rem; padding: 0.1rem 0.4rem; border-radius: 99px; background: #F6C453; color: #132238; font-size: 0.52rem; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; }
-
 /* Tier List */
 .pv-tier { display: grid; gap: 0.18rem; } .pt-row { display: flex; align-items: center; gap: 0.18rem; padding: 0.12rem; border-radius: 0.4rem; background: rgba(19,34,56,.06); }
 .pt-row > b { width: 1.25rem; height: 1.25rem; display: grid; place-items: center; border-radius: 0.3rem; font-size: 0.65rem !important; font-style: normal !important; font-family: inherit !important; color: #fff; }
@@ -1713,7 +1706,7 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .tm-legal { padding: 0.2rem 0.55rem 0.2rem 0.25rem; border-radius: 99px; background: #1F7A55; color: #fff !important; font-weight: 900; font-size: 0.7rem; letter-spacing: 0.04em; } .tm-legal i { background: #fff !important; color: #1F7A55 !important; }
 @media (prefers-reduced-motion: reduce) { .pw-row i.q { animation: none; } }
 .ax-tile { min-width: 0; } .ax-tile > * { min-width: 0; max-width: 100%; }
-.pv-deep { overflow: hidden; } .pd-gem { white-space: normal; }
+
 .lot-card2:has(.pv-lot) .odds-badge { display: none; }
 
 /* Round 34: HoopGrids tall card fills with the solved grid; Who He Play For? masked card */
@@ -1776,17 +1769,15 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sheet-x::after { content: ""; position: absolute; inset: -0.4rem; }
 .sheet-x { position: relative; }
 
-/* Round 39/40: the ticker wall (ui/ticker-wall.js) sits under everything; cards, bars, tables and inputs keep solid
-   surfaces with a crisp 1px edge so nothing in the background ever competes with foreground text. */
+/* Cards, bars and tables keep a crisp 1px edge on the solid canvas. */
 .card, .sum-card, .panel, .group, .game, .board, .hub-team, .sh-card, .wp-card, .hw-card, .alm-card, .ld-board { border: 1px solid var(--card-border); }
-/* Translucent controls that sit straight on the page get the same tint over an opaque surface, so the ticker wall
-   never shows through them (found by scanning every tab for translucent elements with no card behind them). */
-.seg.tabs, .sh-seg, .filters .seg, .datebar .icon-btn, .seg.years, .seg.lot-view, .seg.board-mode, .icon-btn.gear, .tm-head .plus, span.plus {
-  background-color: var(--surface); background-image: linear-gradient(var(--fill), var(--fill)); }
-.ref-field { background-color: var(--surface); }
-.archive.is-hero .arch-links button { background-color: var(--surface) !important; background-image: linear-gradient(var(--accent-soft), var(--accent-soft)) !important; }
 .bar { box-shadow: 0 1px 0 var(--chrome-edge); }
 
-/* Round 40: small footer copy sits in a frosted pill over the ticker wall; the Arcade grid's last odd tile spans the row. */
-.app-footer-note { background: color-mix(in srgb, var(--tw-halo, var(--bg)) 90%, transparent); border-radius: 0.5rem; padding: 0.3rem 0.6rem; }
-.ax-grid > .ax-tile[href="hilo.html"] { grid-column: 1 / -1; }   /* HoopGrids is tall, so this sixth tile would sit alone */
+
+/* Round 41: "NBA Wikipedia" tab label stays on one line in the 4-up tab bar. */
+.tabbar a span { white-space: nowrap; letter-spacing: -0.01em; }
+
+/* GM Lab cover: the engine's verdict on the ESPN mock trade */
+.tm-legal.bad { background: #C83E3B; }
+.tm-why { margin: 0.4rem 0 0; font-size: 0.75rem; font-weight: 600; line-height: 1.35; color: #1F7A55; } .tm-why.bad { color: #B3322F; }
+:root[data-theme="dark"] .tm-why { color: #5FCB97; } :root[data-theme="dark"] .tm-why.bad { color: #F08A86; }
