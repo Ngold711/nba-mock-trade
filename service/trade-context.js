@@ -87,11 +87,11 @@ export function toTrade(proposal, ctx) {
  * is ESPN's, not ours (pickVerified: false).
  */
 export const FEATURED_TRADE = {
-  source: "ESPN NBA Trade Lab", when: "December 2026",
-  url: "https://nugglove.com/anthony-davis-mock-trade-would-fix-one-nuggets-problem-but-create-a-costlier-one",
-  teams: ["WAS", "DEN"],
-  players: [{ id: "6583", from: "WAS", to: "DEN" }, { id: "3064290", from: "DEN", to: "WAS" }, { id: "4431767", from: "DEN", to: "WAS" }, { id: "4431690", from: "DEN", to: "WAS" }],
-  picks: [{ year: 2031, round: 1, origin: "CLE", from: "DEN", to: "WAS" }],
+  source: "Bleacher Report", short: "B/R", when: "Nov 30, 2026",
+  url: "https://bleacherreport.com/articles/25538966-anthony-davis-trade-idea-actually-makes-sense",
+  teams: ["WAS", "ATL"],
+  players: [{ id: "6583", from: "WAS", to: "ATL" }, { id: "2490149", from: "ATL", to: "WAS" }, { id: "4397020", from: "ATL", to: "WAS" }, { id: "4431680", from: "ATL", to: "WAS" }],
+  picks: [{ year: 2030, round: 1, origin: "ATL", from: "ATL", to: "WAS" }],
 };
 export function featuredTrade(ctxOf, cba, spec = FEATURED_TRADE) {
   const ctx = spec.teams.map(ctxOf), by = Object.fromEntries(ctx.map((c) => [c.code, c]));
@@ -110,7 +110,7 @@ export function featuredTrade(ctxOf, cba, spec = FEATURED_TRADE) {
   }
   const v = validateTrade(ctx.map((c) => ({ abbr: c.code, payroll: c.payroll, rosterCount: c.players.length, holdings: c.holdings, sends: flows[c.code].sends, receives: flows[c.code].receives })), { cba, strict: true });
   return {
-    kind: "featured", source: spec.source, when: spec.when, url: spec.url, missing, pickVerified: false,
+    kind: "featured", source: spec.source, short: spec.short || spec.source, when: spec.when, url: spec.url, missing, pickVerified: false,
     legal: !missing.length && v.legal, reasons: missing.length ? [`${missing.length} player(s) no longer on the roster the deal lists`] : v.reasons || [],
     teams: v.teams.map((r) => ({ abbr: r.abbr, net: Math.round((r.inc - r.out) * 100) / 100, out: r.out, inc: r.inc, receives: flows[r.abbr].show })),
     link: `index.html?trade=${encodeURIComponent(encodeTrade({ teams: spec.teams, assets }))}`,

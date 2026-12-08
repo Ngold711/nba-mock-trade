@@ -1116,3 +1116,7 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   - Live Playoff Bracket: fills the Play-In and First Round from today's standings, marked "Projected as of Today". Later rounds stay TBD.
   - Once postseason games exist on ESPN's scoreboard, both modes show real series, best-of-7 scores and box-score links.
 - **Data:** `/api/standings-hub` serves standings views, Cup groups/seeds/knockouts and playoff series from ESPN. The UI refreshes it every 60s.
+- **GM Lab cover trade is now CBA-legal.** The ESPN Trade Lab deal (Davis to Denver) failed the engine: Denver is over the second apron, so it can't combine contracts to take in Davis's $58.5M. Its biggest non-Jokić salary is $33.7M.
+  - The cover now shows Bleacher Report's Nov 30, 2026 idea instead. Atlanta gets Davis; Washington gets CJ McCollum, Luguentz Dort, Onyeka Okongwu and Atlanta's 2030 1st.
+  - The engine passes it: $55.3M out / $58.5M in for Atlanta, which stays under the first apron.
+  - The status pill is still the engine's live verdict, so it would flip to a flag if rosters or payrolls change.

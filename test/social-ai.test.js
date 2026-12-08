@@ -78,18 +78,19 @@ test("Google config strips whitespace, newlines and trailing slashes from APP_UR
   assert.equal(googleConfig({ GOOGLE_CLIENT_ID: " \n", GOOGLE_CLIENT_SECRET: "x", APP_URL: "https://a.b" }), null, "blank after trimming = off");
 });
 
-test("GM Lab cover: ESPN's Davis deal is checked, never assumed legal", () => {
-  const cba = { salaryCap: 165, taxLine: 201, firstApron: 209, secondApron: 222, minimumTeamSalary: 148.5 };
+test("GM Lab cover: the Davis deal is checked, never assumed legal", () => {
+  const cba = { salaryCap: 165, taxLine: 201, firstApron: 209, secondApron: 222, minimumTeamSalary: 148.5, matching: { smallMax: 9.1, smallPct: 2, midMax: 35.3, midAdd: 9.1, largePct: 1.25, cushion: 0.25 } };
   const team = (code, payroll, players) => ({ code, payroll, players, picks: [], holdings: {} });
-  const WAS = team("WAS", 150, [{ id: "6583", name: "Anthony Davis", pos: "F", salary: 58.46 }]);
-  const DEN = (payroll) => team("DEN", payroll, [{ id: "3064290", name: "Aaron Gordon", pos: "F", salary: 33.66 }, { id: "4431767", name: "Christian Braun", pos: "G", salary: 21.55 }, { id: "4431690", name: "Zeke Nnaji", pos: "F", salary: 7.47 }]);
-  const under = featuredTrade((c) => (c === "WAS" ? WAS : DEN(180)), cba);
-  assert.deepEqual(under.teams.find((t) => t.abbr === "WAS").receives.map((x) => x.name || x.label), ["Aaron Gordon", "Christian Braun", "Zeke Nnaji", "2031 1st-Round Pick (via CLE)"]);
-  assert.deepEqual(under.teams.find((t) => t.abbr === "DEN").receives.map((x) => x.name), ["Anthony Davis"]);
-  assert.equal(under.pickVerified, false);
-  const apron = featuredTrade((c) => (c === "WAS" ? WAS : DEN(230)), cba);
+  const WAS = team("WAS", 199, [{ id: "6583", name: "Anthony Davis", pos: "F", salary: 58.46 }]);
+  const ATL = (payroll) => team("ATL", payroll, [{ id: "2490149", name: "CJ McCollum", pos: "G", salary: 21 }, { id: "4397020", name: "Luguentz Dort", pos: "G", salary: 18.22 }, { id: "4431680", name: "Onyeka Okongwu", pos: "C", salary: 16.12 }]);
+  const ok = featuredTrade((c) => (c === "WAS" ? WAS : ATL(193.35)), cba);
+  assert.equal(ok.legal, true, ok.reasons.join(" "));
+  assert.deepEqual(ok.teams.find((t) => t.abbr === "WAS").receives.map((x) => x.name || x.label), ["CJ McCollum", "Luguentz Dort", "Onyeka Okongwu", "2030 1st-Round Pick (via ATL)"]);
+  assert.deepEqual(ok.teams.find((t) => t.abbr === "ATL").receives.map((x) => x.name), ["Anthony Davis"]);
+  assert.equal(ok.pickVerified, false);
+  const apron = featuredTrade((c) => (c === "WAS" ? WAS : ATL(230)), cba);
   assert.equal(apron.legal, false); assert.match(apron.reasons.join(" "), /aggregate/i);
-  const gone = featuredTrade((c) => (c === "WAS" ? team("WAS", 150, []) : DEN(180)), cba);
+  const gone = featuredTrade((c) => (c === "WAS" ? team("WAS", 150, []) : ATL(193.35)), cba);
   assert.equal(gone.legal, false); assert.deepEqual(gone.missing, ["6583"]);
-  assert.equal(FEATURED_TRADE.source, "ESPN NBA Trade Lab");
+  assert.equal(FEATURED_TRADE.source, "Bleacher Report");
 });

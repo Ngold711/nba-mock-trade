@@ -47,7 +47,7 @@
     <a class="hw-row press" href="index.html" aria-label="Open the NBA Trade Machine">
       <span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="hw-tt"><b>NBA Trade Machine</b><small>Test trades, check cap, and build your next contender.</small></span><span class="hw-go" aria-hidden="true">›</span></a>
-    <div class="tm-preview" id="tmPreview"><span class="tm-tab">ESPN Mock Trade</span><div class="tm-body"><div class="sk" style="height:7rem;border-radius:.8rem"></div></div></div>
+    <div class="tm-preview" id="tmPreview"><span class="tm-tab">Mock Trade</span><div class="tm-body"><div class="sk" style="height:7rem;border-radius:.8rem"></div></div></div>
   </section>
   <a class="hw-card hw-wood lot-card2 press" href="draft.html" aria-label="Draft Lottery and Mock Draft">
     <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
@@ -87,24 +87,24 @@ const money = (m) => `${m >= 0 ? "+" : "−"}$${Math.abs(m).toFixed(1)}M`;
 document.querySelector(".pp-mark").innerHTML = emblemSvg({ cls: "pp-emblem" });
 $("peek").innerHTML = traxSvg("coach", { size: "6.2rem" });
 
-// Trade Machine cover: ESPN NBA Trade Lab's Anthony Davis deal (WAS ⇄ DEN), run through the 2026–27 CBA engine on the
+// Trade Machine cover: Bleacher Report's Anthony Davis deal (WAS ⇄ ATL), run through the 2026–27 CBA engine on the
 // server (/api/featured-trade). The status pill is the engine's verdict, never assumed. Paints from server-inlined →
 // cached → bundled snapshot, then refreshes.
 function paintTrade(d) {
   if (!d?.teams?.length) return;
   const box = $("tmPreview").querySelector(".tm-body");
-  $("tmPreview").querySelector(".tm-tab").textContent = `ESPN Mock Trade · ${d.when || "Dec 2026"}`;
+  $("tmPreview").querySelector(".tm-tab").textContent = `${d.short || d.source || ""} Mock Trade · ${d.when || ""}`;
   const side = (t) => `<div class="tm-side"><div class="tm-team">${img(logo(t.abbr), "tm-logo")}<span><b>${esc(TEAMS[t.abbr] || t.abbr)}</b><small>Receive</small></span></div>
     ${t.receives.map((x) => x.kind === "player"
       ? `<div class="tm-asset">${avatar({ name: x.name, headshotSmall: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${x.id}.png&w=96&h=70&cb=1` }, { size: "1.9rem" })}<span>${esc(x.name)} <small>(${esc(x.pos || "")})</small>${x.salary ? `<em class="tm-sal num">$${Number(x.salary).toFixed(1)}M</em>` : ""}</span></div>`
       : `<div class="tm-asset pick">${img(logo(x.origin || t.abbr), "tm-pl")}<span>${esc(x.label)}</span></div>`).join("")}</div>`;
-  const den = d.teams.find((t) => t.abbr === "DEN") || d.teams[1], was = d.teams.find((t) => t.abbr === "WAS") || d.teams[0];
+  const buyer = d.teams.find((t) => t.receives.some((x) => x.id === "6583")) || d.teams[1], seller = d.teams.find((t) => t !== buyer) || d.teams[0];
   const pill = d.legal ? `<span class="tm-legal"><i>✓</i> TRADE SUCCESS</span>` : `<span class="tm-legal bad" title="${esc((d.reasons || []).join(" "))}"><i>!</i> CBA FLAG</span>`;
   const why = d.legal ? "Salaries match under the 2026–27 rules." : esc((d.reasons || [])[0] || "Fails the 2026–27 CBA check.");
-  box.innerHTML = `<div class="tm-sides">${side(den)}<span class="tm-swap" aria-hidden="true">⇄</span>${side(was)}</div>
+  box.innerHTML = `<div class="tm-sides">${side(buyer)}<span class="tm-swap" aria-hidden="true">⇄</span>${side(seller)}</div>
     <div class="tm-foot">${pill}${d.teams.map((t) => `<span class="num">${esc(t.abbr)}: ${money(t.net)}</span>`).join("")}<a class="tm-run" href="${esc(d.link)}">Run Trade ›</a></div>
     <p class="tm-why${d.legal ? "" : " bad"}">${why}</p>
-    <p class="tm-src">Deal as listed in the <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.source || "ESPN NBA Trade Lab")}</a>. Salaries and the verdict come from Hooptrax's CBA engine on 2026–27 numbers. The 2031 pick is as ESPN lists it (our pick ledger covers 2027–29), so Run Trade opens the player side.</p>`;
+    <p class="tm-src">Deal as proposed by <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.source || "source")}</a>. Salaries and the verdict come from Hooptrax's CBA engine on 2026–27 numbers. Picks after 2029 are shown as the source lists them (our pick ledger covers 2027–29), so Run Trade opens the player side.</p>`;
 }
 const bootTrade = bootData("featuredTrade", FEATURED_SNAPSHOT);
 paintTrade(bootTrade); remember("featuredTrade", bootData("featuredTrade"));
