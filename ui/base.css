@@ -1248,7 +1248,7 @@ a.intel-title:hover { text-decoration: underline; }
    ===================================================================== */
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0D1622; --surface: #142131; --surface-2: #1A2A3D;
+  --bg: #0A0D12; --surface: #121721; --surface-2: #19202C;
   --fill: rgba(159, 180, 204, 0.10); --fill-strong: rgba(159, 180, 204, 0.18);
   --label: #F1ECE1; --label-2: rgba(226, 220, 207, 0.76); --label-3: rgba(170, 182, 198, 0.66);
   --sep: #22344A; --hair: #22344A; --card-border: rgba(159, 180, 204, 0.12);
@@ -1258,7 +1258,7 @@ a.intel-title:hover { text-decoration: underline; }
   --good: #3FB58A; --bad: #EF5B4C; --warn: #E8A33D; --live: #EF4444;
   --good-soft: rgba(63,181,138,.15); --bad-soft: rgba(239,91,76,.15); --warn-soft: rgba(232,163,61,.15); --live-soft: rgba(239,68,68,.15);
   --focus: rgba(228,106,50,.6); --ring: rgba(228,106,50,.38);
-  --chrome: rgba(13, 22, 34, 0.84); --chrome-edge: rgba(255,255,255,.06); --scrim: rgba(4, 8, 14, 0.66);
+  --chrome: rgba(10, 13, 18, 0.86); --chrome-edge: rgba(255,255,255,.06); --scrim: rgba(4, 8, 14, 0.66);
   --thumb: #263A52;
   --shadow-sm: 0 1px 0 rgba(255,255,255,.03) inset, 0 6px 20px rgba(0,0,0,.28);
   --shadow-lg: 0 16px 48px rgba(0,0,0,.55), 0 0 0 1px #22344A;
@@ -1270,7 +1270,7 @@ a.intel-title:hover { text-decoration: underline; }
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #F6F3EB; --surface: #FDFBF7; --surface-2: #F1ECE1;
+  --bg: #FAF8F4; --surface: #FDFBF7; --surface-2: #F1ECE1;
   --fill: rgba(19, 34, 56, 0.055); --fill-strong: rgba(19, 34, 56, 0.10);
   --label: #132238; --label-2: rgba(19, 34, 56, 0.76); --label-3: rgba(19, 34, 56, 0.56);
   --sep: #E5DDCD; --hair: #E5DDCD; --card-border: rgba(110, 84, 50, 0.14);
@@ -1279,7 +1279,7 @@ a.intel-title:hover { text-decoration: underline; }
   --good: #1F7A55; --bad: #C8372D; --warn: #B76E12; --live: #D92D20;
   --good-soft: rgba(31,122,85,.10); --bad-soft: rgba(200,55,45,.09); --warn-soft: rgba(183,110,18,.10); --live-soft: rgba(217,45,32,.10);
   --focus: rgba(217,93,36,.55); --ring: rgba(217,93,36,.3);
-  --chrome: rgba(246, 243, 235, 0.88); --chrome-edge: rgba(19,34,56,.06); --scrim: rgba(19, 34, 56, 0.34);
+  --chrome: rgba(250, 248, 244, 0.9); --chrome-edge: rgba(19,34,56,.06); --scrim: rgba(19, 34, 56, 0.34);
   --thumb: #FDFBF7;
   --shadow-sm: 0 1px 0 rgba(255,255,255,.7) inset, 0 2px 10px rgba(92, 64, 30, .08);
   --shadow-lg: 0 18px 48px rgba(60, 42, 20, .18), 0 0 0 1px #E5DDCD;
@@ -1783,3 +1783,14 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .sheet-x svg { width: 0.75rem; height: 0.75rem; }
 .sheet-x::after { content: ""; position: absolute; inset: -0.4rem; }
 .sheet-x { position: relative; }
+
+/* Round 39: ambient ticker backdrop (ui/ambient.js) sits under everything; cards, bars, tables and inputs keep solid
+   surfaces with a crisp 1px edge so nothing in the background ever competes with foreground text. */
+.card, .sum-card, .panel, .group, .game, .board, .hub-team, .sh-card, .wp-card, .hw-card, .alm-card, .ld-board { border: 1px solid var(--card-border); }
+/* Translucent controls that sit straight on the page get the same tint over an opaque surface, so the ambient ticker
+   never shows through them (found by scanning every tab for translucent elements with no card behind them). */
+.seg.tabs, .sh-seg, .filters .seg, .datebar .icon-btn, .seg.years, .seg.lot-view, .seg.board-mode, .icon-btn.gear, .tm-head .plus, span.plus {
+  background-color: var(--surface); background-image: linear-gradient(var(--fill), var(--fill)); }
+.ref-field { background-color: var(--surface); }
+.archive.is-hero .arch-links button { background-color: var(--surface) !important; background-image: linear-gradient(var(--accent-soft), var(--accent-soft)) !important; }
+.bar { box-shadow: 0 1px 0 var(--chrome-edge); }

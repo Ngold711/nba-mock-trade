@@ -73,7 +73,7 @@ async function resolveTeam(input) {
 const RCACHE = new Map();               // key → { at, ttl, body: Buffer, gz: Buffer|null }
 const SEC = 1000;
 const RCACHE_RULES = [
-  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
+  [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC], [/^\/api\/ambient-ticker$/, 90 * SEC], [/^\/api\/games\/\d+$/, 15 * SEC],
   [/^\/api\/(standings|players|team-stats|sos|lineups|starters|positions|league|teams|coaches|starts)$/, 5 * 60 * SEC],
   [/^\/api\/(injuries|news|transactions)$/, 2 * 60 * SEC],
   [/^\/api\/(2k27-ratings|2k-ratings|alltime-positions|sneakers|front-offices)$/, 10 * 60 * SEC],
@@ -1336,6 +1336,21 @@ async function playerFullRoute(req, res, m) {
 }
 
 
+
+/* ---------------- Ambient ticker: the full-screen background tape on every page (service/ambient.js) ---------------- */
+import { buildAmbient } from "./service/ambient.js";
+async function ambientRoute(req, res) {
+  const tmo = (p, ms, fb) => Promise.race([p, new Promise((r) => setTimeout(() => r(fb), ms))]);
+  const today = easternDate().replace(/-/g, ""), y = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replaceAll("-", "");
+  const [sb, sbY, players, moves, d] = await Promise.all([
+    tmo(store.get("scoreboard", { date: today }).then((r) => r.data).catch(() => null), 4000, null),
+    tmo(store.get("scoreboard", { date: y }).then((r) => r.data).catch(() => null), 4000, null),
+    tmo(store.get("players").then((r) => r.data?.players).catch(() => null), 5000, null),
+    tmo(store.get("transactions").then((r) => r.data).catch(() => null), 4000, null),
+    chatData().catch(() => ({})),
+  ]);
+  return json(res, 200, { data: { lanes: buildAmbient({ today: sb, yesterday: sbY, players, moves, cba: d.book?.cba }), asOf: new Date().toISOString() } });
+}
 /* ---------------- Standings hub: Regular Season / NBA Cup / Playoffs (+ brackets) from ESPN scoreboard days ---------------- */
 import { slimEvent, phaseFor, cupFromGames, postseasonFromGames, seedsFor, projectedBracket } from "./service/standings-hub.js";
 const ESPN_SB = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard";
@@ -1687,6 +1702,7 @@ const routes = [
     } catch (err) { json(res, 502, { error: `Couldn't reach ESPN: ${err.message}` }); }
   }],
   [/^\/api\/standings-hub$/, standingsHubRoute],
+  [/^\/api\/ambient-ticker$/, ambientRoute],
   [/^\/api\/standings$/, (req, res, m, q) => {
     const season = q.get("season");
     if (season && !/^\d{4}$/.test(season)) return json(res, 400, { error: "season must be a year like 2026" });

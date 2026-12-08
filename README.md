@@ -1020,3 +1020,16 @@ Every prompt includes the current America/New_York date and time, the 2026–27 
 - **Whose Kicks? visual (`ui/sneaker-art.js`).** The flat shoe outline is replaced by a detailed render: mesh upper with sheen, heel counter, padded collar and pull tab, stitched toe cap and side panel, laces through eyelets, cushioned midsole with a heel window, and a translucent herringbone outsole.
   - It is unbranded and the colorway is illustrative (stable per question). It is never presented as a specific player's real shoe, so it can't leak an answer.
   - The Arcade card shows it with a live preview question ("Which Hornets guard wears 'LaFrancé' & 'Toxic' colorways?") and LaMelo Ball / Anthony Edwards / Ja Morant pills. The anti-leak check is covered in `test/nav-kicks.test.js`.
+
+## Round 39: Ambient NBA ticker backdrop
+
+- **`ui/ambient.js` (mounted by the shell on every page).** A fixed, full-screen layer of 8 evenly spaced ticker lanes. Odd lanes scroll left → right and even lanes right → left, at 50–80s per cycle. It uses compositor-only CSS transforms and is `pointer-events: none` and `aria-hidden`.
+  - It pauses with `prefers-reduced-motion`, while the tab is hidden, and while a sheet or Ask Hooptrax covers the page.
+  - Light mode: base `#FAF8F4` with forest, navy and leather text at 6.5–7% opacity. Dark mode: base `#0A0D12` with white, emerald and orange text at 7.5–9%. Faint lane hairlines echo court lines.
+- **Live content (`GET /api/ambient-ticker`, `service/ambient.js`, cached 90s).** Lanes carry today's and yesterday's scores and tip times, nightly points leaders from real box-score leaders (▲), season per-game leaders (PPG/RPG/APG/BPG/SPG/3PM, minimum games played), the 2026–27 cap/tax/apron lines from `salaries_2026_27.json` (labeled PROJ. because they are projections), and the latest ESPN news and transactions.
+  - The last payload is kept in localStorage, so the next page paints the lanes instantly.
+  - An empty source shows court accents, never placeholder numbers.
+- **Foreground stays crisp.** The layer sits under the root stacking context (z-index −1). Every card, table, bar and sheet keeps its solid surface (light `#FDFBF7`, dark `#121721`) with a 1px edge.
+  - Bars stay frosted (`backdrop-filter`).
+  - Cards are solid rather than blurred, because `backdrop-filter` on a card would break the fixed-position popovers inside it.
+  - The few translucent controls that sit directly on the page (segmented controls, date and gear buttons, Almanac quick-link pills) now paint their tint over an opaque surface, so nothing shows through them.
