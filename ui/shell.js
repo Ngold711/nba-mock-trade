@@ -240,7 +240,7 @@ export function mountShell({ active = "live" } = {}) {
 
 /* Prefetch the other main tabs (HTML + their shared modules) and warm their first API calls once this page is idle,
    so switching tabs is instant. Skipped on Save-Data / 2G. */
-const TAB_WARM = { "live.html": ["/api/scoreboard"], "gmlab.html": ["/api/featured-trade", "/api/standings", "/api/2k27-ratings"], "archive.html": [], "arcade.html": ["/api/2k27-ratings", "/api/arcade/grid-preview"] };
+const TAB_WARM = { "live.html": ["/api/scoreboard"], "gmlab.html": ["/api/featured-trade", "/api/standings", "/api/award-leaders"], "archive.html": [], "arcade.html": ["/api/2k27-ratings", "/api/arcade/grid-preview"] };
 const MODULES = ["ui/shell.js", "ui/base.css", "ui/avatar.js", "ui/mascot.js", "ui/brand.js", "ui/previews.js", "ui/boot.js", "ui/boot-snapshot.js", "ui/myteam.js", "ui/leaders.js", "ui/standings.js", "ui/nav.js"];
 function prefetchTabs() {
   const c = navigator.connection; if (c?.saveData || /2g/.test(c?.effectiveType || "")) return;

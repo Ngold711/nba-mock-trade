@@ -54,7 +54,7 @@
       <input id="refQ" type="search" enterkeyhint="search" placeholder="Search NBA Wikipedia: players, coaches, GMs &amp; owners" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search NBA Wikipedia" />
       <button class="ref-clear" id="refClear" type="button" aria-label="Clear search" hidden>✕</button></label>
     <div class="ref-filters" role="tablist" aria-label="Filter">
-      <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="exec" aria-selected="false" title="General managers &amp; front-office executives">GMs</button><button type="button" role="tab" data-role="owner" aria-selected="false">Owners</button><button type="button" data-teams aria-haspopup="dialog">Teams</button>
+      <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="2k" aria-selected="false">2K27 Ratings</button><button type="button" role="tab" data-role="exec" aria-selected="false" title="General managers &amp; front-office executives">GMs</button><button type="button" role="tab" data-role="owner" aria-selected="false">Owners</button><button type="button" data-teams aria-haspopup="dialog">Teams</button>
     </div>
   </div>
   <div class="arch-quick" id="archQuick"></div>
@@ -70,6 +70,7 @@
 import { mountShell } from "./ui/shell.js";
 import { resultRow } from "./ui/encyclopedia.js";
 import { renderHistory } from "./ui/history.js";
+import { mountRatingsTab, setRatingsQuery } from "./ui/ratings-table.js";
 import { createSheet } from "./ui/motion.js";
 import { sget, sset, sdel } from "./ui/scoped.js";
 import { TEAMS } from "./ui/myteam.js";
@@ -82,7 +83,7 @@ const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "ws
 const logo = (code) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[code] || String(code).toLowerCase()}.png`;
 const ROLE_WORD = { player: "players", coach: "coaches", exec: "front-office executives", owner: "owners" };
 const params = new URLSearchParams(location.search);
-let role = ["player", "coach", "exec", "owner"].includes(params.get("role")) ? params.get("role") : "", seq = 0, t = 0;
+let role = ["player", "coach", "exec", "owner", "2k"].includes(params.get("role")) ? params.get("role") : "", seq = 0, t = 0;
 
 /* ---------- search ---------- */
 const q = $("#refQ"), clear = $("#refClear"), res = $("#refResults"), dir = $("#refDir");
@@ -99,6 +100,9 @@ function updateMode() {
 async function search() {
   const term = q.value.trim();
   updateMode();
+  if (role === "2k") {                     // 2K27 Ratings: the search box filters the ratings table by player or team
+    clear.hidden = !term; res.hidden = true; dir.hidden = false; setRatingsQuery(term); return;
+  }
   if (role === "player") {                 // Players: the search box filters the directory (first 25, then Show More)
     clear.hidden = !term; res.hidden = true; dir.hidden = false;
     const next = term.length >= 2 ? term : "";
@@ -223,6 +227,7 @@ document.addEventListener("click", async (e) => {
 async function renderDir() {
   const r = role;
   if (r === "player") { renderPlayerDir(); return; }
+  if (r === "2k") { $("#archQuick").innerHTML = ""; mountRatingsTab(dir, { q: q.value.trim(), openProfile: (id) => shell.encyclopedia.openProfile(id) }); return; }
   if (!r) {          // centered Spotlight hero: 2×2 quick tiles (recent searches when there are any)
     dir.innerHTML = "";
     const rec = recent().slice(0, 4);
@@ -287,6 +292,7 @@ document.querySelector("[data-teams]").addEventListener("click", () => sheet.ope
 /* ---------- start ---------- */
 if (params.get("q")) q.value = params.get("q");
 setRole(role);
+if (params.get("browse")) browseOpen(params.get("browse"));
 // Spotlight-style: ready to type on desktop (phones keep the keyboard down until the field is tapped)
 if (matchMedia("(pointer: fine)").matches && !params.has("nofocus")) q.focus({ preventScroll: true });
 </script>

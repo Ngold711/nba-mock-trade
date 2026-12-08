@@ -113,7 +113,7 @@ export function buildRatings({ players = null, league = null, feed = null } = {}
     out.push({
       id, name: r.name, pos, teamAbbr: r.teamAbbr || stats.get(id)?.teamAbbr || "", position, age,
       headshot: r.headshot || null, headshotSmall: r.headshotSmall || r.headshot || null, initials: r.initials || "",
-      ovr, delta: seed.delta || 0, tier: tierOf(ovr), officialPos: seed.position || null, official: true, seeded: true, estimated: false, attrs, badges: seed.badges ?? null, gp: st?.gp || 0,
+      ovr, delta: seed.delta || 0, tier: tierOf(ovr), officialPos: seed.position || null, official: true, seeded: true, estimated: false, attrs, badges: seed.badges ?? null, gp: st?.gp || 0, rookie: r.experience === 0,
     });
   }
   out.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));

@@ -3,6 +3,7 @@
 // Data: /api/players/search and /api/players/:id/full. Rendered in the app's shared bottom sheet.
 import { avatar, esc } from "./avatar.js";
 import { MODES, inMode } from "../service/player.js";
+const ATTR_LABEL = { shooting: "Shooting", threePt: "3PT", playmaking: "Playmaking", finishing: "Finishing", defense: "Defense", rebounding: "Rebounding", athleticism: "Athleticism" };
 
 const FEATURED = [["5104157", "Victor Wembanyama"], ["3945274", "Luka Dončić"], ["1966", "LeBron James"], ["1035", "Michael Jordan"], ["110", "Kobe Bryant"], ["3456", "Derrick Rose"], ["3975", "Stephen Curry"]];
 const ICON = { titles: "🏆", fmvp: "🏅", mvp: "👑", dpoy: "🛡️", roy: "🌟", smoy: "6️⃣", mip: "📈", allNba1: "🥇", allNba2: "🥈", allNba3: "🥉", allDef1: "🧱", allDef2: "🧱", asmvp: "⭐" };
@@ -136,7 +137,9 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
           ${fact("Draft", draftTxt)}
           ${fact("Years Pro", p.yearsPro ? `${p.yearsPro}${p.span ? ` <small>(${esc(p.span)})</small>` : ""}` : esc(p.span))}
           ${p.active ? fact("2026–27 Salary", p.salary ? `${money(p.salary.amount)}${p.salary.estimate ? " <small>est.</small>" : ""}` : "—") : ""}
-          ${p.active && p.ovr ? fact("NBA 2K27 OVR", `${p.ovr.value}`) : ""}
+          ${p.active && p.ovr ? `<div class="enc-fact enc-2k"><small>NBA 2K27</small><b><span class="ovr t-${esc(p.ovr.tier || "base")}">${p.ovr.value}</span>${p.ovr.delta ? ` <span class="delta ${p.ovr.delta > 0 ? "up" : "down"}">${p.ovr.delta > 0 ? "▲ +" : "▼ −"}${Math.abs(p.ovr.delta)}</span>` : ""}</b>
+            ${p.ovr.badges != null ? `<small class="kx-line">${p.ovr.badges} badges</small>` : ""}${p.ovr.top?.length ? `<small class="kx-line">${p.ovr.top.map(([k, v]) => `${esc(ATTR_LABEL[k] || k)} ${v}`).join(" · ")}</small>` : ""}
+            ${p.ovr.source ? `<small class="kx-line r2k-stamp">Updated via ${esc(String(p.ovr.source).split(",")[0])}${p.ovr.syncedAt ? ` · ${esc(new Date(p.ovr.syncedAt).toLocaleDateString([], { month: "short", day: "numeric" }))}` : ""}</small>` : ""}</div>` : ""}
           ${p.kicks ? `<div class="enc-fact enc-kicks"><small>Kicks &amp; Deal</small><b>${esc(p.kicks.label)}</b>${p.kicks.range ? `<small class="kx-line">${esc(p.kicks.range)}</small>` : ""}${p.kicks.update ? `<small class="kx-line">${esc(p.kicks.update.source ? `${p.kicks.update.source}: ` : "")}${esc(p.kicks.update.headline)}</small>` : ""}</div>` : ""}
         </div>`;
       const shelf = (p.trophies.length || p.retired.length) ? `<div class="enc-shelf" aria-label="Trophies and honors">

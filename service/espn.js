@@ -1,4 +1,5 @@
 // ESPN public NBA endpoints (no API key). Isomorphic: uses global fetch (Node 18+ / browsers).
+import { clutchFromSummary, sumClutch } from "./clutch.js";
 import {
   normalizeScoreboard, normalizeSummary, normalizeRoster, normalizeInjuries,
   normalizeStandings, normalizeTransactions, normalizeTeams,
@@ -112,7 +113,7 @@ const ymdUTC = (d) => d.toISOString().slice(0, 10).replace(/-/g, "");
 /* Games started per player, aggregated from regular-season box scores (ESPN's season stats omit GS).
    Finished games never change, so their starter lists and fully-final dates are cached for the
    life of the process; each refresh only fetches what's new. */
-const startsCache = { games: new Map(), doneDates: new Set() };
+const startsCache = { games: new Map(), clutch: new Map(), doneDates: new Set() };
 async function loadStarts(_params, opts) {
   const today = ymdUTC(new Date());
   const sb = await fetchJson(ENDPOINTS.scoreboard({}), opts);
@@ -135,13 +136,14 @@ async function loadStarts(_params, opts) {
         if (a?.athlete?.id && !a.didNotPlay && arr(a.stats).length) rows.push([String(a.athlete.id), Boolean(a.starter)]);
       }
     }
-    if (rows.length) startsCache.games.set(id, rows);
+    if (rows.length) { startsCache.games.set(id, rows); startsCache.clutch.set(id, clutchFromSummary(s)); }
   });
   const players = {};
   for (const rows of startsCache.games.values()) {
     for (const [pid, started] of rows) { const p = (players[pid] ||= { gp: 0, gs: 0 }); p.gp++; if (started) p.gs++; }
   }
-  return { asOf: new Date().toISOString(), games: startsCache.games.size, players };
+  // Clutch totals come from the same play-by-play (service/clutch.js): last 5:00 of the 4th/OT, within 5 points.
+  return { asOf: new Date().toISOString(), games: startsCache.games.size, players, clutch: sumClutch(startsCache.clutch.values()) };
 }
 
 /* Head coach per team, from the 30 team rosters. */

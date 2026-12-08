@@ -162,6 +162,21 @@ export function computeAwards({ players, prevPlayers, standings, prevStandings, 
   const mip = ladder(regulars.filter((p) => p.prev && p.prev.gp >= 20), (p) => p.prod - p.prev.prod,
     { rule: true, note: "Change in production vs. 2025–26 (min. 20 games last season)." });
 
+  // Clutch Player of the Year: real play-by-play totals in NBA clutch time (service/clutch.js). Score = clutch points
+  // plus points created above a league-average true-shooting rate on those same attempts, scaled by the team's
+  // record in games that reached clutch time (0.85x–1.15x). Needs 5+ games with a clutch shot.
+  const cl = starts?.clutch;
+  const clutch = cl ? ladder(regulars.filter((p) => (cl.players[p.id]?.games || 0) >= 5).map((p) => {
+    const c = cl.players[p.id], tm = cl.teams[p.team.id] || { w: 0, l: 0 };
+    const tsa = c.fga + 0.44 * c.fta, ts = tsa ? c.pts / (2 * tsa) : 0;
+    p.clutch = { ...c, ts: Math.round(ts * 1000) / 10, teamW: tm.w, teamL: tm.l };
+    return p;
+  }), (p) => {
+    const c = p.clutch, tsa = c.fga + 0.44 * c.fta, tw = c.teamW + c.teamL ? c.teamW / (c.teamW + c.teamL) : 0.5;
+    return (c.pts + (c.pts - 2 * leagueTs * tsa)) * (0.85 + 0.3 * tw);
+  }, { rule: true, note: "Play-by-play in NBA clutch time: last 5:00 of the 4th or OT, score within 5. Clutch points and shooting efficiency, weighted by the team's record in clutch games." })
+    : { leaders: [], mentions: [], pool: [], ruleApplies: true, note: "Clutch stats load from ESPN play-by-play." };
+
   const prevTeams = teamTable(prevStandings);
   const coy = Object.values(teams).map((t) => {
     const prev = prevTeams[t.abbr];
@@ -180,7 +195,7 @@ export function computeAwards({ players, prevPlayers, standings, prevStandings, 
     allStar: computeAllStar(all, narrative),
     narrativeMeta: narrative?.meta || null,
     awards: {
-      mvp, roy, dpoy, smoy, mip,
+      mvp, roy, dpoy, smoy, mip, clutch,
       coy: { leaders: coy.slice(0, 5), mentions: coy.slice(5, 8), pool: coy, note: "Win % vs. 2025–26 win % (shrunk toward 0 until 20 games)." },
       allNba: { ...allNba, pool: regulars.filter((p) => !p.ruleRisk).sort((a, b) => b.score - a.score).slice(0, 40) },
     },

@@ -1,4 +1,4 @@
-// Official NBA 2K27 ratings sync: the single source of truth behind /api/2k27-ratings (GM Lab 2K27 tab, LED movers
+// Official NBA 2K27 ratings sync: the single source of truth behind /api/2k27-ratings (NBA Wikipedia 2K27 Ratings tab, player profiles, team rosters, LED movers
 // ticker, Higher or Lower, Tier List Maker, Trade Machine badges, Ask Hooptrax).
 //
 // Hooptrax never estimates or simulates 2K ratings. Every OVR it shows comes from an official source:
@@ -8,7 +8,8 @@
 //   3. data/ratings-feed.json — the last verified sync, kept on disk so a failed upstream fetch never blanks the
 //                           ratings or swaps in made-up numbers.
 //   4. ratings_2k27.json  — the bundled official snapshot (used only before the first successful sync).
-// Synced every 30 minutes by default (RATINGS_TTL_MIN), at server start-up and after games go final.
+// Synced every 6 hours by default (RATINGS_TTL_MIN), at server start-up, and on demand via POST /api/2k27-ratings/refresh
+// (at most once every 10 minutes). If the feed is unreachable, the last verified sync is served with its own timestamp.
 import { parseRatingsFeed, fetchRatingsFeed } from "./ratings-feed.js";
 
 const key = (n) => String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[.'’]/g, "").replace(/\b(jr|sr|ii|iii|iv)\b/g, "").replace(/[^a-z0-9]+/g, "");

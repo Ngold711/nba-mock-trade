@@ -1,7 +1,7 @@
 // NBA 2K27 ratings feed: parse/validate a JSON ratings source so official OVRs flow in automatically when 2K ships
 // roster updates. Two sources, newest wins:
 //   1. RATINGS_FEED_URL — any JSON endpoint you control or subscribe to (re-fetched on the ratings cache cycle,
-//      every 30 minutes by default, RATINGS_TTL_MIN to change; see service/ratings2k.js). The last good copy is kept on disk.
+//      every 6 hours by default, RATINGS_TTL_MIN to change; see service/ratings2k.js). The last good copy is kept on disk.
 //   2. ratings_2k27.json — the bundled snapshot in this repo.
 // Accepted shapes: { asOf, source, official, players: [ { name, ovr, delta?, team?, attributes?, badges? } ], teams?: [ { team, ovr, offense?, defense? } ] }
 // or a bare players array;

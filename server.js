@@ -77,7 +77,7 @@ const RCACHE_RULES = [
   [/^\/api\/(standings|players|team-stats|sos|lineups|starters|positions|league|teams|coaches|starts)$/, 5 * 60 * SEC],
   [/^\/api\/(injuries|news|transactions)$/, 2 * 60 * SEC],
   [/^\/api\/(2k27-ratings|2k-ratings|alltime-positions|sneakers|front-offices)$/, 10 * 60 * SEC],
-  [/^\/api\/(trade-rumors|trending-trades|featured-trade)$/, 2 * 60 * SEC],
+  [/^\/api\/(trade-rumors|trending-trades|featured-trade|award-leaders)$/, 2 * 60 * SEC],
   [/^\/api\/(draft-prospects|intel\/narrative)$/, 10 * 60 * SEC],
   [/^\/api\/rosters\/\w+$/, 5 * 60 * SEC], [/^\/api\/(bio|career|honors)\/\d+$/, 30 * 60 * SEC],
   [/^\/api\/arcade\/(grid-answers|leaderboard)$/, 60 * SEC], [/^\/api\/arcade\/players$/, 10 * 60 * SEC],
@@ -112,6 +112,18 @@ async function ratingsRoute(req, res) {
     const prim = l?.data?.primary || {};
     return json(res, 200, { ...r, data: { ...r.data, players: r.data.players.map((p) => (p.officialPos || !prim[p.id] ? p : { ...p, pos: prim[p.id].pos })) } });
   } catch (err) { return json(res, 502, { error: `Couldn't reach ESPN: ${err.message}`, resource: "ratings" }); }
+}
+/* On-demand 2K27 sync: re-pulls the ratings feed now (POST, at most once every 10 minutes for everyone). */
+let ratingsForcedAt = 0;
+async function ratingsRefreshRoute(req, res) {
+  if (req.method !== "POST") { res.writeHead(405, { allow: "POST" }); return res.end(); }
+  noStore(res);
+  const wait = ratingsForcedAt + 10 * 60e3 - Date.now();
+  if (wait > 0) return json(res, 429, { error: `Refreshed recently; try again in ${Math.ceil(wait / 60e3)} min`, data: ratingsSyncStatus() });
+  ratingsForcedAt = Date.now();
+  try { await store.get("ratings", {}, { force: true }); await store.get("lineups", {}, { force: false }).catch(() => null); }
+  catch (err) { return json(res, 502, { error: err.message, data: ratingsSyncStatus() }); }
+  return json(res, 200, { data: ratingsSyncStatus() });
 }
 async function serve(res, resource, params) {
   try {
@@ -717,6 +729,21 @@ async function geminiJson(prompt) {
   }
   throw new Error("model-unavailable");
 }
+/* ---------------- GM Lab card: live award-ladder leaders from the same model awards.html runs (5-min cache) ---------------- */
+import { computeAwards } from "./service/awards.js";
+let awardMemo = { at: 0, body: null };
+async function awardLeadersRoute(req, res) {
+  if (!awardMemo.body || Date.now() - awardMemo.at > 5 * 60e3) {
+    const get = (n, p = {}) => store.get(n, p).then((r) => r.data).catch(() => null);
+    const [players, standings, prevPlayers, prevStandings, starts, coaches, injuries] = await Promise.all([get("players"), get("standings"), get("players", { season: 2026 }), get("standings", { season: 2026 }), get("starts"), get("coaches"), get("injuries")]);
+    if (players && standings) {
+      const m = computeAwards({ players, prevPlayers, standings, prevStandings, starts, coaches, injuries });
+      const slim = (lad) => (lad?.leaders || []).slice(0, 5).map((e) => ({ id: e.player.id, name: e.player.name, teamAbbr: e.player.teamAbbr, pts: e.player.stats.pts, value: e.value }));
+      awardMemo = { at: Date.now(), body: { asOf: m.asOf, mvp: slim(m.awards.mvp), roy: slim(m.awards.roy), clutch: slim(m.awards.clutch) } };
+    }
+  }
+  return json(res, 200, { data: awardMemo.body });
+}
 /* ---------------- GM Lab cover: ESPN's Anthony Davis mock trade, checked by the CBA engine (10-min cache) ---------------- */
 let featuredMemo = { at: 0, body: null, p: null };
 async function buildFeatured() {
@@ -1243,7 +1270,9 @@ async function playerFullRoute(req, res, m) {
     draft: draftOf(bio, leg),
     yearsPro: years.length || null, span: years.length ? `${Math.min(...years) - 1}–${Math.max(...years)}` : leg?.from ? `${leg.from}–${leg.to}` : "",
     team, salary: sal ? { amount: sal.salary, estimate: sal.source === "estimate" } : null,
-    ovr: rating ? { value: rating.ovr, official: !!rating.seeded } : null,
+    ovr: rating ? { value: rating.ovr, official: !!rating.seeded, delta: rating.delta || 0, badges: rating.badges ?? null, tier: rating.tier,
+      top: rating.attrs ? Object.entries(rating.attrs).filter(([, v]) => Number.isFinite(v)).sort((a, b) => b[1] - a[1]).slice(0, 3) : [],
+      source: ratings?.source?.name || "", syncedAt: ratings?.syncedAt || null } : null,
     kicks: await store.get("sneakers").then((r) => { const k = kicksFor(r.data, name); return k ? { label: k.label, brand: k.brand, status: k.status, line: k.line, models: k.models, plus: k.plus, range: k.range,
       update: k.update ? { headline: k.update.headline, date: k.update.date, source: k.update.source } : null } : null; }).catch(() => null),
     hof: retired.some((r) => r.hof) || null,
@@ -1537,6 +1566,7 @@ const routes = [
   [/^\/api\/trending-trades$/, trendingRoute],
   [/^\/api\/trade-rumors$/, tradeRumorsRoute],
   [/^\/api\/featured-trade$/, featuredTradeRoute],
+  [/^\/api\/award-leaders$/, awardLeadersRoute],
   [/^\/api\/intel\/recent$/, intelRecentRoute],
   [/^\/api\/intel\/narrative$/, intelNarrativeRoute],
   [/^\/api\/draft-prospects$/, draftProspectsRoute],
@@ -1592,6 +1622,7 @@ const routes = [
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
+  [/^\/api\/2k27-ratings\/refresh$/, ratingsRefreshRoute],
   [/^\/api\/2k27-ratings\/status$/, (req, res) => json(res, 200, { data: ratingsSyncStatus() })],
   [/^\/api\/starters$/, (req, res) => serve(res, "lineups", {})],
   [/^\/api\/lineups$/, (req, res) => serve(res, "lineups", {})],

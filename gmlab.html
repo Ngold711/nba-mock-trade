@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>GM Lab · Hooptrax</title>
-<meta name="description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Voting, NBA Awards and 2K27 ratings." />
+<meta name="description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Ballots and NBA Award Predictions." />
 <meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
@@ -21,7 +21,7 @@
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="GM Lab · Hooptrax" />
-<meta property="og:description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Voting, NBA Awards and 2K27 ratings." />
+<meta property="og:description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Ballots and NBA Award Predictions." />
 <meta property="og:url" content="https://nba-mock-trade.onrender.com/gmlab.html" />
 <meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
@@ -29,7 +29,7 @@
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="GM Lab · Hooptrax" />
-<meta name="twitter:description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Voting, NBA Awards and 2K27 ratings." />
+<meta name="twitter:description" content="Hooptrax GM Lab: the 2026–27 NBA Trade Machine, the 3-2-1 Draft Lottery and Mock Draft, and All-Star Ballots and NBA Award Predictions." />
 <meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -56,10 +56,10 @@
     <span class="ax-prev lot-prev" id="lotPrev"></span>
     <span class="hw-foot"><span class="odds-badge" id="oddsBadge"><span class="sk" style="width:6.5rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Run Lottery ›</span></span>
   </a>
-  <a class="hw-card hw-navy as-card press" href="awards.html" aria-label="All-Star Voting, NBA Awards and 2K27 Ratings">
+  <a class="hw-card hw-navy as-card press" href="awards.html" aria-label="All-Star Ballots and NBA Award Predictions">
     <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" fill="currentColor"/></svg></span>
-      <span class="hw-tt"><b>All-Star &amp;<br>2K27 Ratings</b><small>Build All-Star rosters and explore official NBA 2K27 player ratings.</small></span></span>
-    <span class="holo" id="ovrBadge" aria-hidden="true"><small>OVR</small><b>—</b></span>
+      <span class="hw-tt"><b>All-Star Ballots &amp;<br>Award Predictions</b><small>Build your All-Star ballot and call the MVP, ROY, DPOY, MIP, 6MOY, Clutch and COY races.</small></span></span>
+    <span class="holo" id="ovrBadge" aria-hidden="true"><small>PPG</small><b>—</b></span>
     <span class="ax-prev as-prev" id="asPrev"></span>
     <span class="hw-foot"><span class="lead-tag" id="leadTag"><span class="sk" style="width:6rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Open ›</span></span>
     <span class="peek" id="peek" aria-hidden="true"></span>
@@ -120,12 +120,12 @@ fetch("/api/standings").then((r) => r.json()).then(({ data }) => {
   $("oddsBadge").innerHTML = `${img(logo(code), "ob-logo")}<span class="tg"><small title="Chance at the first pick">#1 Seed · ${(table[0].p1 * 100).toFixed(1)}%</small><b>${esc(code)}</b></span>`;
 }).catch(() => clear("oddsBadge"));
 
-// 2K27: the highest official rating
-fetch("/api/2k27-ratings").then((r) => r.json()).then(({ data }) => {
-  const p = data?.players?.[0]; if (!p) return clear("leadTag");
-  $("ovrBadge").innerHTML = `<small>OVR</small><b>${esc(p.ovr)}</b>`;
-  $("asPrev").innerHTML = `<small class="pf-cap">Top 5 by 2K27 OVR</small>${lineupPreview(data.players)}`;
-  $("leadTag").innerHTML = `<span class="tg"><small>2K27 #1</small><b>${esc(p.name)}</b></span>`;
+// Award Predictions: the live MVP ladder (same model as awards.html, computed on the server)
+fetch("/api/award-leaders").then((r) => r.json()).then(({ data }) => {
+  const top = data?.mvp || [], p = top[0]; if (!p) return clear("leadTag");
+  $("ovrBadge").innerHTML = `<small>PPG</small><b>${Number(p.pts).toFixed(1)}</b>`;
+  $("asPrev").innerHTML = `<small class="pf-cap">MVP Ladder · Top 5 · PPG</small>${lineupPreview(top.map((x) => ({ ...x, ovr: Number(x.pts).toFixed(1) })))}`;
+  $("leadTag").innerHTML = `<span class="tg"><small>MVP #1</small><b>${esc(p.name)}</b></span>`;
 }).catch(() => clear("leadTag"));
 </script>
 </body>

@@ -1120,3 +1120,30 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   - The cover now shows Bleacher Report's Nov 30, 2026 idea instead. Atlanta gets Davis; Washington gets CJ McCollum, Luguentz Dort, Onyeka Okongwu and Atlanta's 2030 1st.
   - The engine passes it: $55.3M out / $58.5M in for Atlanta, which stays under the first apron.
   - The status pill is still the engine's live verdict, so it would flip to a flag if rosters or payrolls change.
+
+## Round 43: All-Star Ballots & NBA Award Predictions, 2K27 Ratings in NBA Wikipedia, Clutch Player of the Year
+
+- **All-Star Ballots & NBA Award Predictions** (`awards.html`, GM Lab card) has no NBA 2K content. The 2K27 Ratings, Weekly & Polls and History views are gone. Old saved views map to the new ones, and past winners link to NBA Wikipedia › Champions & Awards.
+  - **All-Star Ballots:** East/West starter and reserve ballot builder (My Ballot / Live Model Projection), plus two new cards.
+    - **Fan Voting Returns:** official returns as reported in the news. Until the NBA releases them, the card says so and links to NBA.com voting.
+    - **Snub Watch:** model All-Stars missing from your ballot, plus the model's first cuts.
+  - **NBA Award Predictions:** live ladders for MVP, ROY, DPOY, MIP, 6MOY, **Clutch Player of the Year** (new), COY and All-NBA, each with Model / My picks. Below them:
+    - One prediction poll per award, showing the model pick and the community pick after you vote.
+    - Players of the Week and the honors schedule.
+  - These are model rankings, not betting odds; the page says so.
+- **Clutch Player of the Year** (`service/clutch.js`) uses real play-by-play from ESPN summaries the box-score loader already downloads. It follows the NBA's clutch definition: last 5:00 of the 4th or OT, score within 5 before the play.
+  - Score = clutch points + points above league-average true shooting on those attempts, × 0.85–1.15 by the team's record in clutch games.
+  - Minimum 5 games with a clutch shot; the 65-game rule applies.
+- **GM Lab card** previews the live MVP ladder from the new `/api/award-leaders` endpoint (the same model, 5-minute cache).
+- **2K27 Ratings tab in NBA Wikipedia** (`ui/ratings-table.js`, `archive.html?role=2k`) sits next to Players and Coaches.
+  - The search box filters by player or team.
+  - Quick filters: Top 100 Current, Rating Movers (▲/▼), By Team, By Position, 2026 Draft Class (ESPN experience = 0).
+  - Tapping a row opens the player's NBA Wikipedia profile.
+  - The header shows "Updated via <feed source> · <time>" and how many active players the feed covers.
+- **Player profiles** show the 2K27 OVR badge, ▲/▼ delta, badge count, top three attributes (when the feed has them) and the source stamp. **Team rosters** already show OVR on each row.
+- **Ratings sync** (`service/ratings2k.js`) runs every 6 hours by default (`RATINGS_TTL_MIN`), up from 30 minutes.
+  - `POST /api/2k27-ratings/refresh` forces a sync, at most once every 10 minutes.
+  - When the feed is unreachable, the last verified sync is served with its own timestamp.
+- **About 2KRatings.com:** the site answers automated requests with a Cloudflare bot challenge (HTTP 403 "Just a moment…"). Hooptrax doesn't bypass bot protection or spoof a browser, so there is no 2KRatings.com scraper.
+  - To feed live 2KRatings numbers, point `RATINGS_FEED_URL` at an export you're permitted to use (JSON shape in `service/ratings-feed.js`). Every view then picks it up and labels it with that feed's source name.
+  - Until then, ratings come from the bundled official November 2026 update (18 players).

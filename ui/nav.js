@@ -22,7 +22,7 @@ const ss = {
 
 export const PAGE_TITLES = {
   "live.html": "Live", "gmlab.html": "GM Lab", "archive.html": "NBA Wikipedia", "arcade.html": "Arcade",
-  "index.html": "Trade Machine", "draft.html": "Draft Sim", "awards.html": "Awards", "reference.html": "NBA Wikipedia",
+  "index.html": "Trade Machine", "draft.html": "Draft Sim", "awards.html": "All-Star & Awards", "reference.html": "NBA Wikipedia",
   "grids.html": "HoopGrids", "zoom.html": "Zoom In", "whoplays.html": "Who He Play For?",
   "tierlist.html": "Tier List", "hilo.html": "Higher or Lower", "mcconnell.html": "Wordle",
 };
