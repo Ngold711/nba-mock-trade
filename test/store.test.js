@@ -49,6 +49,11 @@ test("caches slow data by TTL and dedupes concurrent requests", async () => {
   await h.store.get("standings");
   assert.equal(h.calls, 1);
   await h.advance(2000);
+  // stale-while-revalidate: the expired copy comes back at once (no waiting on upstream) and one refresh starts
+  const r = await Promise.all([h.store.get("standings"), h.store.get("standings")]);
+  assert.equal(r[0].meta.stale, true);
+  assert.equal(h.calls, 2);                                // deduped background refresh
+  await new Promise((res) => setImmediate(res));
   const { meta } = await h.store.get("standings");
   assert.equal(h.calls, 2);
   assert.equal(meta.stale, false);
@@ -58,6 +63,8 @@ test("serves stale data on ESPN failure and backs off instead of hammering", asy
   const h = harness((r, p, n) => { if (n > 1) throw new Error("ESPN responded 503"); return { games: [] }; });
   await h.store.get("scoreboard");
   await h.advance(TTL.idle + 1);
+  await h.store.get("scoreboard");                      // stale: served at once, the background refresh fails
+  await new Promise((res) => setImmediate(res));
   const r1 = await h.store.get("scoreboard");
   assert.deepEqual(r1.data, { games: [] });
   assert.equal(r1.meta.stale, true);
@@ -66,6 +73,7 @@ test("serves stale data on ESPN failure and backs off instead of hammering", asy
   assert.equal(h.calls, 2);
   await h.advance(r1.meta.refreshInMs + 1);
   await h.store.get("scoreboard");
+  await new Promise((res) => setImmediate(res));
   assert.equal(h.calls, 3);
 });
 

@@ -64,8 +64,13 @@ export class FetchError extends Error {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** GET JSON with a timeout and one retry on network errors / 5xx / 429. */
-export async function fetchJson(url, { timeoutMs = 10000, retries = 1, fetchImpl = globalThis.fetch } = {}) {
+/** Hard ceiling for every upstream data request (ESPN, NBA.com, 2KRatings, RSS feeds). A hung or rate-limiting
+ *  upstream fails fast and the caller falls back to cached data; nothing waits 10–30 s on a dead socket. */
+export const UPSTREAM_TIMEOUT_MS = 3500;
+
+/** GET JSON with a 3.5 s timeout. One quick retry on connection errors / 5xx only: timeouts, 403 and 429 fail fast
+ *  (a host that is hanging or rate-limiting us will not answer better 500 ms later). */
+export async function fetchJson(url, { timeoutMs = UPSTREAM_TIMEOUT_MS, retries = 1, fetchImpl = globalThis.fetch } = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -74,13 +79,14 @@ export async function fetchJson(url, { timeoutMs = 10000, retries = 1, fetchImpl
         signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
       });
       if (!res.ok) {
-        const retryable = res.status >= 500 || res.status === 429;
+        const retryable = res.status >= 500;
         throw new FetchError(`ESPN responded ${res.status}`, { status: res.status, url, retryable });
       }
       const text = await res.text();
       try { return JSON.parse(text); } catch { throw new FetchError("ESPN returned invalid JSON", { url, retryable: true }); }
     } catch (err) {
-      lastErr = err instanceof FetchError ? err : new FetchError(err && err.name === "TimeoutError" ? "ESPN request timed out" : `Network error: ${err && err.message}`, { url });
+      const timedOut = err && (err.name === "TimeoutError" || err.name === "AbortError");
+      lastErr = err instanceof FetchError ? err : new FetchError(timedOut ? "ESPN request timed out" : `Network error: ${err && err.message}`, { url, retryable: !timedOut });
       if (!lastErr.retryable || attempt === retries) break;
       await sleep(500 * (attempt + 1));
     }
@@ -114,6 +120,17 @@ const ymdUTC = (d) => d.toISOString().slice(0, 10).replace(/-/g, "");
    Finished games never change, so their starter lists and fully-final dates are cached for the
    life of the process; each refresh only fetches what's new. */
 const startsCache = { games: new Map(), clutch: new Map(), doneDates: new Set() };
+/** The starts/clutch crawl state (one row set per finished game), saved by the server so a restart only fetches new games. */
+export function exportStartsCache() {
+  return { v: 1, games: [...startsCache.games], clutch: [...startsCache.clutch], doneDates: [...startsCache.doneDates] };
+}
+export function importStartsCache(o) {
+  if (o?.v !== 1) return 0;
+  for (const [id, rows] of o.games || []) if (!startsCache.games.has(id)) startsCache.games.set(id, rows);
+  for (const [id, c] of o.clutch || []) if (!startsCache.clutch.has(id)) startsCache.clutch.set(id, c);
+  for (const d of o.doneDates || []) startsCache.doneDates.add(d);
+  return startsCache.games.size;
+}
 async function loadStarts(_params, opts) {
   const today = ymdUTC(new Date());
   const sb = await fetchJson(ENDPOINTS.scoreboard({}), opts);
@@ -241,13 +258,13 @@ async function loadTransactions(_p, opts) {
   const shamsOn = server && env("TRANSACTIONS_SHAMS") !== "0";
   const [espnR, nbaR, teamsR, rgmR, newsR, shamsR] = await Promise.allSettled([
     fetchJson(ENDPOINTS.transactions(), opts).then(normalizeTransactions),
-    nbaOn ? fetch(NBA_MOVEMENT_URL, { headers: { accept: "application/json", referer: "https://www.nba.com/" }, signal: AbortSignal.timeout(9000) })
+    nbaOn ? fetch(NBA_MOVEMENT_URL, { headers: { accept: "application/json", referer: "https://www.nba.com/" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }) : Promise.reject(new Error("off")),
     dep("teams").catch(() => []),
-    rgmOn ? fetch(env("TRANSACTIONS_REALGM_URL") || REALGM_RSS_URL, { headers: { accept: "application/rss+xml, application/xml, text/xml", "user-agent": "Hooptrax/1.0 (transactions sync)" }, signal: AbortSignal.timeout(9000) })
+    rgmOn ? fetch(env("TRANSACTIONS_REALGM_URL") || REALGM_RSS_URL, { headers: { accept: "application/rss+xml, application/xml, text/xml", "user-agent": "Hooptrax/1.0 (transactions sync)" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }) : Promise.reject(new Error("off")),
     dep("news"),
-    shamsOn ? fetch(env("SHAMS_RSS_URL") || SHAMS_RSS_URL, { headers: { accept: "application/rss+xml, application/xml, text/xml", "user-agent": "Hooptrax/1.0 (news sync)" }, signal: AbortSignal.timeout(9000) })
+    shamsOn ? fetch(env("SHAMS_RSS_URL") || SHAMS_RSS_URL, { headers: { accept: "application/rss+xml, application/xml, text/xml", "user-agent": "Hooptrax/1.0 (news sync)" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) })
       .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); }) : Promise.reject(new Error("off")),
   ]);
   const byAbbr = Object.fromEntries((teamsR.value || []).map((t) => [t.abbr, t]));

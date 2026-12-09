@@ -7,7 +7,7 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize as normPath, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore } from "./service/store.js";
-import { setResolver, setRatingsFeedProvider, setSneakersProvider, transactionsStatus } from "./service/espn.js";
+import { setResolver, setRatingsFeedProvider, setSneakersProvider, transactionsStatus, UPSTREAM_TIMEOUT_MS, exportStartsCache, importStartsCache } from "./service/espn.js";
 import { syncRatings, ratingsSyncStatus } from "./service/ratings2k.js";
 import { kicksFor } from "./service/sneakers.js";
 
@@ -29,14 +29,20 @@ const liveStore = store;            // the live-data cache, for routes where `st
 setResolver((resource, params) => store.get(resource, params).then((r) => r.data));
 // NBA 2K27 ratings (service/ratings2k.js): 2KRatings.com by default (service/twokratings.js), or RATINGS_FEED_URL when set;
 // synced at start-up and hourly in the background; the last verified sync survives restarts in data/ratings-feed.json.
-setRatingsFeedProvider(async ({ league } = {}) => {
-  const fsp = await import("node:fs/promises");
-  return syncRatings({ env: process.env, io: fsp, league, cacheDir: new URL("./data/", import.meta.url), cacheFile: new URL("./data/ratings-feed.json", import.meta.url),
-    snapshotFile: new URL("./ratings_2k27.json", import.meta.url), log: (m) => log(m) });
-});
-// Background 2K27 sync: once at start-up, then every RATINGS_TTL_MIN (default 60) minutes, no request needed.
+const ratingsSync = async (extra) => syncRatings({ env: process.env, io: await import("node:fs/promises"), cacheDir: new URL("./data/", import.meta.url),
+  cacheFile: new URL("./data/ratings-feed.json", import.meta.url), snapshotFile: new URL("./ratings_2k27.json", import.meta.url), log: (m) => log(m), ...extra });
+// Requests read the last verified sync (or the bundled snapshot) only: never 2KRatings itself, so a blocked or hanging
+// ratings source can't stall /api/2k27-ratings, profiles, search, award leaders or nba_history.json.
+setRatingsFeedProvider(({ league } = {}) => ratingsSync({ league, network: false }));
+// Background 2K27 sync: once at start-up, then every RATINGS_TTL_MIN (default 60) minutes, no request needed. It pulls
+// 2KRatings (or RATINGS_FEED_URL), writes data/ratings-feed.json, then republishes the ratings resource from it.
 const RATINGS_EVERY_MS = (Number(process.env.RATINGS_TTL_MIN) || 60) * 60e3;
-const syncRatingsNow = () => store.get("ratings", {}, { force: true }).catch((e) => log("[ratings] background sync:", e.message));
+let ratingsSyncing = null;
+const syncRatingsNow = () => (ratingsSyncing ||= (async () => {
+  const league = await store.get("league").then((r) => r.data).catch(() => null);
+  await ratingsSync({ league, network: true });
+  await store.get("ratings", {}, { force: true });
+})().catch((e) => log("[ratings] background sync:", e.message)).finally(() => { ratingsSyncing = null; }));
 setTimeout(syncRatingsNow, 5000).unref?.();
 setInterval(syncRatingsNow, RATINGS_EVERY_MS).unref?.();
 
@@ -48,7 +54,7 @@ setSneakersProvider(async () => {
   const cache = new URL("./data/sneakers-feed.json", import.meta.url), url = process.env.SNEAKERS_FEED_URL;
   if (url && Date.now() - sneakerFeed.at > 864e5) {
     try {
-      const r = await fetch(url, { headers: { accept: "application/json", "user-agent": "Hooptrax/1.0 (sneaker deals sync)" }, signal: AbortSignal.timeout(15000) });
+      const r = await fetch(url, { headers: { accept: "application/json", "user-agent": "Hooptrax/1.0 (sneaker deals sync)" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = await r.json(); const { parseSneakers } = await import("./service/sneakers.js"); parseSneakers(json);
       sneakerFeed = { at: Date.now(), json };
@@ -74,8 +80,12 @@ async function resolveTeam(input) {
 
 /* ---- Response cache: read-heavy GET endpoints are answered from memory (serialized + gzipped once) ----
    RCACHE_RULES maps a path to a TTL. Only anonymous, cookie-independent GETs are listed. A route sets nothing;
-   the router marks the response (res.rcKey / res.rcTtl) and json() stores 200 responses. */
+   the router marks the response (res.rcKey / res.rcTtl) and json() stores 200 responses.
+   Stale-while-revalidate: once an entry's TTL passes it is still answered instantly (x-cache: STALE) while one
+   background re-run of the route refreshes it (deduplicated per key). The cache is saved to Postgres (or a file)
+   every few minutes and restored at boot, so even the first request after a restart is answered from memory. */
 const RCACHE = new Map();               // key → { at, ttl, body: Buffer, gz: Buffer|null }
+const RCACHE_DIRTY = new Set();         // keys changed since the last snapshot save
 const SEC = 1000;
 const RCACHE_RULES = [
   [/^\/api\/scoreboard$/, 30 * SEC], [/^\/api\/standings-hub$/, 60 * SEC],  [/^\/api\/games\/\d+$/, 15 * SEC],
@@ -86,6 +96,10 @@ const RCACHE_RULES = [
   [/^\/api\/(draft-prospects|intel\/narrative)$/, 10 * 60 * SEC],
   [/^\/api\/rosters\/\w+$/, 5 * 60 * SEC], [/^\/api\/(bio|career|honors)\/\d+$/, 30 * 60 * SEC],
   [/^\/api\/arcade\/(grid-answers|leaderboard)$/, 60 * SEC], [/^\/api\/arcade\/players$/, 10 * 60 * SEC],
+  // anonymous encyclopedia / search reads (no cookies read by these handlers)
+  [/^\/api\/players\/(\d{1,12}|x-[a-z0-9-]{2,40})\/full$/, 10 * 60 * SEC], [/^\/api\/people\/[a-z0-9-]{3,40}$/, 10 * 60 * SEC],
+  [/^\/api\/players\/(search|directory)$/, 10 * 60 * SEC], [/^\/api\/players\/resolve$/, 60 * 60 * SEC],
+  [/^\/api\/(schedule|college)\/\w+$/, 10 * 60 * SEC], [/^\/api\/search$/, 30 * 60 * SEC],
 ];
 /** TTL for a GET, or 0. Random HoopGrids without a seed must stay random, so only daily/seeded grids are cached. */
 export function rcacheTtl(pathname, params) {
@@ -95,6 +109,7 @@ export function rcacheTtl(pathname, params) {
 }
 const acceptsGzip = (req) => /\bgzip\b/.test(String(req?.headers?.["accept-encoding"] || ""));
 function sendBody(res, status, type, buf, gz, extra = {}) {
+  if (res.headersSent || res.writableEnded) return;           // already answered (cold-request ceiling hit first)
   const useGz = gz && acceptsGzip(res.req);
   res.writeHead(status, { "content-type": type, "cache-control": "no-store", "access-control-allow-origin": "*", vary: "accept-encoding", ...(useGz ? { "content-encoding": "gzip" } : {}), ...extra });
   res.end(res.req?.method === "HEAD" ? undefined : useGz ? gz : buf);
@@ -104,7 +119,8 @@ const json = (res, status, body) => {
   const buf = Buffer.from(JSON.stringify(body));
   const gz = gzipIfBig(buf);
   if (status === 200 && res.rcKey && !res.getHeader("set-cookie")) {
-    RCACHE.set(res.rcKey, { at: Date.now(), ttl: res.rcTtl, body: buf, gz });
+    RCACHE.delete(res.rcKey); RCACHE.set(res.rcKey, { at: Date.now(), ttl: res.rcTtl, body: buf, gz });   // re-insert: most recent last
+    RCACHE_DIRTY.add(res.rcKey);
     if (RCACHE.size > 2000) RCACHE.delete(RCACHE.keys().next().value);
   }
   sendBody(res, status, "application/json; charset=utf-8", buf, gz, res.rcKey ? { "x-cache": "MISS" } : {});
@@ -126,9 +142,9 @@ async function ratingsRefreshRoute(req, res) {
   const wait = ratingsForcedAt + 10 * 60e3 - Date.now();
   if (wait > 0) return json(res, 429, { error: `Refreshed recently; try again in ${Math.ceil(wait / 60e3)} min`, data: ratingsSyncStatus() });
   ratingsForcedAt = Date.now();
-  try { await store.get("ratings", {}, { force: true }); await store.get("lineups", {}, { force: false }).catch(() => null); }
-  catch (err) { return json(res, 502, { error: err.message, data: ratingsSyncStatus() }); }
-  return json(res, 200, { data: ratingsSyncStatus() });
+  // the sync itself runs in the background (up to ~30 pages); answer right away with the current status
+  syncRatingsNow().then(() => store.get("lineups", {}, { force: true }).catch(() => null));
+  return json(res, 202, { data: { ...ratingsSyncStatus(), syncing: true } });
 }
 async function serve(res, resource, params) {
   try {
@@ -151,7 +167,7 @@ async function proxyImage(req, res, m, q) {
   const cached = imgCache.get(key);
   if (cached && Date.now() - cached.at < 24 * 3600e3) return send(cached);
   try {
-    const r = await fetch(key, { signal: AbortSignal.timeout(8000) });
+    const r = await fetch(key, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
     const type = r.headers.get("content-type") || "";
     if (!r.ok || !type.startsWith("image/")) { res.writeHead(r.status === 404 ? 404 : 502); return res.end(); }
     const body = Buffer.from(await r.arrayBuffer());
@@ -514,7 +530,7 @@ const flushAdds = () => {
   addsFlush.unref?.();
 };
 let rumorCache = { at: 0, rumor: new Map(), news: new Map(), buzz: new Map(), sources: {} }, rumorLoading = null;
-async function fetchText(url, { ua = true, ms = 12000 } = {}) {
+async function fetchText(url, { ua = true, ms = UPSTREAM_TIMEOUT_MS } = {}) {
   const r = await fetch(url, { headers: ua ? { "user-agent": FEED_UA, accept: "application/rss+xml, application/xml;q=0.9, */*;q=0.5" } : {}, signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
@@ -592,7 +608,7 @@ export async function syncRumors() {
   const league = (await store.get("league").catch(() => null))?.data; if (!league?.players?.length) return 0;
   const items = [];
   const feeds = [...RUMOR_FEEDS, ...HOOPSHYPE_FEEDS];
-  await Promise.all(feeds.map(async (url) => { try { for (const it of parseFeed(await fetchText(url, { ms: 10000 }))) items.push({ ...it, source: new URL(url).hostname.replace(/^www\./, "") }); } catch {} }));
+  await Promise.all(feeds.map(async (url) => { try { for (const it of parseFeed(await fetchText(url))) items.push({ ...it, source: new URL(url).hostname.replace(/^www\./, "") }); } catch {} }));
   for (const it of rumorCache.espnItems || []) items.push({ ...it, source: "ESPN" });
   for (const m of (await store.get("transactions").then((r) => r.data).catch(() => [])) || []) if (m.category === "rumor") items.push({ title: m.description, text: m.detail || "", date: Date.parse(m.date), link: m.url, source: m.sourceAttribution || m.source });
   const rows = rumorRows(items, league);
@@ -613,7 +629,7 @@ export async function syncIntel() {
     const s = await acct(), sources = {}, rows = [];
     await Promise.all(defaultSources().map(async (src) => {
       try {
-        const items = src.type === "espn" ? parseEspnArticles(JSON.parse(await fetchText(src.url, { ua: false })), src) : parseRssArticles(await fetchText(src.url, { ms: 10000 }), src);
+        const items = src.type === "espn" ? parseEspnArticles(JSON.parse(await fetchText(src.url, { ua: false })), src) : parseRssArticles(await fetchText(src.url), src);
         const kept = items.map((a) => ({ ...a, kind: classify(a) })).filter((a) => a.kind && Date.now() - Date.parse(a.publishedAt) < 30 * 864e5);
         rows.push(...kept); sources[src.key] = { label: src.label, ok: true, items: items.length, relevant: kept.length };
       } catch (e) { sources[src.key] = { label: src.label, ok: false, error: String(e.message || e).slice(0, 80) }; }
@@ -627,7 +643,7 @@ export async function syncIntel() {
       for (const a of await s.unprocessedIntel(INTEL_PER_CYCLE)) {
         let body = "";
         const api = meta.get(a.id)?.storyApi;
-        if (api) body = await fetchText(api, { ua: false, ms: 10000 }).then((t) => storyText(JSON.parse(t))).catch(() => "");
+        if (api) body = await fetchText(api, { ua: false }).then((t) => storyText(JSON.parse(t))).catch(() => "");
         const text = `${a.title}. ${a.summary} ${body}`;
         try {
           const raw = await geminiJson(extractionPrompt(a, a.kind, { known: known.map((p) => p.name), body: text }));
@@ -740,11 +756,15 @@ let awardMemo = { at: 0, body: null };
 async function awardLeadersRoute(req, res) {
   if (!awardMemo.body || Date.now() - awardMemo.at > 5 * 60e3) {
     const get = (n, p = {}) => store.get(n, p).then((r) => r.data).catch(() => null);
-    const [players, standings, prevPlayers, prevStandings, starts, coaches, injuries] = await Promise.all([get("players"), get("standings"), get("players", { season: 2026 }), get("standings", { season: 2026 }), get("starts"), get("coaches"), get("injuries")]);
+    // MVP/ROY need only stats + standings; starts (a crawl of every box score, for 6MOY/Clutch) and coaches get 1.5 s and
+    // otherwise fill in on a later refresh (they keep loading in the background), so they never hold up the card.
+    const soon = (p, ms = 1500) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+    const [players, standings, prevPlayers, prevStandings, starts, coaches, injuries] = await Promise.all([get("players"), get("standings"), get("players", { season: 2026 }), get("standings", { season: 2026 }), soon(get("starts")), soon(get("coaches")), get("injuries")]);
     if (players && standings) {
       const m = computeAwards({ players, prevPlayers, standings, prevStandings, starts, coaches, injuries });
       const slim = (lad) => (lad?.leaders || []).slice(0, 5).map((e) => ({ id: e.player.id, name: e.player.name, teamAbbr: e.player.teamAbbr, pts: e.player.stats.pts, value: e.value }));
-      awardMemo = { at: Date.now(), body: { asOf: m.asOf, mvp: slim(m.awards.mvp), roy: slim(m.awards.roy), clutch: slim(m.awards.clutch) } };
+      // without starts the Clutch ladder is empty: recompute after 30 s instead of 5 min
+      awardMemo = { at: Date.now() - (starts ? 0 : 4.5 * 60e3), body: { asOf: m.asOf, mvp: slim(m.awards.mvp), roy: slim(m.awards.roy), clutch: slim(m.awards.clutch) } };
     }
   }
   return json(res, 200, { data: awardMemo.body });
@@ -1304,7 +1324,7 @@ async function espnDay(day) {
   const c = sbDays.get(day);
   if (c && (c.settled || Date.now() - c.at < 60e3)) return c.games;
   try {
-    const j = await fetch(`${ESPN_SB}?dates=${day}`, { signal: AbortSignal.timeout(8000) }).then((r) => { if (!r.ok) throw new Error(`ESPN ${r.status}`); return r.json(); });
+    const j = await fetch(`${ESPN_SB}?dates=${day}`, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }).then((r) => { if (!r.ok) throw new Error(`ESPN ${r.status}`); return r.json(); });
     const games = (j.events || []).map(slimEvent);
     const past = day < ymd(new Date(Date.now() - 864e5));
     sbDays.set(day, { at: Date.now(), games, settled: past && games.every((g) => g.state === "post") });
@@ -1321,7 +1341,7 @@ async function espnRange(from, to) {
 let sbToday = { at: 0, j: null };
 async function espnToday() {
   if (sbToday.j && Date.now() - sbToday.at < 60e3) return sbToday.j;
-  const j = await fetch(ESPN_SB, { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+  const j = await fetch(ESPN_SB, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) }).then((r) => { if (!r.ok) throw new Error(`ESPN ${r.status}`); return r.json(); });
   sbToday = { at: Date.now(), j }; return j;
 }
 /** GET /api/standings-hub[?season=last] → { phase, season, regular, cup, playoffs } */
@@ -1424,7 +1444,7 @@ async function zoomImage(p) {
   const urls = [`https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`, ...(espn ? [`https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`] : [])];
   for (const u of urls) {
     try {
-      const r = await fetch(u, { signal: AbortSignal.timeout(6000) });
+      const r = await fetch(u, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
       const type = r.headers.get("content-type") || "";
       if (!r.ok || !/^image\//.test(type)) continue;
       const body = Buffer.from(await r.arrayBuffer());
@@ -1578,7 +1598,8 @@ const routes = [
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
-  [/^\/api\/health$/, async (req, res) => {
+  [/^\/api\/health$/, async (req, res, m, q) => {
+    if (q.get("lite") === "1") return json(res, 200, { ok: true });     // the browser client's "is the service here?" probe: no DB round trip
     const t0 = Date.now(); let db = "none";
     try { const a = await acct(); if (a.pool) { await a.pool.query("select 1"); db = "ok"; } else db = a.kind || "json"; } catch (e) { db = `error: ${e.message}`; }
     return json(res, 200, { ok: true, uptime: process.uptime(), db, dbMs: Date.now() - t0, responseCache: RCACHE.size, cache: store.status() });
@@ -1653,7 +1674,7 @@ const routes = [
     return serve(res, "college", team ? { id: m[1], team } : { id: m[1] });
   }],
   [/^\/api\/transactions$/, (req, res) => serve(res, "transactions", {})],
-  [/^\/api\/transactions\/status$/, async (req, res) => { await store.get("transactions").catch(() => {}); res.setHeader("cache-control", "no-store"); return json(res, 200, { data: transactionsStatus() }); }],
+  [/^\/api\/transactions\/status$/, async (req, res) => { await Promise.race([store.get("transactions").catch(() => {}), new Promise((r) => setTimeout(r, 300))]); res.setHeader("cache-control", "no-store"); return json(res, 200, { data: transactionsStatus() }); }],
 ];
 
 const DENY = new Set(["package.json", "package-lock.json", "server.js"]);
@@ -1663,11 +1684,30 @@ const BOOT_PAGES = {
   "arcade.html": () => { kickGridPreview(); return { gridPreview: gridPreviewMemo.body }; },
   "gmlab.html": () => { kickFeatured(); return { featuredTrade: featuredMemo.body }; },
 };
+/* nba_history.json with live career boards, built once per 10 minutes in the background and kept in RCACHE */
+const HISTORY_KEY = "/nba_history.json";
+let historyBuild = null;
+function buildHistoryBody() {
+  return (historyBuild ||= (async () => {
+    const d = await chatData();
+    if (!d?.history) return null;
+    const buf = Buffer.from(JSON.stringify(withNbaIds(d.history, await loadAllPlayers()))), gz = gzipIfBig(buf);
+    const e = { at: Date.now(), ttl: 10 * 60e3, body: buf, gz };
+    RCACHE.set(HISTORY_KEY, e); RCACHE_DIRTY.add(HISTORY_KEY);
+    return e;
+  })().catch(() => null).finally(() => { historyBuild = null; }));
+}
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 async function serveStatic(req, res, pathname) {
   if (pathname === "/nba_history.json") {          // the browser gets the same live career boards as Ask Hooptrax
-    const d = await chatData().catch(() => null);
-    if (d?.history) { res.writeHead(200, { "content-type": "application/json", "cache-control": "public, max-age=300" }); return res.end(JSON.stringify(withNbaIds(d.history, await loadAllPlayers()))); }
+    // cached + snapshotted like an API route (stale-while-revalidate); cold, the live build gets 3.5 s, else the bundled file
+    const hit = RCACHE.get(HISTORY_KEY);
+    if (hit) {
+      if (Date.now() - hit.at >= hit.ttl) buildHistoryBody();
+      return sendBody(res, 200, "application/json", hit.body, hit.gz, { "cache-control": "public, max-age=300", "x-cache": Date.now() - hit.at < hit.ttl ? "HIT" : "STALE" });
+    }
+    const got = await Promise.race([buildHistoryBody(), new Promise((r) => setTimeout(() => r(null), UPSTREAM_TIMEOUT_MS))]);
+    if (got) return sendBody(res, 200, "application/json", got.body, got.gz, { "cache-control": "public, max-age=300", "x-cache": "MISS" });
   }
   // Home Screen / PWA icons live in public/ but are also served from the root, where iOS Safari looks for them
   const ROOT_ICON = { "/apple-touch-icon.png": 1, "/apple-touch-icon-precomposed.png": "apple-touch-icon.png", "/icon-192.png": 1, "/icon-512.png": 1, "/icon-maskable-512.png": 1, "/favicon-32.png": 1 };
@@ -1705,6 +1745,46 @@ async function serveStatic(req, res, pathname) {
   } catch { res.writeHead(404); res.end("Not found"); }
 }
 
+/** Run the matching API route. Resolves when the handler has finished (null when no route matches). */
+function dispatch(req, res, url) {
+  for (const [re, handler] of routes) {
+    const m = re.exec(url.pathname);
+    if (m) return Promise.resolve().then(() => handler(req, res, m, url.searchParams)).catch((e) => {
+      if (e?.code === "ERR_HTTP_HEADERS_SENT" || res.headersSent) { res.end?.(); return; }     // answered by the ceiling already
+      log("[route error]", url.pathname, e?.message || e);
+      json(res, 500, { error: "Something went wrong. Try again." });
+    });
+  }
+  return null;
+}
+/** A response object that only captures output: lets a route run in the background to refresh RCACHE. */
+function shadowRes(req) {
+  const h = {};
+  return { req, statusCode: 200, headersSent: false, writableEnded: false, setHeader(k, v) { h[String(k).toLowerCase()] = v; }, getHeader(k) { return h[String(k).toLowerCase()]; },
+    removeHeader(k) { delete h[String(k).toLowerCase()]; }, writeHead(s) { this.statusCode = s; this.headersSent = true; return this; }, write() { return true; },
+    end() { this.headersSent = true; this.writableEnded = true; }, on() { return this; }, once() { return this; } };
+}
+const revalidating = new Map();          // RCACHE key → in-flight background refresh
+/** Re-run a cacheable GET route in the background (one at a time per key) so the next reader gets fresh data. */
+function revalidate(path) {
+  const url = new URL(path, "http://localhost"), key = url.pathname + url.search, ttl = rcacheTtl(url.pathname, url.searchParams);
+  if (!ttl || revalidating.has(key)) return revalidating.get(key) || null;
+  const req = { method: "GET", url: key, headers: { "accept-encoding": "gzip" }, socket: { remoteAddress: "127.0.0.1" } };
+  const res = shadowRes(req); res.rcKey = key; res.rcTtl = ttl;
+  const p = (dispatch(req, res, url) || Promise.resolve()).catch(() => {}).finally(() => revalidating.delete(key));
+  revalidating.set(key, p);
+  return p;
+}
+/* Cold-request ceiling: a GET /api request with nothing cached never waits more than COLD_CEILING_MS. If the route is
+   still waiting on upstream by then, the client gets a 503 "warming" answer (it retries shortly), and the route keeps
+   running so its result lands in the cache for the next request. */
+const COLD_CEILING_MS = Number(process.env.COLD_CEILING_MS) || 4000;
+const NO_CEILING = /^\/api\/(auth|admin|proxy-image|arcade\/zoom-img|nba-chat)\b/;
+function warming(res) {
+  sendBody(res, 503, "application/json; charset=utf-8", Buffer.from(JSON.stringify({ error: "Still loading the latest data. This section will fill in shortly.", warming: true })), null,
+    { "retry-after": "2", "x-cache": "WARMING" });
+}
+
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (req.method !== "GET" && req.method !== "HEAD" && !(req.method === "POST" && url.pathname.startsWith("/api/"))) { res.writeHead(405); return res.end(); }
@@ -1712,16 +1792,29 @@ export const server = createServer(async (req, res) => {
     const ttl = rcacheTtl(url.pathname, url.searchParams);
     if (ttl) {
       const key = url.pathname + url.search, hit = RCACHE.get(key);
-      if (hit && Date.now() - hit.at < hit.ttl) return sendBody(res, 200, "application/json; charset=utf-8", hit.body, hit.gz, { "x-cache": "HIT" });
+      if (hit) {
+        const fresh = Date.now() - hit.at < hit.ttl;
+        if (!fresh) revalidate(key);                         // stale-while-revalidate: answer now, refresh behind
+        return sendBody(res, 200, "application/json; charset=utf-8", hit.body, hit.gz, { "x-cache": fresh ? "HIT" : "STALE", age: String(Math.round((Date.now() - hit.at) / 1000)) });
+      }
+      // cold: share one in-flight run with any background refresh of the same key
+      if (revalidating.has(key)) {
+        const timer = setTimeout(() => warming(res), COLD_CEILING_MS);
+        await revalidating.get(key); clearTimeout(timer);
+        const got = RCACHE.get(key);
+        if (got) return sendBody(res, 200, "application/json; charset=utf-8", got.body, got.gz, { "x-cache": "MISS" });
+        if (res.headersSent) return;
+      }
       res.rcKey = key; res.rcTtl = ttl;
     }
   }
-  for (const [re, handler] of routes) {
-    const m = re.exec(url.pathname);
-    if (m) return Promise.resolve().then(() => handler(req, res, m, url.searchParams)).catch((e) => {
-      log("[route error]", url.pathname, e?.message || e);
-      if (!res.headersSent) json(res, 500, { error: "Something went wrong. Try again." }); else res.end();
-    });
+  const run = dispatch(req, res, url);
+  if (run) {
+    if (req.method === "GET" && url.pathname.startsWith("/api/") && !NO_CEILING.test(url.pathname)) {
+      const timer = setTimeout(() => { if (!res.headersSent) { log(`[ceiling] ${url.pathname}${url.search} still loading after ${COLD_CEILING_MS}ms; answered 503 warming`); warming(res); } }, COLD_CEILING_MS);
+      return run.finally(() => clearTimeout(timer));
+    }
+    return run;
   }
   if (url.pathname.startsWith("/api/")) return json(res, 404, { error: "Unknown endpoint" });
   // Live is the home hub. "/" → /live.html, unless the URL carries a deep link for the Trade Machine
@@ -1738,6 +1831,52 @@ export const server = createServer(async (req, res) => {
 // Warm everything the pages need on startup, in parallel, then keep it fresh in the background
 // (league rosters and standings every 30 min), so requests are answered from memory instead of
 // waiting on ESPN. This matters most right after a Render cold start.
+/* ---- Response-cache snapshot (service/api-snapshot.js): restored at boot, saved every 3 minutes and on shutdown ---- */
+let apiSnap = null;
+async function snapshotStore() {
+  if (apiSnap) return apiSnap;
+  const s = await acct().catch(() => null);
+  const { createApiSnapshot } = await import("./service/api-snapshot.js");
+  return (apiSnap = createApiSnapshot(s?.kind === "postgres" && s.pool ? { pool: s.pool } : { file: join(ROOT, "data", "api-cache.json.gz"), io: { readFile, writeFile } }));
+}
+export async function restoreApiCache() {
+  const t = Date.now();
+  try {
+    const snap = await snapshotStore(), rows = await snap.load();
+    let n = 0;
+    for (const e of rows) {
+      if (e.key === STARTS_KEY) { try { log(`[cache] restored the box-score crawl (${importStartsCache(JSON.parse(e.body.toString("utf8")))} games)`); } catch {} continue; }
+      if (!RCACHE.has(e.key)) { RCACHE.set(e.key, { at: e.at, ttl: e.ttl, body: e.body, gz: e.gz }); n++; }
+    }
+    log(`[cache] restored ${n} API responses from the ${snap.kind} snapshot in ${Date.now() - t}ms (served stale until refreshed)`);
+  } catch (e) { log(`[cache] snapshot restore skipped (${e.message})`); }
+}
+const STARTS_KEY = "internal:starts-crawl";        // not an API path: the starts/clutch crawl state (service/espn.js)
+let startsSaved = 0;
+export async function saveApiCache() {
+  const crawl = exportStartsCache(), crawlNew = crawl.games.length > startsSaved;
+  if (!RCACHE_DIRTY.size && !crawlNew) return 0;
+  const keys = [...RCACHE_DIRTY]; RCACHE_DIRTY.clear();
+  try {
+    const snap = await snapshotStore();
+    if (snap.kind === "file") await mkdir(join(ROOT, "data"), { recursive: true }).catch(() => {});
+    const extra = crawlNew ? [{ key: STARTS_KEY, at: Date.now(), ttl: 0, body: Buffer.from(JSON.stringify(crawl)), gz: null }] : [];
+    const n = await snap.save([...keys.map((key) => ({ key, ...RCACHE.get(key) })).filter((e) => e.body), ...extra]);
+    if (crawlNew) startsSaved = crawl.games.length;
+    return n;
+  } catch (e) { keys.forEach((k) => RCACHE_DIRTY.add(k)); log(`[cache] snapshot save failed (${e.message})`); return 0; }
+}
+/** The routes every page leans on; refreshed in the background right after boot (3 at a time: Render's 0.15 CPU). */
+export const PREWARM = ["/api/scoreboard", "/api/standings", "/api/standings-hub", "/api/injuries", "/api/news", "/api/players", "/api/2k27-ratings",
+  "/api/teams", "/api/league", "/api/transactions", "/api/award-leaders", "/api/trending-trades", "/api/featured-trade", "/api/front-offices", "/api/draft-prospects",
+  "/api/lineups", "/api/team-stats", "/api/coaches"];
+export async function prewarm(paths = PREWARM, { concurrency = 3 } = {}) {
+  const t = Date.now(); let i = 0, ok = 0;
+  await Promise.all(Array.from({ length: concurrency }, async () => { while (i < paths.length) { const p = paths[i++]; await (revalidate(p) || Promise.resolve()); if (RCACHE.get(p)?.at >= t) ok++; } }));
+  await buildHistoryBody();                              // NBA Wikipedia / History boards (not an /api path)
+  log(`[cache] prewarmed ${ok}/${paths.length} core API routes in ${Date.now() - t}ms`);
+}
+
 export function startPolling() {
   const stops = ["scoreboard", "injuries", "standings", "transactions", "teams", "players", "ratings", "teamstats", "sos", "lineups"].map((r) => store.watch(r, {}, () => {}));
   stops.push(store.watch("league", {}, (data) => {
@@ -1792,6 +1931,10 @@ export async function dailyRefresh() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // bind first (Render's health check sees the port right away), then start the background sync worker
-  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`); setImmediate(() => { startPolling(); seedPlayersDb(); setTimeout(() => { kickFeatured(); kickGridPreview(); }, 4000); });
+  // Boot never waits on data: listen first, restore the saved API responses, then refresh the core routes in the background.
+  server.listen(PORT, HOST, () => { log(`NBA data service on http://${HOST}:${PORT}  (UI: /  live: /live.html  api: /api/health)`);
+    setImmediate(async () => { await restoreApiCache(); startPolling(); setTimeout(() => prewarm().catch(() => {}), 1500).unref?.(); seedPlayersDb(); setTimeout(() => { kickFeatured(); kickGridPreview(); }, 4000); });
+    setInterval(() => saveApiCache().then((n) => n && log(`[cache] saved ${n} API responses to the snapshot`)), 3 * 60e3).unref?.();
+    for (const sig of ["SIGTERM", "SIGINT"]) process.once(sig, () => { saveApiCache().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref?.(); });
     const g = googleConfig(); log(g ? `[auth] Google sign-in on. Authorized redirect URI: ${g.redirect}` : "[auth] Google sign-in off (set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL)"); });
 }

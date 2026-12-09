@@ -33,11 +33,16 @@ function timeoutSignal(ms) {
   const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal;
 }
 
+// Once the service has answered in this tab, trust it for the session (no probe on every page switch). The probe is
+// the lite health check (no DB ping); a slow wake-up gets 4 s before the page falls back to browser-only mode.
 async function detectServer(base) {
   if (location.protocol === "file:") return false;
+  try { if (sessionStorage.getItem("htx:svc") === "1") return true; } catch {}
   try {
-    const res = await fetch(`${base}/api/health`, { signal: timeoutSignal(1500) });
-    return res.ok && (res.headers.get("content-type") || "").includes("json");
+    const res = await fetch(`${base}/api/health?lite=1`, { signal: timeoutSignal(4000) });
+    const ok = res.ok && (res.headers.get("content-type") || "").includes("json");
+    if (ok) try { sessionStorage.setItem("htx:svc", "1"); } catch {}
+    return ok;
   } catch { return false; }
 }
 

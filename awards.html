@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<script src="ui/fetch-cache.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>All-Star Ballots &amp; NBA Award Predictions · Hooptrax</title>
 <meta name="description" content="Live All-Star rosters, MVP and award ladders, All-NBA teams and the 65-game rule, built on ESPN stats." />
@@ -784,9 +785,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && da
 let retry = 0;
 async function load() {
   const names = [["players", {}], ["league", {}], ["standings", {}], ["players", { season: 2026 }], ["standings", { season: 2026 }], ["starts", {}], ["coaches", {}], ["news", {}], ["injuries", {}]];
-  const res = await Promise.allSettled(names.map(([n, p]) => client.get(n, p)));
+  // all ten inputs in parallel (the narrative used to wait for the other nine)
+  const [res, narr] = await Promise.all([Promise.allSettled(names.map(([n, p]) => client.get(n, p))),
+    fetch("/api/intel/narrative").then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
   const [players, league, standings, prevPlayers, prevStandings, starts, coaches, news, injuries] = res.map((r) => (r.status === "fulfilled" ? r.value.data : null));
-  const narrative = (await fetch("/api/intel/narrative").then((r) => (r.ok ? r.json() : null)).catch(() => null))?.data || null;
+  const narrative = narr?.data || null;
   // "Last updated": when the live stats / standings feeding the models were last fetched from ESPN
   const fetched = [0, 2].map((i) => res[i].status === "fulfilled" ? Date.parse(res[i].value.meta?.fetchedAt || "") : NaN).filter(Number.isFinite);
   dataAt = fetched.length ? Math.min(...fetched) : Date.now();

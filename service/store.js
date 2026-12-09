@@ -154,11 +154,16 @@ export function createStore({
     return e.inflight;
   }
 
-  /** Cached read. Fetches only when the cached copy has expired. Throws only if we have never had data. */
+  /**
+   * Cached read, stale-while-revalidate: an expired copy is returned at once and refreshed in the background (one
+   * shared in-flight fetch however many callers ask). Only a cold entry (never loaded) or `force` waits for upstream.
+   * Throws only if we have never had data.
+   */
   async function get(resource, params = {}, { force = false } = {}) {
     if (!POLICIES[resource]) throw new Error(`Unknown resource: ${resource}`);
     const e = entry(resource, params);
-    if (force || e.data === undefined || now() >= e.expiresAt) await refresh(e);
+    if (force || e.data === undefined) await refresh(e);
+    else if (now() >= e.expiresAt) refresh(e);
     if (e.data === undefined) throw e.error || new Error("No data");
     return { data: e.data, meta: meta(e) };
   }

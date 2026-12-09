@@ -1180,3 +1180,14 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - **Bundled snapshot = 2KRatings (Dec 9, 2026).** `ratings_2k27.json` now holds the 527-player 2KRatings sync captured during development. It covers all 30 team pages and includes OVR, ▲/▼, badges, position and attributes.
   - A fresh deploy with no cache serves the snapshot, labeled "Updated via 2KRatings" with its real sync time.
   - The hourly sync uses the snapshot as its carry-over base, so any team page that gets through replaces only that team's rows. The sync is accepted when at least one page is fresh and 20+ teams have rows, fresh or carried.
+
+## Round 46: Fast loads (timeouts, stale-while-revalidate, client cache)
+
+- **Upstream timeouts:** every backend fetch (ESPN, NBA.com, stats.nba.com, 2KRatings, RealGM, news feeds, image proxies) aborts after 3.5s (`UPSTREAM_TIMEOUT_MS`). 403/429 and timeouts fail at once without retries. Gemini and Google sign-in keep their own longer timeouts.
+- **2K ratings no longer block requests.** Routes read the cached or bundled ratings; the network sync runs only in the background (startup + hourly + `POST /api/2k27-ratings/refresh`, which now returns 202). After 4 failed team pages in a row the sync stops early.
+- **Server cache (stale-while-revalidate):** cacheable `/api/*` GETs and `/nba_history.json` are answered from memory at once; stale copies are served with an `age` header and refreshed in the background, one refresh per key.
+  - Cold requests wait at most 4s (`COLD_CEILING_MS`), then return 503 `{warming:true}` with `retry-after: 2` while the data finishes loading.
+  - Core endpoints are prewarmed after `listen()` without blocking boot.
+  - The cache is saved every 3 minutes and on shutdown to Postgres (`api_cache` table, created automatically) or `data/api-cache.json.gz`, and restored on boot, so a restart serves warm data right away.
+- **Client cache (`ui/fetch-cache.js`, loaded first on every page):** same-origin GETs to `/api/*` are kept in memory + localStorage with per-route freshness, so switching between Live, GM Lab, NBA Wikipedia and Arcade paints from cache and refreshes silently. Every request times out after 6s and falls back to the last copy or a clean error.
+- `/api/health?lite=1` is a no-DB probe used by the client's server detection.

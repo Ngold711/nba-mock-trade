@@ -29,7 +29,7 @@ export function parseRatingsFeed(json, { minPlayers = 1 } = {}) {
 }
 
 /** Fetch + parse a feed URL. Throws on any failure (the caller keeps the last good copy). */
-export async function fetchRatingsFeed(url, { fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {
+export async function fetchRatingsFeed(url, { fetchImpl = globalThis.fetch, timeoutMs = 3500 } = {}) {
   const r = await fetchImpl(url, { headers: { accept: "application/json", "user-agent": "Hooptrax/1.0 (ratings sync)" }, signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new Error(`ratings feed HTTP ${r.status}`);
   return parseRatingsFeed(await r.json(), { minPlayers: 10 });

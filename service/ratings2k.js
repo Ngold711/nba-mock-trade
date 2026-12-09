@@ -45,10 +45,12 @@ export function mergeFeeds(primary, secondary) {
  * One sync pass. Never throws: returns the freshest verified official dataset available.
  * env: { RATINGS_FEED_URL, RATINGS_FEED_URL_2 }; io: { readFile, writeFile, mkdir } (node:fs/promises); files: URLs.
  */
-export async function syncRatings({ env = {}, fetchImpl = globalThis.fetch, io, cacheFile, cacheDir, snapshotFile, league = null, log = () => {}, now = () => new Date() } = {}) {
-  const urls = [env.RATINGS_FEED_URL, env.RATINGS_FEED_URL_2].filter(Boolean);
-  status = { ...status, lastAttemptAt: now().toISOString() };
-  if (!urls.length && env.RATINGS_2KRATINGS !== "off") {
+// network: false reads only the last verified sync on disk (or the bundled snapshot), with no upstream request. Page
+// loads use that, so a slow or blocked ratings source never holds up a response; the network sync runs in the background.
+export async function syncRatings({ env = {}, fetchImpl = globalThis.fetch, io, cacheFile, cacheDir, snapshotFile, league = null, log = () => {}, now = () => new Date(), network = true } = {}) {
+  const urls = network ? [env.RATINGS_FEED_URL, env.RATINGS_FEED_URL_2].filter(Boolean) : [];
+  if (network) status = { ...status, lastAttemptAt: now().toISOString() };
+  if (network && !urls.length && env.RATINGS_2KRATINGS !== "off") {
     // default source: 2KRatings.com, parsed and gated by service/twokratings.js
     try {
       // last good 2KRatings rows: the disk cache, else the bundled 2KRatings snapshot (fresh deploys have no cache)
@@ -87,7 +89,8 @@ export async function syncRatings({ env = {}, fetchImpl = globalThis.fetch, io, 
   const last = await io?.readFile(cacheFile, "utf8").then(JSON.parse).catch(() => null);
   if (last?.players?.length) {
     const feed = parseRatingsFeed(last);
-    status = { ...status, syncedAt: last.syncedAt || last.fetchedAt || null, source: feed.source || "official feed", live: !!urls.length, players: feed.players.length };
+    const fromLive = !!urls.length || !!env.RATINGS_FEED_URL || last.source === SOURCE_2K;    // a past live sync, read back from disk
+    status = { ...status, syncedAt: last.syncedAt || last.fetchedAt || null, source: feed.source || "official feed", live: fromLive, players: feed.players.length };
     return { ...feed, live: status.live, syncedAt: status.syncedAt };
   }
   // bundled official snapshot

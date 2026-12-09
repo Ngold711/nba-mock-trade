@@ -71,7 +71,7 @@ export function gate({ teamsParsed, teamsCovered = teamsParsed, all }) {
 }
 
 async function getPage(url, fetchImpl) {
-  const r = await fetchImpl(url, { headers: { "user-agent": UA, accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(20000) });
+  const r = await fetchImpl(url, { headers: { "user-agent": UA, accept: "text/html" }, redirect: "follow", signal: AbortSignal.timeout(3500) });
   const html = await r.text().catch(() => "");
   if (isChallenge(r.status, html)) throw new Error(`blocked (HTTP ${r.status}${/Just a moment/i.test(html) ? ", Cloudflare challenge" : ""})`);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -86,11 +86,15 @@ export async function fetch2KRatings({ league, previous = null, fetchImpl = glob
   const teams = Object.entries(league?.teams || {}).filter(([, t]) => t.displayName).map(([abbr, t]) => ({ abbr, name: t.displayName }));
   if (teams.length < 20) throw new Error("ESPN team list unavailable; can't build 2KRatings team URLs");
   const results = new Array(teams.length).fill(null), failed = [];
-  let i = 0;
+  let i = 0, tried = 0, ok = 0;
   const worker = async () => {
     while (i < teams.length) {
       const k = i++, t = teams[k];
-      try { const rows = parseTeamPage(await getPage(`${BASE}/teams/${teamSlug(t.name, t.abbr)}`, fetchImpl)); if (rows.length >= 8) results[k] = rows; else failed.push(`${t.abbr}: ${rows.length} rows`); }
+      // circuit breaker: if the first 4 pages all failed (blocked, 429, timed out), the host is not answering us;
+      // skip the rest instead of spending 30 × 3.5 s on it. Those teams keep their last verified rows.
+      if (tried >= 4 && !ok) { failed.push(`${t.abbr}: skipped (2KRatings unreachable)`); continue; }
+      tried++;
+      try { const rows = parseTeamPage(await getPage(`${BASE}/teams/${teamSlug(t.name, t.abbr)}`, fetchImpl)); if (rows.length >= 8) { results[k] = rows; ok++; } else failed.push(`${t.abbr}: ${rows.length} rows`); }
       catch (e) { failed.push(`${t.abbr}: ${e.message}`); }
       if (pauseMs) await new Promise((r) => setTimeout(r, pauseMs));
     }

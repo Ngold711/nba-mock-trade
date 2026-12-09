@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<script src="ui/fetch-cache.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Live Scores &amp; LiveWire · Hooptrax</title>
 <meta name="description" content="Live NBA scores, box scores, standings, injuries and the LiveWire transaction tape, refreshed from ESPN." />
@@ -591,8 +592,10 @@ function watches(d) {
 let thread = { id: null, items: [], me: undefined, timer: 0, err: "" };
 async function loadThread(id) {
   if (thread.id !== id) thread = { id, items: [], me: thread.me, timer: 0, err: "" };
-  if (thread.me === undefined) thread.me = (await fetch("/api/auth/me").then((r) => r.json()).catch(() => null))?.data?.user || null;
-  const j = await fetch(`/api/comments?target=game:${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null);
+  // who's signed in + the thread itself, in parallel
+  const [me, j] = await Promise.all([thread.me === undefined ? fetch("/api/auth/me").then((r) => r.json()).catch(() => null) : null,
+    fetch(`/api/comments?target=game:${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null)]);
+  if (thread.me === undefined) thread.me = me?.data?.user || null;
   if (j?.data) thread.items = j.data.comments;
   const el = document.getElementById("gthread"); if (el) el.outerHTML = threadView();
 }
