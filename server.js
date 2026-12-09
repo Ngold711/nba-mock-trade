@@ -1393,7 +1393,11 @@ const okDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) && d <= easte
 const gridCache = new Map();
 async function gridFor(seed) {
   if (gridCache.has(seed)) return gridCache.get(seed);
-  const F = await loadFacts(); const g = makeGrid(F.players, seed);
+  const F = await loadFacts();
+  let g = null;
+  for (let k = 0; !g && k < 6; k++) { try { g = makeGrid(F.players, k ? `${seed}#${k}` : seed); } catch {} }   // every cell has ≥ MIN_ANSWERS valid players
+  if (!g) throw new Error(`no valid grid for seed ${seed}`);
+  g = { ...g, seed: String(seed) };
   gridCache.set(seed, g); if (gridCache.size > 300) gridCache.delete(gridCache.keys().next().value);
   return g;
 }
@@ -1401,7 +1405,7 @@ async function gridFor(seed) {
  *  tag = that answer's real share of community picks; a cell nobody has picked shows "1/N" (one of N valid answers). */
 let gridPreviewMemo = { at: 0, body: null, p: null };
 async function buildGridPreview() {
-  const F = await loadFacts(), accounts = await acct();
+  const F = await loadFacts(), accounts = await acct().catch(() => OFFLINE_ARCADE);
   const date = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), seed = dailySeed(date);
   const g = await gridFor(seed), counts = await accounts.pickCounts(seed).catch(() => ({}));
   const pctTxt = (x) => `${x < 10 ? x.toFixed(1).replace(/\.0$/, "") : Math.round(x)}%`;
@@ -1444,31 +1448,47 @@ async function readZoom(t) {
   try { return JSON.parse(Buffer.from(b, "base64url").toString()); } catch { return null; }
 }
 const zoomImgs = new Map();
+const zoomBad = new Map();                                             // player id → time a photo check failed (skip for 6 h)
+const zoomInflight = new Map();
 async function zoomImage(p) {
   if (zoomImgs.has(p.id)) return zoomImgs.get(p.id);
-  let espn = p.espn;
-  if (!espn && p.act) {                                                 // active players: ESPN id from the live roster
-    const lg = (await store.get("league").catch(() => null))?.data, F = await loadFacts();
-    espn = lg?.players?.find((x) => F.fold(x.name) === F.fold(p.n))?.id || null;
-  }
-  const urls = [`https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`, ...(espn ? [`https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`] : [])];
-  for (const u of urls) {
-    try {
+  if (Date.now() - (zoomBad.get(p.id) || 0) < 6 * 3600e3) return null;
+  if (zoomInflight.has(p.id)) return zoomInflight.get(p.id);
+  const job = (async () => {
+    let espn = p.espn;
+    if (!espn && p.act) {                                               // active players: ESPN id from the live roster, if it's already loaded (never wait on it)
+      const lg = (await Promise.race([store.get("league").catch(() => null), new Promise((r) => setTimeout(r, 300, null))]))?.data, F = await loadFacts();
+      espn = lg?.players?.find((x) => F.fold(x.name) === F.fold(p.n))?.id || null;
+    }
+    const urls = [...(p.nba ? [`https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`] : []), ...(espn ? [`https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`] : [])];
+    const one = async (u) => {
       const r = await fetch(u, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
       const type = r.headers.get("content-type") || "";
-      if (!r.ok || !/^image\//.test(type)) continue;
+      if (!r.ok || !/^image\//.test(type)) throw new Error(`HTTP ${r.status}`);
       const body = Buffer.from(await r.arrayBuffer());
-      if (body.length < 2000) continue;                                 // placeholder / blank
-      const hit = { type, body }; zoomImgs.set(p.id, hit);
-      if (zoomImgs.size > 120) zoomImgs.delete(zoomImgs.keys().next().value);
-      return hit;
-    } catch {}
-  }
-  return null;
+      if (body.length < 2000) throw new Error("placeholder");            // blank silhouette
+      return { type, body, src: u };
+    };
+    // both sources at once; prefer NBA.com (the crop points are tuned to its 1040x760 framing) when both answer
+    const got = await Promise.allSettled(urls.map(one));
+    const hit = got.find((g) => g.status === "fulfilled")?.value || null;
+    if (!hit) { zoomBad.set(p.id, Date.now()); return null; }
+    zoomImgs.set(p.id, hit); if (zoomImgs.size > 120) zoomImgs.delete(zoomImgs.keys().next().value);
+    return hit;
+  })().finally(() => zoomInflight.delete(p.id));
+  zoomInflight.set(p.id, job);
+  return job;
 }
+const OFFLINE_ARCADE = Object.freeze({
+  offline: true,
+  pickCounts: async () => ({}), recordPick: async () => ({ count: 1, total: 1 }),
+  arcadeFor: async () => [], addArcade: async () => {}, leaderboard: async () => [],
+});
 async function arcadeRoute(req, res, m, q) {
   noStore(res);
-  const what = m[1], F = await loadFacts(), store = await acct(), user = await currentUser(req).catch(() => null);
+  // The games run on the bundled player_facts.json; the database only adds pick percentages, history and leaderboards.
+  // If it can't be reached, play on without those instead of failing the whole game.
+  const what = m[1], F = await loadFacts(), store = await acct().catch(() => OFFLINE_ARCADE), user = store === OFFLINE_ARCADE ? null : await currentUser(req).catch(() => null);
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   if (req.method === "POST" && !arcadeLimiter.hit(user?.id || ip)) return json(res, 429, { error: "Slow down a little and try again" });
   const body = req.method === "POST" ? await readJson(req, res, 16 * 1024) : null; if (req.method === "POST" && !body) return;
@@ -1528,12 +1548,19 @@ async function arcadeRoute(req, res, m, q) {
       const exclude = new Set(String(q.get("exclude") || "").split(",").filter(Boolean));
       if (user && mode !== "daily") for (const h of await store.arcadeFor(user.id, "zoom")) if (h.result?.player) exclude.add(h.result.player);
       const date = okDate(q.get("date"));
+      const skipped = new Set();                                        // ?skip=<token>: that photo failed in the browser; pick another (daily too)
+      for (const t of String(q.get("skip") || "").split(",").filter(Boolean).slice(0, 10)) { const z = await readZoom(t); if (z?.i) { skipped.add(z.i); zoomBad.set(z.i, Date.now()); } }
       const { rng } = await import("./service/grid.js");
       const r = rng(mode === "daily" ? `zoom:${pool}:${date}` : `${Math.random()}`);
-      let left = mode === "daily" ? list : list.filter((p) => !exclude.has(p.id));
-      const recycled = !left.length; if (recycled) left = list;
+      let left = (mode === "daily" ? list : list.filter((p) => !exclude.has(p.id))).filter((p) => !skipped.has(p.id));
+      const recycled = !left.length; if (recycled) left = list.filter((p) => !skipped.has(p.id));
+      // only players whose photo actually loads: draw in the same seeded order, check 3 at a time, keep the first that works
+      const order = []; for (let i = 0; i < 12 && left.length; i++) order.push(left[Math.floor(r() * left.length)]);
       let p = null;
-      for (let tries = 0; tries < 8 && !p; tries++) { const c = left[Math.floor(r() * left.length)]; if (await zoomImage(c)) p = c; }   // only players whose photo loads
+      for (let i = 0; i < order.length && !p; i += 3) {
+        const batch = order.slice(i, i + 3), ok = await Promise.all(batch.map((c) => zoomImage(c).catch(() => null)));
+        p = batch.find((c, k) => ok[k]) || null;
+      }
       if (!p) return json(res, 503, { error: "Player photos are unavailable right now" });
       const feature = ZOOM_FEATURES[Math.floor(r() * ZOOM_FEATURES.length)];
       const token = await signZoom({ i: p.id, f: feature.k, d: mode === "daily" ? date : null, n: Math.random().toString(36).slice(2, 8) });

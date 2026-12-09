@@ -77,16 +77,22 @@ function reveal() {                                       // full headshot after
   const img = $("#zimg"), F = $("#frame").clientWidth;
   img.style.width = `${F}px`; img.style.transform = `translate(0px, ${(F - F * 760 / 1040) / 2}px)`; $("#zlabel").textContent = "";
 }
-async function load() {
+async function load(skip = []) {                          // skip: tokens whose photo failed in this browser
   over = false; attempt = 1; misses = [];
   $("#zres").innerHTML = ""; $("#misses").innerHTML = ""; $("#zsearch").hidden = false;
-  if (mode === "daily") { const done = LS.get(dayKey(), null); if (done) return showDone(done); }
-  const qs = new URLSearchParams({ mode, pool: deep ? "deep" : "core", ...(mode !== "daily" ? { exclude: seen.get(`zoom-${deep ? "deep" : "core"}`).slice(-1500).join(",") } : {}) });
+  if (mode === "daily" && !skip.length) { const done = LS.get(dayKey(), null); if (done) return showDone(done); }
+  const qs = new URLSearchParams({ mode, pool: deep ? "deep" : "core", ...(mode !== "daily" ? { exclude: seen.get(`zoom-${deep ? "deep" : "core"}`).slice(-1500).join(",") } : {}), ...(skip.length ? { skip: skip.join(",") } : {}) });
   P = (await fetch(`/api/arcade/zoom?${qs}`).then((r) => r.json()).catch(() => null))?.data;
-  if (!P) { $("#frame").innerHTML = `<div class="empty">Couldn't load a puzzle right now.</div>`; return; }
-  const img = $("#zimg"); img.classList.remove("on"); img.src = `/api/arcade/zoom-img?t=${encodeURIComponent(P.token)}`;
-  img.onload = () => { img.classList.add("on"); frame(P.steps[0]); };
-  img.onerror = () => { $("#zres").innerHTML = `<div class="empty">That photo didn't load. <button class="link" type="button" id="skip">Next player</button></div>`; };
+  if (!P) { $("#zres").innerHTML = `<div class="empty">Couldn't load a puzzle right now. <button class="link" type="button" id="skip">Try again</button></div>`; return; }
+  const token = P.token, img = $("#zimg"); img.classList.remove("on");
+  img.onload = () => { if (P?.token !== token) return; img.classList.add("on"); frame(P.steps[0]); };
+  // A photo that 404s or won't decode: quietly move to another player (within ~200 ms), never a blank frame.
+  img.onerror = () => {
+    if (P?.token !== token) return;
+    if (skip.length >= 5) { $("#zres").innerHTML = `<div class="empty">Player photos aren't loading right now. <button class="link" type="button" id="skip">Try again</button></div>`; return; }
+    setTimeout(() => load([...skip, token]), 150);
+  };
+  img.src = `/api/arcade/zoom-img?t=${encodeURIComponent(token)}`;
   paint(); ps.focus();
 }
 function paint() {
