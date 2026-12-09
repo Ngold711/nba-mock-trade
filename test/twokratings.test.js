@@ -39,6 +39,8 @@ test("2KRatings slugs and gates", () => {
   assert.equal(teamSlug("LA Clippers", "LAC"), "los-angeles-clippers");
   const mk = (n, top = 97) => Array.from({ length: n }, (_, i) => ({ name: `p${i}`, ovr: Math.max(60, top - Math.floor(i / 10)) }));
   assert.match(gate({ teamsParsed: 12, all: mk(400) }), /need 20/);
+  assert.match(gate({ teamsParsed: 0, teamsCovered: 30, all: mk(400) }), /no team page/);
+  assert.equal(gate({ teamsParsed: 3, teamsCovered: 30, all: mk(400) }), "");     // a few fresh pages + carried rows
   assert.match(gate({ teamsParsed: 30, all: mk(100) }), /need 300/);
   assert.match(gate({ teamsParsed: 30, all: mk(400, 80) }), /implausible/);
   assert.equal(gate({ teamsParsed: 30, all: mk(400) }), "");

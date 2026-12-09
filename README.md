@@ -1179,4 +1179,4 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   - Historical franchises keep their own abbreviations, e.g. PHW = Philadelphia Warriors, SFW, MNL, CHP, KCK, NJN, WSB.
 - **Bundled snapshot = 2KRatings (Dec 9, 2026).** `ratings_2k27.json` now holds the 527-player 2KRatings sync captured during development. It covers all 30 team pages and includes OVR, ▲/▼, badges, position and attributes.
   - A fresh deploy with no cache serves the snapshot, labeled "Updated via 2KRatings" with its real sync time.
-  - The hourly sync uses the snapshot as its carry-over base, so any team page that gets through replaces only that team's rows.
+  - The hourly sync uses the snapshot as its carry-over base, so any team page that gets through replaces only that team's rows. The sync is accepted when at least one page is fresh and 20+ teams have rows, fresh or carried.

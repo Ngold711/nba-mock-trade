@@ -60,8 +60,10 @@ export function parseTeamPage(html) {
 }
 
 /** Sanity gates for a whole sync. Returns an error string, or "" when the data is safe to publish. */
-export function gate({ teamsParsed, all }) {
-  if (teamsParsed < 20) return `only ${teamsParsed} of 30 team pages parsed (need 20+)`;
+// teamsCovered counts teams with rows (fresh, or the last verified 2KRatings rows); at least one page must be fresh.
+export function gate({ teamsParsed, teamsCovered = teamsParsed, all }) {
+  if (teamsParsed < 1) return "no team page could be read";
+  if (teamsCovered < 20) return `only ${teamsCovered} of 30 teams have 2KRatings rows (need 20+)`;
   if (all.length < 300) return `only ${all.length} players parsed (need 300+); the page layout may have changed`;
   const best = Math.max(...all.map((p) => p.ovr));
   if (best < 90 || best > 99) return `top rating parsed as ${best}; implausible for NBA 2K`;
@@ -102,7 +104,8 @@ export async function fetch2KRatings({ league, previous = null, fetchImpl = glob
     for (const r of rows) { const key = nameKey(r.name); if (!seen.has(key)) { seen.add(key); all.push(r); } }
   });
   const teamsParsed = results.filter(Boolean).length;
-  const bad = gate({ teamsParsed, all });
+  const teamsCovered = teams.filter((t, k) => results[k] || prevByTeam.get(t.abbr)?.length).length;
+  const bad = gate({ teamsParsed, teamsCovered, all });
   if (bad) throw new Error(`2KRatings data rejected: ${bad}${failed.length ? ` (first failure: ${failed[0]})` : ""}`);
   all.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
   return { feed: { source: SOURCE, asOf: new Date(now).toISOString().slice(0, 10), official: true, players: all }, pages: teamsParsed, failed };
