@@ -64,11 +64,39 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 const dayKey = () => `zoom:daily:${deep ? "deep" : "core"}:${today()}`;
 
 /** Place the photo so the feature sits in the middle at zoom z (z = magnification of the face box; the face box is 40% of the photo's width). */
+// Where the face sits in this photo. NBA.com and ESPN frame headshots differently (ESPN's head is smaller and lower), so the
+// fixed feature points are mapped onto the head found in the image itself: the transparent background is measured on a
+// small canvas, the head runs from the first opaque row down to the narrow neck under the chin.
+const FEAT = { hair: [0, 0.18], eyes: [0, 0.44], nose: [0.04, 0.58], jaw: [0, 0.8], cheek: [-0.42, 0.52] };   // [x in head half-widths, y in head heights]
+let focal = null;
+function findHead(img) {
+  try {
+    const w = 120, h = Math.round(w * img.naturalHeight / img.naturalWidth), c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data;
+    const span = []; let opaque = 0;
+    for (let y = 0; y < h; y++) { let a = -1, b = -1; for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 40) { opaque++; if (a < 0) a = i; b = i; } span.push(a < 0 ? null : [a, b]); }
+    if (opaque > 0.92 * w * h) return null;                     // no transparency to measure: keep the default points
+    const top = span.findIndex(Boolean); if (top < 0) return null;
+    let widest = 0, wy = top, chin = -1;
+    for (let y = top; y < h; y++) { const s = span[y]; if (!s) continue; const sw = s[1] - s[0];
+      if (y < top + h * 0.45 && sw > widest) { widest = sw; wy = y; }
+      if (y > wy && sw < widest * 0.84 && y > top + h * 0.22) { chin = y; break; } }
+    if (chin < 0 || widest < w * 0.12) return null;
+    const rows = span.slice(top, chin).filter(Boolean), cx = rows.reduce((t, s) => t + (s[0] + s[1]) / 2, 0) / rows.length;
+    return { cx: cx / w, top: top / h, hh: (chin - top) / h, hw: widest / 2 / w };
+  } catch { return null; }                                     // canvas unavailable: default points
+}
+function focalFor(f) {
+  const fe = FEAT[f.k]; if (!focal || !fe) return { x: f.x, y: f.y };
+  return { x: focal.cx + fe[0] * focal.hw, y: focal.top + fe[1] * focal.hh };
+}
 function frame(z) {
-  const img = $("#zimg"), F = $("#frame").clientWidth, W = F / 0.4, H = W * (760 / 1040);
-  const fx = P.feature.x, fy = P.feature.y;
+  const img = $("#zimg"), F = $("#frame").clientWidth, ar = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 760 / 1040;
+  // scale so the head fills the frame the same way on any source (NBA.com's head ≈ 0.4 of the photo width)
+  const headW = focal ? Math.max(0.2, Math.min(0.5, focal.hw * 2)) : 0.4, W = F / headW, H = W * ar;
+  const { x: fx, y: fy } = focalFor(P.feature);
   let left = F / 2 - fx * W * z, top = F / 2 - fy * H * z;
-  const maxBottom = 0.6 * H * z;                         // never show below the chin line (jersey)
+  const maxBottom = (focal ? Math.min(0.92, focal.top + focal.hh * 1.05) : 0.6) * H * z;   // never show below the chin line (jersey)
   top = Math.max(top, F - maxBottom); top = Math.min(top, 0);
   img.style.width = `${W * z}px`; img.style.transform = `translate(${left}px, ${top}px)`;
   $("#zlabel").textContent = over ? "" : `${z.toFixed(1)}x`;
@@ -84,11 +112,13 @@ async function load(skip = []) {                          // skip: tokens whose 
   const qs = new URLSearchParams({ mode, pool: deep ? "deep" : "core", ...(mode !== "daily" ? { exclude: seen.get(`zoom-${deep ? "deep" : "core"}`).slice(-1500).join(",") } : {}), ...(skip.length ? { skip: skip.join(",") } : {}) });
   P = (await fetch(`/api/arcade/zoom?${qs}`).then((r) => r.json()).catch(() => null))?.data;
   if (!P) { $("#zres").innerHTML = `<div class="empty">Couldn't load a puzzle right now. <button class="link" type="button" id="skip">Try again</button></div>`; return; }
-  const token = P.token, img = $("#zimg"); img.classList.remove("on");
-  img.onload = () => { if (P?.token !== token) return; img.classList.add("on"); frame(P.steps[0]); };
+  const token = P.token, img = $("#zimg"); img.classList.remove("on"); focal = null;
+  let settled = false;
+  img.onload = () => { if (P?.token !== token || settled) return; settled = true; focal = findHead(img); frame(P.steps[0]); img.classList.add("on"); };
   // A photo that 404s or won't decode: quietly move to another player (within ~200 ms), never a blank frame.
+  setTimeout(() => { if (P?.token === token && !settled) img.onerror(); }, 5000);   // a photo still loading after 5 s counts as failed
   img.onerror = () => {
-    if (P?.token !== token) return;
+    if (P?.token !== token || settled) return; settled = true;
     if (skip.length >= 5) { $("#zres").innerHTML = `<div class="empty">Player photos aren't loading right now. <button class="link" type="button" id="skip">Try again</button></div>`; return; }
     setTimeout(() => load([...skip, token]), 150);
   };

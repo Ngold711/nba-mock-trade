@@ -1448,6 +1448,10 @@ async function readZoom(t) {
   try { return JSON.parse(Buffer.from(b, "base64url").toString()); } catch { return null; }
 }
 const zoomImgs = new Map();
+// photo hosts that keep timing out or refusing (e.g. NBA.com's CDN from some cloud hosts) are skipped for 10 minutes
+const zoomHosts = { nba: { fails: 0, at: 0 }, espn: { fails: 0, at: 0 } };
+const zoomHostFail = (h) => { const x = zoomHosts[h]; x.fails++; x.at = Date.now(); if (x.fails === 3) log(`[zoom] ${h} photos unreachable; skipping that source for 10 min`); };
+const zoomHostOk = (h) => zoomHosts[h].fails < 3 || Date.now() - zoomHosts[h].at > 10 * 60e3;
 const zoomBad = new Map();                                             // player id → time a photo check failed (skip for 6 h)
 const zoomInflight = new Map();
 async function zoomImage(p) {
@@ -1460,19 +1464,30 @@ async function zoomImage(p) {
       const lg = (await Promise.race([store.get("league").catch(() => null), new Promise((r) => setTimeout(r, 300, null))]))?.data, F = await loadFacts();
       espn = lg?.players?.find((x) => F.fold(x.name) === F.fold(p.n))?.id || null;
     }
-    const urls = [...(p.nba ? [`https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`] : []), ...(espn ? [`https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`] : [])];
-    const one = async (u) => {
-      const r = await fetch(u, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
-      const type = r.headers.get("content-type") || "";
-      if (!r.ok || !/^image\//.test(type)) throw new Error(`HTTP ${r.status}`);
-      const body = Buffer.from(await r.arrayBuffer());
-      if (body.length < 2000) throw new Error("placeholder");            // blank silhouette
-      return { type, body, src: u };
+    const urls = [...(p.nba && zoomHostOk("nba") ? [["nba", `https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`]] : []),
+      ...(espn && zoomHostOk("espn") ? [["espn", `https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`]] : [])];
+    if (!urls.length) return null;                                     // no reachable source right now (not the player's fault)
+    let hostTrouble = false;
+    const one = async ([host, u]) => {
+      try {
+        const r = await fetch(u, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+        const type = r.headers.get("content-type") || "";
+        if (!r.ok || !/^image\//.test(type)) { if (r.status !== 404) zoomHostFail(host); throw new Error(`HTTP ${r.status}`); }
+        const body = Buffer.from(await r.arrayBuffer());
+        zoomHosts[host] = { fails: 0, at: 0 };
+        if (body.length < 2000) throw new Error("placeholder");          // blank silhouette
+        return { type, body, src: host };
+      } catch (e) { if (e.name === "TimeoutError" || e.name === "AbortError" || /fetch failed/.test(e.message)) { hostTrouble = true; zoomHostFail(host); } throw e; }
     };
-    // both sources at once; prefer NBA.com (the crop points are tuned to its 1040x760 framing) when both answer
-    const got = await Promise.allSettled(urls.map(one));
-    const hit = got.find((g) => g.status === "fulfilled")?.value || null;
-    if (!hit) { zoomBad.set(p.id, Date.now()); return null; }
+    // Both sources at once. Take the first photo that arrives; if ESPN wins, give NBA.com 250 ms more (its framing is tighter).
+    // A source that hangs (NBA.com from some cloud hosts) never holds the game up.
+    const jobs = urls.map((u) => one(u));
+    let hit = await Promise.any(jobs).catch(() => null);
+    if (hit && hit.src !== "nba" && urls.length > 1) {
+      const nba = await Promise.race([jobs[0].catch(() => null), new Promise((r) => setTimeout(r, 250, null))]);
+      if (nba) hit = nba;
+    }
+    if (!hit) { if (!hostTrouble) zoomBad.set(p.id, Date.now()); return null; }   // only a real 404/blank marks the player
     zoomImgs.set(p.id, hit); if (zoomImgs.size > 120) zoomImgs.delete(zoomImgs.keys().next().value);
     return hit;
   })().finally(() => zoomInflight.delete(p.id));
@@ -1556,6 +1571,8 @@ async function arcadeRoute(req, res, m, q) {
       const r = rng(mode === "daily" ? `zoom:${pool}:${date}` : `${Math.random()}`);
       let left = (mode === "daily" ? list : list.filter((p) => !exclude.has(p.id))).filter((p) => !skipped.has(p.id));
       const recycled = !left.length; if (recycled) left = list.filter((p) => !skipped.has(p.id));
+      // NBA.com photos unreachable from this host: only draw players ESPN has a photo for (ESPN id bundled, or an active roster player)
+      if (!zoomHostOk("nba")) { const viaEspn = left.filter((p) => p.espn || p.act); if (viaEspn.length) left = viaEspn; }
       // only players whose photo actually loads: draw in the same seeded order, check 3 at a time, keep the first that works
       const order = []; for (let i = 0; i < 12 && left.length; i++) order.push(left[Math.floor(r() * left.length)]);
       let p = null;
@@ -1563,7 +1580,7 @@ async function arcadeRoute(req, res, m, q) {
         const batch = order.slice(i, i + 3), ok = await Promise.all(batch.map((c) => zoomImage(c).catch(() => null)));
         p = batch.find((c, k) => ok[k]) || null;
       }
-      if (!p) return json(res, 503, { error: "Player photos are unavailable right now" });
+      if (!p) { log(`[zoom] no photo found for ${order.length} candidates (${pool}/${mode})`); return json(res, 503, { error: "Player photos are unavailable right now" }); }
       const feature = ZOOM_FEATURES[Math.floor(r() * ZOOM_FEATURES.length)];
       const token = await signZoom({ i: p.id, f: feature.k, d: mode === "daily" ? date : null, n: Math.random().toString(36).slice(2, 8) });
       return json(res, 200, { data: { token, mode, pool, date: mode === "daily" ? date : null, feature: { k: feature.k, label: feature.label, x: feature.x, y: feature.y }, steps: ZOOM_STEPS, points: ZOOM_POINTS, poolSize: list.length, recycled } });
@@ -1573,7 +1590,7 @@ async function arcadeRoute(req, res, m, q) {
       if (!p) { res.writeHead(404); return res.end(); }
       const hit = await zoomImage(p);
       if (!hit) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { "content-type": hit.type, "cache-control": "private, max-age=3600" }); return res.end(hit.body);
+      res.writeHead(200, { "content-type": hit.type, "cache-control": "private, max-age=3600", "x-photo-source": hit.src || "" }); return res.end(hit.body);
     }
     case "zoom-guess": {
       const { t, playerId, attempt } = body || {};
