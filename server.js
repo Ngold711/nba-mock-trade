@@ -1599,7 +1599,9 @@ const routes = [
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
   [/^\/api\/health$/, async (req, res, m, q) => {
-    if (q.get("lite") === "1") return json(res, 200, { ok: true });     // the browser client's "is the service here?" probe: no DB round trip
+    // Default: zero-DB, zero-upstream liveness probe for uptime monitors (keeps the free instance awake) and the browser client.
+    // ?full=1 adds the database ping and cache stats for debugging.
+    if (q.get("full") !== "1") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return res.end('{"ok":true}'); }
     const t0 = Date.now(); let db = "none";
     try { const a = await acct(); if (a.pool) { await a.pool.query("select 1"); db = "ok"; } else db = a.kind || "json"; } catch (e) { db = `error: ${e.message}`; }
     return json(res, 200, { ok: true, uptime: process.uptime(), db, dbMs: Date.now() - t0, responseCache: RCACHE.size, cache: store.status() });
@@ -1787,6 +1789,11 @@ function warming(res) {
 
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
+  // Uptime-monitor fast path (GET or HEAD): answered before any cache, ceiling or route work; no DB, no upstream.
+  if (url.pathname === "/api/health" && url.searchParams.get("full") !== "1" && (req.method === "GET" || req.method === "HEAD")) {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "content-length": "11" });
+    return res.end(req.method === "HEAD" ? undefined : '{"ok":true}');
+  }
   if (req.method !== "GET" && req.method !== "HEAD" && !(req.method === "POST" && url.pathname.startsWith("/api/"))) { res.writeHead(405); return res.end(); }
   if (req.method === "GET" && url.pathname.startsWith("/api/")) {
     const ttl = rcacheTtl(url.pathname, url.searchParams);

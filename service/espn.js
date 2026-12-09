@@ -67,6 +67,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Hard ceiling for every upstream data request (ESPN, NBA.com, 2KRatings, RSS feeds). A hung or rate-limiting
  *  upstream fails fast and the caller falls back to cached data; nothing waits 10–30 s on a dead socket. */
 export const UPSTREAM_TIMEOUT_MS = 3500;
+// Resources that only ever load in the background (stale-while-revalidate refresh, prewarm) and are too big for 3.5 s on a
+// slow instance. Users never wait on these: cached copies are served instantly and cold requests still hit the 4 s ceiling.
+export const BACKGROUND_TIMEOUT_MS = { players: 15000 };
 
 /** GET JSON with a 3.5 s timeout. One quick retry on connection errors / 5xx only: timeouts, 403 and 429 fail fast
  *  (a host that is hanging or rate-limiting us will not answer better 500 ms later). */
@@ -329,6 +332,6 @@ const CUSTOM = { transactions: loadTransactions, teamstats: loadTeamStats, sos: 
 export async function load(resource, params = {}, opts = {}) {
   if (CUSTOM[resource]) return CUSTOM[resource](params, opts);
   const url = ENDPOINTS[resource](params);
-  const raw = await fetchJson(url, opts);
+  const raw = await fetchJson(url, { ...opts, timeoutMs: opts.timeoutMs ?? BACKGROUND_TIMEOUT_MS[resource] ?? UPSTREAM_TIMEOUT_MS });
   return NORMALIZERS[resource](raw);
 }

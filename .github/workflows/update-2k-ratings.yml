@@ -1,0 +1,43 @@
+name: Update bundled 2K27 ratings
+
+# Render's servers are blocked by 2KRatings' Cloudflare check, so the snapshot the app serves (ratings_2k27.json) is
+# refreshed here once a day instead. The script only rewrites the file when a rating actually changed; a commit then
+# redeploys the app with the new ratings. If 2KRatings refuses GitHub's runners too, the run logs a warning and changes nothing.
+
+on:
+  schedule:
+    - cron: "37 10 * * *"   # daily, 10:37 UTC (early morning US time, after 2KRatings' overnight updates)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-2k-ratings
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch 2KRatings and update the snapshot if ratings changed
+        run: node --no-warnings scripts/update-2k-ratings.mjs
+
+      - name: Commit the new snapshot
+        run: |
+          if git diff --quiet -- ratings_2k27.json; then
+            echo "Ratings unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ratings_2k27.json
+          git commit -m "Update bundled 2K27 ratings from 2KRatings ($(date -u +%Y-%m-%d))"
+          git push

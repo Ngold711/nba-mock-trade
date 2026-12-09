@@ -108,6 +108,8 @@ test("hub pages inline first-paint data; health pings the store", async () => {
     const m = /<script id="boot-data" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
     assert.ok(m, page); assert.ok(key in JSON.parse(m[1]), `${page} carries ${key}`);
   }
-  const h = await getJson("/api/health");
+  const lite = await getJson("/api/health");
+  assert.equal(lite.status, 200); assert.deepEqual(lite.body, { ok: true });            // zero-DB uptime probe
+  const h = await getJson("/api/health?full=1");
   assert.equal(h.status, 200); assert.ok(h.body.db); assert.ok(typeof h.body.dbMs === "number");
 });
