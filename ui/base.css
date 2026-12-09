@@ -1203,13 +1203,12 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: 0; }
 .mt-cell small { color: var(--label-3); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; } .mt-cell b { font-size: 0.92rem; overflow-wrap: anywhere; } .mt-cell span { color: var(--label-2); font-size: 0.75rem; overflow-wrap: anywhere; }
 .gauntlet { margin: 0.75rem 0; padding: 0.75rem; border-radius: 1.1rem; background: var(--surface); box-shadow: var(--shadow-sm); }
 .gx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.5rem; } .gx-meta { color: var(--label-3); font-size: 0.78rem; }
-.gx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.gx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
 .gx-tile { position: relative; display: grid; gap: 0.15rem; padding: 0.6rem; border-radius: 0.85rem; background: var(--fill); color: var(--label); text-decoration: none; min-width: 0; }
 .gx-tile b { font-size: 0.85rem; } .gx-tile small { color: var(--label-3); font-size: 0.7rem; overflow-wrap: anywhere; }
 .gx-tile.done { background: var(--good-soft); } .gx-check { position: absolute; top: 0.4rem; right: 0.5rem; color: var(--good); font-weight: 900; }
 .gx-share { width: 100%; margin-top: 0.5rem; }
 
-.game-card .ga.zoomart { background: radial-gradient(circle at 40% 40%, #F5D0A9, #8B5A3C); }
 .zm-lens { position: relative; display: grid; place-items: center; width: 66%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 55%, #C68B5E, #7A4A2E); box-shadow: 0 0 0 3px #fff, 0 6px 16px rgba(0,0,0,.35); overflow: hidden; }
 .zm-lens .brow { position: absolute; top: 30%; left: 18%; width: 64%; height: 9%; border-radius: 99px; background: #2B1B12; transform: rotate(-6deg); }
 .zm-lens .eye { position: absolute; top: 46%; left: 30%; width: 40%; height: 20%; border-radius: 50%; background: #F8FAFC; box-shadow: inset 0 0 0 0.22rem #3B2416; }
@@ -1658,12 +1657,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pg-c { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 0.4rem; background: rgba(19,34,56,.07); overflow: hidden; }
 .pg-c.solved { background: #1B4332; } .pg-face { width: 82%; height: 82%; }
 .pg-c b { position: absolute; bottom: 0; inset-inline: 0; font-size: 0.48rem; font-weight: 800; text-align: center; background: rgba(193,79,28,.92); color: #fff; }
-
-/* Zoom In */
-.pv-zoom { position: relative; height: 4.6rem; }
-.pz-frame { position: absolute; inset: 0; border-radius: 0.7rem; background-color: #E9E3D6; background-size: 450%; background-position: 50% 32%; box-shadow: inset 0 0 0 2px rgba(246,243,235,.4); }
-.pz-x { position: absolute; top: 0.3rem; left: 0.3rem; padding: 0.1rem 0.4rem; border-radius: 99px; background: #D95D24; color: #fff; font-size: 0.65rem !important; font-style: normal !important; font-family: inherit !important; }
-.pz-bar { position: absolute; left: 0.3rem; right: 0.3rem; bottom: 0.3rem; padding: 0.2rem 0.45rem; border-radius: 0.4rem; background: rgba(19,34,56,.85); font-size: 0.6rem; font-weight: 600; color: rgba(246,243,235,.8); }
 
 /* Whose Kicks? */
 

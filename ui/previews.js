@@ -1,7 +1,7 @@
 // Mini UI previews for the GM Lab and Arcade cards: small, real renders of what each game / simulator looks like inside.
 // Real data only: official ESPN headshots (from the live 2K27 ratings feed), today's real HoopGrids headers and the
 // viewer's own solved cells, live lottery odds. Nothing here reveals a daily answer (the NBA Wordle grid shows clue
-// colors only; Zoom In / Who He Play For? use players from the ratings feed, not today's puzzle).
+// colors only; Who He Play For? use players from the ratings feed, not today's puzzle).
 import { esc } from "./avatar.js";
 
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
@@ -66,11 +66,6 @@ export function gridsPreview(el, initial) {
     const fresh = await get("/api/arcade/grid-preview");
     if (fresh?.rows) { paint(fresh, yCap(fresh)); el.dispatchEvent(new CustomEvent("htx:preview", { detail: fresh })); }
   })();
-}
-
-export function zoomPreview(el, players) {
-  const p = players[7] || players[0]; if (!p) return;
-  el.innerHTML = `<div class="pv-zoom" aria-hidden="true"><span class="pz-frame" style="background-image:url('${esc(p.headshot || headUrl(p.id))}')"></span><b class="pz-x">4.5×</b><span class="pz-bar">Guess the player…</span></div>`;
 }
 
 export function whoPreview(el, players) {

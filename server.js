@@ -1424,76 +1424,6 @@ function kickGridPreview() {
   return (gridPreviewMemo.p = buildGridPreview().then((body) => { gridPreviewMemo = { at: Date.now(), body, p: null }; }).catch((e) => { log("[grid-preview]", e.message); gridPreviewMemo.p = null; }));
 }
 const arcadeLimiter = createLimiter({ max: 400, windowMs: 10 * 60e3 });
-/* Zoom In: pools, crop focal points (fractions of the 1040x760 NBA.com headshot; the face sits in the top ~60%), signed tokens, image proxy */
-const ZOOM_STEPS = [4.5, 3.5, 2.6, 1.9, 1.3], ZOOM_POINTS = [500, 400, 300, 200, 100];
-const ZOOM_FEATURES = [{ k: "eyes", label: "Eyes & brow", x: 0.5, y: 0.33 }, { k: "nose", label: "Nose & cheekbone", x: 0.52, y: 0.41 }, { k: "jaw", label: "Mouth & jawline", x: 0.5, y: 0.5 },
-  { k: "hair", label: "Hairline", x: 0.5, y: 0.2 }, { k: "cheek", label: "Cheek & ear", x: 0.4, y: 0.39 }];
-const zoomPools = new Map();
-/** core: All-Stars and established starters (active or since 2008); deep: 600+ active rotation players and 2000s-2020s veterans. NBA.com photo ids only. */
-function zoomPool(F, pool) {
-  if (zoomPools.has(pool)) return zoomPools.get(pool);
-  const list = F.players.filter((p) => p.nba && (pool === "deep" ? (p.act && p.g >= 60) || (p.t >= 2001 && p.g >= 350) : (p.t >= 2008 && ((p.aw?.as || 0) >= 1 || p.pts >= 9000)) || (p.act && p.pts >= 4000)));
-  zoomPools.set(pool, list); return list;
-}
-async function signZoom(o) {
-  const { createHmac } = await import("node:crypto");
-  const b = Buffer.from(JSON.stringify(o)).toString("base64url");
-  return `${b}.${createHmac("sha256", await secret()).update(`zoom:${b}`).digest("base64url").slice(0, 22)}`;
-}
-async function readZoom(t) {
-  const [b, sig] = String(t || "").split("."); if (!b || !sig) return null;
-  const { createHmac, timingSafeEqual } = await import("node:crypto");
-  const want = createHmac("sha256", await secret()).update(`zoom:${b}`).digest("base64url").slice(0, 22);
-  if (want.length !== sig.length || !timingSafeEqual(Buffer.from(want), Buffer.from(sig))) return null;
-  try { return JSON.parse(Buffer.from(b, "base64url").toString()); } catch { return null; }
-}
-const zoomImgs = new Map();
-// photo hosts that keep timing out or refusing (e.g. NBA.com's CDN from some cloud hosts) are skipped for 10 minutes
-const zoomHosts = { nba: { fails: 0, at: 0 }, espn: { fails: 0, at: 0 } };
-const zoomHostFail = (h) => { const x = zoomHosts[h]; x.fails++; x.at = Date.now(); if (x.fails === 3) log(`[zoom] ${h} photos unreachable; skipping that source for 10 min`); };
-const zoomHostOk = (h) => zoomHosts[h].fails < 3 || Date.now() - zoomHosts[h].at > 10 * 60e3;
-const zoomBad = new Map();                                             // player id → time a photo check failed (skip for 6 h)
-const zoomInflight = new Map();
-async function zoomImage(p) {
-  if (zoomImgs.has(p.id)) return zoomImgs.get(p.id);
-  if (Date.now() - (zoomBad.get(p.id) || 0) < 6 * 3600e3) return null;
-  if (zoomInflight.has(p.id)) return zoomInflight.get(p.id);
-  const job = (async () => {
-    let espn = p.espn;
-    if (!espn && p.act) {                                               // active players: ESPN id from the live roster, if it's already loaded (never wait on it)
-      const lg = (await Promise.race([store.get("league").catch(() => null), new Promise((r) => setTimeout(r, 300, null))]))?.data, F = await loadFacts();
-      espn = lg?.players?.find((x) => F.fold(x.name) === F.fold(p.n))?.id || null;
-    }
-    const urls = [...(p.nba && zoomHostOk("nba") ? [["nba", `https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png`]] : []),
-      ...(espn && zoomHostOk("espn") ? [["espn", `https://a.espncdn.com/i/headshots/nba/players/full/${espn}.png`]] : [])];
-    if (!urls.length) return null;                                     // no reachable source right now (not the player's fault)
-    let hostTrouble = false;
-    const one = async ([host, u]) => {
-      try {
-        const r = await fetch(u, { signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
-        const type = r.headers.get("content-type") || "";
-        if (!r.ok || !/^image\//.test(type)) { if (r.status !== 404) zoomHostFail(host); throw new Error(`HTTP ${r.status}`); }
-        const body = Buffer.from(await r.arrayBuffer());
-        zoomHosts[host] = { fails: 0, at: 0 };
-        if (body.length < 2000) throw new Error("placeholder");          // blank silhouette
-        return { type, body, src: host };
-      } catch (e) { if (e.name === "TimeoutError" || e.name === "AbortError" || /fetch failed/.test(e.message)) { hostTrouble = true; zoomHostFail(host); } throw e; }
-    };
-    // Both sources at once. Take the first photo that arrives; if ESPN wins, give NBA.com 250 ms more (its framing is tighter).
-    // A source that hangs (NBA.com from some cloud hosts) never holds the game up.
-    const jobs = urls.map((u) => one(u));
-    let hit = await Promise.any(jobs).catch(() => null);
-    if (hit && hit.src !== "nba" && urls.length > 1) {
-      const nba = await Promise.race([jobs[0].catch(() => null), new Promise((r) => setTimeout(r, 250, null))]);
-      if (nba) hit = nba;
-    }
-    if (!hit) { if (!hostTrouble) zoomBad.set(p.id, Date.now()); return null; }   // only a real 404/blank marks the player
-    zoomImgs.set(p.id, hit); if (zoomImgs.size > 120) zoomImgs.delete(zoomImgs.keys().next().value);
-    return hit;
-  })().finally(() => zoomInflight.delete(p.id));
-  zoomInflight.set(p.id, job);
-  return job;
-}
 const OFFLINE_ARCADE = Object.freeze({
   offline: true,
   pickCounts: async () => ({}), recordPick: async () => ({ count: 1, total: 1 }),
@@ -1559,50 +1489,9 @@ async function arcadeRoute(req, res, m, q) {
       const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
       return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
     }
-    case "zoom": {                                          // Zoom In: a signed puzzle token (the player stays hidden until the end)
-      const pool = q.get("pool") === "deep" ? "deep" : "core", mode = q.get("mode") === "unlimited" ? "unlimited" : "daily";
-      const list = zoomPool(F, pool);
-      const exclude = new Set(String(q.get("exclude") || "").split(",").filter(Boolean));
-      if (user && mode !== "daily") for (const h of await store.arcadeFor(user.id, "zoom")) if (h.result?.player) exclude.add(h.result.player);
-      const date = okDate(q.get("date"));
-      const skipped = new Set();                                        // ?skip=<token>: that photo failed in the browser; pick another (daily too)
-      for (const t of String(q.get("skip") || "").split(",").filter(Boolean).slice(0, 10)) { const z = await readZoom(t); if (z?.i) { skipped.add(z.i); zoomBad.set(z.i, Date.now()); } }
-      const { rng } = await import("./service/grid.js");
-      const r = rng(mode === "daily" ? `zoom:${pool}:${date}` : `${Math.random()}`);
-      let left = (mode === "daily" ? list : list.filter((p) => !exclude.has(p.id))).filter((p) => !skipped.has(p.id));
-      const recycled = !left.length; if (recycled) left = list.filter((p) => !skipped.has(p.id));
-      // NBA.com photos unreachable from this host: only draw players ESPN has a photo for (ESPN id bundled, or an active roster player)
-      if (!zoomHostOk("nba")) { const viaEspn = left.filter((p) => p.espn || p.act); if (viaEspn.length) left = viaEspn; }
-      // only players whose photo actually loads: draw in the same seeded order, check 3 at a time, keep the first that works
-      const order = []; for (let i = 0; i < 12 && left.length; i++) order.push(left[Math.floor(r() * left.length)]);
-      let p = null;
-      for (let i = 0; i < order.length && !p; i += 3) {
-        const batch = order.slice(i, i + 3), ok = await Promise.all(batch.map((c) => zoomImage(c).catch(() => null)));
-        p = batch.find((c, k) => ok[k]) || null;
-      }
-      if (!p) { log(`[zoom] no photo found for ${order.length} candidates (${pool}/${mode})`); return json(res, 503, { error: "Player photos are unavailable right now" }); }
-      const feature = ZOOM_FEATURES[Math.floor(r() * ZOOM_FEATURES.length)];
-      const token = await signZoom({ i: p.id, f: feature.k, d: mode === "daily" ? date : null, n: Math.random().toString(36).slice(2, 8) });
-      return json(res, 200, { data: { token, mode, pool, date: mode === "daily" ? date : null, feature: { k: feature.k, label: feature.label, x: feature.x, y: feature.y }, steps: ZOOM_STEPS, points: ZOOM_POINTS, poolSize: list.length, recycled } });
-    }
-    case "zoom-img": {                                      // the headshot behind a token, proxied so its URL can't give the answer away
-      const z = await readZoom(q.get("t")); const p = z && F.byId.get(z.i);
-      if (!p) { res.writeHead(404); return res.end(); }
-      const hit = await zoomImage(p);
-      if (!hit) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { "content-type": hit.type, "cache-control": "private, max-age=3600", "x-photo-source": hit.src || "" }); return res.end(hit.body);
-    }
-    case "zoom-guess": {
-      const { t, playerId, attempt } = body || {};
-      const z = await readZoom(t); const p = z && F.byId.get(z.i);
-      if (!p) return json(res, 400, { error: "Unknown puzzle" });
-      const n = Math.min(5, Math.max(1, +attempt || 1)), correct = String(playerId) === p.id;
-      const over = correct || n >= 5;
-      return json(res, 200, { data: { correct, points: correct ? ZOOM_POINTS[n - 1] : 0, over, answer: over ? card(p) : null } });
-    }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};
-      if (!["grid", "grid-reverse", "zoom"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!["grid", "grid-reverse"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
       if (!user) return json(res, 200, { data: { saved: false } });
       const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
       await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
@@ -1633,6 +1522,7 @@ const routes = [
   [/^\/api\/admin\/export$/, adminExportRoute],
   [/^\/api\/my-team$/, myTeamRoute],
   [/^\/p\/([A-Za-z0-9_-]{6,24})$/, sharePostRoute],
+  [/^\/zoom\.html$/, (req, res) => { res.writeHead(301, { location: "/arcade.html" }); res.end(); }],   // Zoom In was removed; old links land on the Arcade
   [/^\/api\/feed$/, feedRoute],
   [/^\/api\/players\/search$/, playerSearchRoute],
   [/^\/api\/players\/directory$/, playerDirectoryRoute],
@@ -1702,7 +1592,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|zoom|zoom-img|zoom-guess|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1837,7 +1727,7 @@ function revalidate(path) {
    still waiting on upstream by then, the client gets a 503 "warming" answer (it retries shortly), and the route keeps
    running so its result lands in the cache for the next request. */
 const COLD_CEILING_MS = Number(process.env.COLD_CEILING_MS) || 4000;
-const NO_CEILING = /^\/api\/(auth|admin|proxy-image|arcade\/zoom-img|nba-chat)\b/;
+const NO_CEILING = /^\/api\/(auth|admin|proxy-image|nba-chat)\b/;
 function warming(res) {
   sendBody(res, 503, "application/json; charset=utf-8", Buffer.from(JSON.stringify({ error: "Still loading the latest data. This section will fill in shortly.", warming: true })), null,
     { "retry-after": "2", "x-cache": "WARMING" });

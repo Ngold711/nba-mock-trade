@@ -1206,3 +1206,9 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - **HoopGrids:** every cell has at least 3 valid answers (`MIN_ANSWERS`). Checked on 2,530 boards (two years of dailies, 1,500 random, 300 reverse): no failures, every listed answer passes `checkCell`. If a seed ever can't produce a board, `gridFor` retries with a derived seed instead of erroring.
 - **Zoom In photos:** the pool only uses players with an NBA.com photo id; the server checks NBA.com and ESPN headshots in parallel, 3 candidates at a time, remembers failed photos for 6 hours and never waits on the ESPN roster for an id. In the browser, a photo that 404s is skipped automatically: `zoom.html` asks for another player with `?skip=<token>` within ~150 ms (daily mode too), and shows "Try again" after 5 failures in a row.
 - **Zoom In blank frame fix.** NBA.com's photo CDN doesn't answer every host; the fallback ESPN headshots frame the head smaller and lower, and a stalled photo left the frame gray. Now: the server takes whichever photo source answers first (NBA.com gets 250 ms extra), skips a source after 3 failures for 10 minutes and logs it (`[zoom] nba photos unreachable…`), and while NBA.com is down only draws players ESPN has a photo for. In the browser, the zoom aims at the head measured in the photo itself (transparent background → hairline-to-chin box), so the crop lands on the face on either source; a photo that hasn't loaded in 5 s is skipped like a 404.
+
+## Round 49: Zoom In removed
+
+- Zoom In is gone: `zoom.html`, its Arcade card and preview, the `/api/arcade/zoom`, `zoom-img` and `zoom-guess` routes, the photo pipeline and its styles. Old `/zoom.html` links redirect to the Arcade (301).
+- The Daily Gauntlet is now HoopGrids + NBA Wordle (2 tiles, "x/2 done today"; the streak counts days with both finished).
+- Saved Zoom In posts open the Arcade; past Zoom In history still counts toward profile streak badges.

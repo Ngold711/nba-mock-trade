@@ -147,15 +147,3 @@
 .gr-grid.rev { grid-template-columns: 6.2rem repeat(3, minmax(0, 1fr)); }
 .gr-grid.rev .gr-h { padding: 0; }
 
-/* ---------- Zoom In ---------- */
-.zoom { max-width: 32rem; }
-.zm-pool { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0; padding: 0.5rem 0.7rem; border-radius: 0.9rem; background: var(--surface); cursor: pointer; }
-.zm-pool input { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); } .zm-pool span { display: grid; } .zm-pool small { color: var(--label-3); font-size: 0.75rem; }
-.zm-frame { position: relative; width: 100%; aspect-ratio: 1; border-radius: 1.2rem; overflow: hidden; background: var(--surface-2); margin-bottom: 0.7rem; box-shadow: var(--shadow-sm); }
-.zm-frame img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; opacity: 0; transition: opacity 250ms ease, width 600ms cubic-bezier(.2,.8,.2,1), transform 600ms cubic-bezier(.2,.8,.2,1); user-select: none; -webkit-user-drag: none; }
-.zm-frame img.on { opacity: 1; }
-.zm-zoom { position: absolute; right: 0.6rem; top: 0.6rem; padding: 0.15rem 0.5rem; border-radius: 99px; background: rgba(0,0,0,.6); color: #fff; font: 800 0.75rem var(--font-mono); }
-.zm-zoom:empty { display: none; }
-.zm-misses { list-style: none; margin: 0.4rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; } .zm-misses li { padding: 0.2rem 0.55rem; border-radius: 99px; background: var(--bad-soft); color: var(--bad); font-size: 0.78rem; }
-.zm-tiles { margin-top: 0.25rem; letter-spacing: 0.1em; }
-@media (prefers-reduced-motion: reduce) { .zm-frame img { transition: opacity 200ms ease; } }

@@ -80,7 +80,7 @@ export function itemBody(it, { full = false } = {}) {
 /** Counter Trade / Remix Draft: open the post's deal in the GM Lab, marked as a counter to this post. */
 export const counterHref = (it) => (it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}&counter=${encodeURIComponent(it.id)}`
   : it.type === "draft" ? `draft.html?item=${encodeURIComponent(it.id)}&counter=${encodeURIComponent(it.id)}` : null);
-export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "zoom" ? "zoom.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
+export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "zoom" ? "arcade.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
 export const openLabel = (it) => (it.type === "arcade" ? "Play" : it.type === "trade" ? "Open in Trade Machine" : it.type === "tierlist" ? "Open Tier List" : "Open in Mock Draft");
 
 /* ---------- module state ---------- */

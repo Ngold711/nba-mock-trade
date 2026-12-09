@@ -98,7 +98,7 @@ export function validateItem(body) {
     if (!Array.isArray(p.teams) || p.teams.length < 2 || p.teams.length > 5 || !p.teams.every((t) => TEAM_CODES.has(t))) return { error: "2–5 teams" };
     if (!Array.isArray(p.assets) || p.assets.length < 1 || p.assets.length > 50) return { error: "1–50 assets" };
   } else if (type === "arcade") {
-    if (!["grid", "grid-reverse", "zoom"].includes(p.game)) return { error: "arcade game" };
+    if (!["grid", "grid-reverse"].includes(p.game)) return { error: "arcade game" };
     if (!Number.isFinite(+p.score)) return { error: "arcade score" };
     if (!Array.isArray(p.lines) || p.lines.length > 12 || p.lines.some((l) => typeof l !== "string" || l.length > 120)) return { error: "arcade result lines" };
   } else if (type === "tierlist") {
