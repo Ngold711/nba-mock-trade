@@ -51,7 +51,9 @@ export async function syncRatings({ env = {}, fetchImpl = globalThis.fetch, io, 
   if (!urls.length && env.RATINGS_2KRATINGS !== "off") {
     // default source: 2KRatings.com, parsed and gated by service/twokratings.js
     try {
-      const previous = await io?.readFile(cacheFile, "utf8").then(JSON.parse).catch(() => null);
+      // last good 2KRatings rows: the disk cache, else the bundled 2KRatings snapshot (fresh deploys have no cache)
+      const previous = (await io?.readFile(cacheFile, "utf8").then(JSON.parse).catch(() => null))
+        || (snapshotFile ? await io?.readFile(snapshotFile, "utf8").then(JSON.parse).catch(() => null) : null);
       const got = await fetch2KRatings({ league, previous, fetchImpl, now: now().getTime() });
       const feed = parseRatingsFeed(got.feed, { minPlayers: 60 });
       const syncedAt = now().toISOString();
@@ -90,6 +92,8 @@ export async function syncRatings({ env = {}, fetchImpl = globalThis.fetch, io, 
   }
   // bundled official snapshot
   const snap = parseRatingsFeed(JSON.parse(await io.readFile(snapshotFile, "utf8")));
-  status = { ...status, syncedAt: snap.asOf ? new Date(`${snap.asOf}T12:00:00Z`).toISOString() : null, source: snap.source, live: false, players: snap.players.length };
+  const snapRaw = JSON.parse(await io.readFile(snapshotFile, "utf8"));
+  const snapAt = snapRaw.syncedAt || (snap.asOf ? new Date(`${snap.asOf}T12:00:00Z`).toISOString() : null);
+  status = { ...status, syncedAt: snapAt, source: snap.source, live: false, players: snap.players.length };
   return { ...snap, live: false, syncedAt: status.syncedAt };
 }

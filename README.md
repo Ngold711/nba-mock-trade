@@ -1177,3 +1177,6 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   - Data: `nba_history.json` → `singleGame`, built by `node scripts/build-single-game-records.mjs` from Wikipedia's "List of NBA single-game … leaders" pages, which cite the official box scores.
   - Regular season only; playoff games are skipped. Each board lists the top 25, with ties at the cutoff kept, up to 33 rows.
   - Historical franchises keep their own abbreviations, e.g. PHW = Philadelphia Warriors, SFW, MNL, CHP, KCK, NJN, WSB.
+- **Bundled snapshot = 2KRatings (Dec 9, 2026).** `ratings_2k27.json` now holds the 527-player 2KRatings sync captured during development. It covers all 30 team pages and includes OVR, ▲/▼, badges, position and attributes.
+  - A fresh deploy with no cache serves the snapshot, labeled "Updated via 2KRatings" with its real sync time.
+  - The hourly sync uses the snapshot as its carry-over base, so any team page that gets through replaces only that team's rows.
