@@ -58,8 +58,7 @@
   </a>
   <a class="hw-card hw-navy as-card press" href="awards.html" aria-label="All-Star Ballots and NBA Award Predictions">
     <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" fill="currentColor"/></svg></span>
-      <span class="hw-tt"><b>All-Star Ballots &amp;<br>Award Predictions</b><small>Build your All-Star ballot and call the MVP, ROY, DPOY, MIP, 6MOY, Clutch and COY races.</small></span></span>
-    <span class="holo" id="ovrBadge" aria-hidden="true"><small>PPG</small><b>—</b></span>
+      <span class="hw-tt"><b>All-Star Ballots &amp; Award Predictions</b><small>Build your All-Star ballot and call the MVP, ROY, DPOY, MIP, 6MOY, Clutch and COY races.</small></span></span>
     <span class="ax-prev as-prev" id="asPrev"></span>
     <span class="hw-foot"><span class="lead-tag" id="leadTag"><span class="sk" style="width:6rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Open ›</span></span>
     <span class="peek" id="peek" aria-hidden="true"></span>
@@ -123,7 +122,6 @@ fetch("/api/standings").then((r) => r.json()).then(({ data }) => {
 // Award Predictions: the live MVP ladder (same model as awards.html, computed on the server)
 fetch("/api/award-leaders").then((r) => r.json()).then(({ data }) => {
   const top = data?.mvp || [], p = top[0]; if (!p) return clear("leadTag");
-  $("ovrBadge").innerHTML = `<small>PPG</small><b>${Number(p.pts).toFixed(1)}</b>`;
   $("asPrev").innerHTML = `<small class="pf-cap">MVP Ladder · Top 5 · PPG</small>${lineupPreview(top.map((x) => ({ ...x, ovr: Number(x.pts).toFixed(1) })))}`;
   $("leadTag").innerHTML = `<span class="tg"><small>MVP #1</small><b>${esc(p.name)}</b></span>`;
 }).catch(() => clear("leadTag"));
