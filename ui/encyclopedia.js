@@ -12,7 +12,7 @@ const f = (x, d = 1) => (x == null || x === "" ? "—" : typeof x === "number" ?
 const pct = (x) => (x == null ? "—" : Number(x).toFixed(1));
 const shortDate = (iso) => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("en-US", { month: "numeric", day: "numeric", timeZone: "America/New_York" }); };
 const ROLE_LABEL = { player: "Player Career", coach: "Coaching Career", exec: "Front Office / GM", owner: "Ownership" };
-const ROLE_TAG = { player: "Player", coach: "Coach", exec: "Exec", owner: "Owner" };
+const ROLE_TAG = { player: "Player", coach: "Coach", exec: "GM", owner: "Owner" };
 /** Segmented role switcher (Player Career | Coaching Career | Front Office / GM | Ownership). */
 const rolesBar = (roles, current) => (roles?.length > 1 ? `<div class="seg enc-roles" role="tablist" aria-label="Career" style="--n:${roles.length}">${roles.map((r) => `<button type="button" role="tab" data-role="${r}" aria-selected="${r === current}">${ROLE_LABEL[r]}</button>`).join("")}</div>` : "");
 /** One search-result row (player or person). */

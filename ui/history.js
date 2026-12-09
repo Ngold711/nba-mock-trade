@@ -15,6 +15,8 @@ const TEAM_NAMES = { ATL: "Atlanta Hawks", BOS: "Boston Celtics", BKN: "Brooklyn
   POR: "Portland Trail Blazers", SAC: "Sacramento Kings", SAS: "San Antonio Spurs", TOR: "Toronto Raptors", UTA: "Utah Jazz", WAS: "Washington Wizards" };
 const AWARDS = [["champ", "Champion"], ["fmvp", "Finals MVP"], ["mvp", "MVP"], ["roy", "Rookie of the Year"], ["dpoy", "Defensive POY"], ["smoy", "Sixth Man"], ["mip", "Most Improved"], ["coy", "Coach of the Year"]];
 const SHORT = { champ: "Champion", fmvp: "Finals MVP", mvp: "MVP", roy: "ROY", dpoy: "DPOY", smoy: "6MOY", mip: "MIP", coy: "COY" };
+/** "1962-03-02" → "Mar 2, 1962" (read as UTC so the day never shifts). */
+const gameDate = (iso) => { const d = iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : ""; };
 const n0 = (x) => (x == null ? "—" : Number(x).toLocaleString("en-US"));
 const espnHs = (id) => (/^\d+$/.test(String(id || "")) ? `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png` : null);
 const nbaHs = (nba) => (nba ? `https://cdn.nba.com/headshots/nba/latest/260x190/${nba}.png` : null);
@@ -46,19 +48,32 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
   const tabs = `<div class="pills hist-tabs" role="tablist">${HIST_TABS.map(([k, l]) => `<button type="button" data-ht="${k}" aria-pressed="${st.tab === k}">${l}</button>`).join("")}</div>`;
   let body = "";
   if (st.tab === "leaders") {
-    const isCareer = st.scope === "career";
+    const scope = ["career", "single", "game"].includes(st.scope) ? st.scope : "career";
+    const isCareer = scope === "career", isGame = scope === "game";
     const cat = CATS.find(([k]) => k === st.cat) || CATS[0];
     const key = cat[0];
-    const list = (isCareer ? history.careerLeaders : history.singleSeason)?.[key] || [];
+    const list = (isCareer ? history.careerLeaders : isGame ? history.singleGame : history.singleSeason)?.[key] || [];
+    const SCOPES = [["career", "Career"], ["single", "Single Season"], ["game", "Single Game"]];
+    const at = SCOPES.findIndex(([k]) => k === scope);
+    const head = isCareer ? "Career" : isGame ? "Single Game" : "Single-season";
+    const sub = (r) => isCareer ? `${n0(r.gp)} games${r.active ? ' · <em class="act">Active · live</em>' : ""}`
+      : isGame ? `${esc(r.team)} vs. ${esc(r.opp)} · ${gameDate(r.date)}${r.active ? ' · <em class="act">Active</em>' : ""}`
+      : `${esc(r.season)} · ${r.gp} games`;
+    const val = (r) => isCareer ? `${n0(r.total)}<small>${UNIT[key]} · ${r.perGame ?? "—"}/g</small>`
+      : isGame ? `${r.value}<small>${UNIT[key]}</small>`
+      : `${key === "tpm" ? r.value : Number(r.value).toFixed(1)}<small>${key === "tpm" ? "3PM" : `${UNIT[key]} per game`}</small>`;
+    // tied records share a rank (100, 83, 81, 78, 73, 73 … → 1, 2, 3, 4, 5, 5)
+    const rank = (i) => { if (!isGame) return i + 1; let j = i; while (j > 0 && list[j - 1].value === list[i].value) j--; return j + 1; };
     body = `<section class="card hist-card">
-      <div class="hist-bar"><span class="seg hist-scope" style="--n:2"><span class="thumb" style="transform:translateX(${isCareer ? 0 : 100}%)"></span><button type="button" data-scope="career" aria-pressed="${isCareer}">Career</button><button type="button" data-scope="single" aria-pressed="${!isCareer}">Single Season</button></span></div>
+      <div class="hist-bar"><span class="seg hist-scope" style="--n:3"><span class="thumb" style="transform:translateX(${at * 100}%)"></span>${SCOPES.map(([k, l]) => `<button type="button" data-scope="${k}" aria-pressed="${scope === k}">${l}</button>`).join("")}</span></div>
       <div class="pills" data-hk="cat">${CATS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${st.cat === k}">${l}</button>`).join("")}</div>
-      <h4 class="hist-h" id="histStat">${isCareer ? "Career" : "Single-season"} ${esc(cat[1])} · ${UNIT[key]}</h4>
-      <ol class="hist-list" data-stat="${key}">${(list || []).map((r, i) => `<li><button class="hist-row" type="button" data-player="${esc(r.id)}" data-name="${esc(r.name)}">
-        <span class="hr-rank num">${i + 1}</span>${avatar(face(r), { size: "2.25rem", color: "#64748B" })}
-        <span class="hr-who"><b>${esc(r.name)}</b><span>${isCareer ? `${n0(r.gp)} games${r.active ? ' · <em class="act">Active · live</em>' : ""}` : `${esc(r.season)} · ${r.gp} games`}</span></span>
-        <span class="hr-v num">${isCareer ? n0(r.total) : key === "tpm" ? r.value : Number(r.value).toFixed(1)}<small>${isCareer ? `${UNIT[key]} · ${r.perGame ?? "—"}/g` : key === "tpm" ? "3PM" : `${UNIT[key]} per game`}</small></span></button></li>`).join("")}</ol>
+      <h4 class="hist-h" id="histStat">${head} ${esc(cat[1])} · ${UNIT[key]}</h4>
+      <ol class="hist-list" data-stat="${key}">${(list || []).map((r, i) => `<li><button class="hist-row" type="button" ${r.id ? `data-player="${esc(r.id)}"` : `data-resolve="${esc(r.name)}"`} data-name="${esc(r.name)}"${isGame ? ` title="${esc(`${r.teamName} vs. ${r.oppName}${r.score ? ` (${r.score})` : ""}`)}"` : ""}>
+        <span class="hr-rank num">${rank(i)}</span>${avatar(face(r), { size: "2.25rem", color: "#64748B" })}
+        <span class="hr-who"><b>${esc(r.name)}</b><span>${sub(r)}</span></span>
+        <span class="hr-v num">${val(r)}</span></button></li>`).join("") || `<li class="empty">No records loaded.</li>`}</ol>
       ${isCareer ? `<p class="poll-foot">Regular-season totals from ESPN, live for active players. Pre-1974 rebound totals are official NBA figures (ESPN's feed starts later). Steals and blocks have been tracked since 1973–74; threes since 1979–80.</p>`
+        : isGame ? `<p class="poll-foot">Regular-season single-game records from the official NBA box scores (compiled from Wikipedia's single-game leaders lists, as of ${esc(gameDate(history.singleGame?.asOf))}). Ties share a rank. Steals and blocks have been tracked since 1973–74; threes since 1979–80.</p>`
         : `<p class="poll-foot">Since 1975–76 from ESPN season data (min. 70% of games). Marquee earlier records:</p>
            <ul class="pre75">${history.pre75.map(([k, n, s, v]) => `<li><b>${esc(n)}</b> · ${esc(s)} · ${typeof v === "number" ? `${v} ${k}` : esc(v)}</li>`).join("")}</ul>`}
     </section>`;
@@ -101,6 +116,13 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
   }
   el.innerHTML = tabs + body;
   el.querySelectorAll("[data-ht]").forEach((b) => b.addEventListener("click", () => { st.tab = b.dataset.ht; save(); renderHistory(el, { history }); }));
+  el.querySelectorAll("[data-resolve]").forEach((b) => b.addEventListener("click", async () => {   // records holders ESPN's id map lacks: resolve by name
+    const name = b.dataset.resolve;
+    const r = await fetch(`/api/players/resolve?name=${encodeURIComponent(name)}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const cs = window.courtside;
+    if (r?.data?.id && cs?.openPlayer) cs.openPlayer(String(r.data.id), { fallback: { name } });
+    else cs?.toast?.(`No ESPN profile for ${name} yet.`);
+  }));
   el.querySelectorAll("[data-scope]").forEach((b) => b.addEventListener("click", () => { st.scope = b.dataset.scope; save(); renderHistory(el, { history }); }));
   el.querySelectorAll("[data-hk] [data-v]").forEach((b) => b.addEventListener("click", () => { st[b.parentElement.dataset.hk] = b.dataset.v; save(); renderHistory(el, { history }); }));
   const live = (id, key) => { const i = el.querySelector(id); if (!i) return; i.addEventListener("input", () => { st[key] = i.value; const pos = i.selectionStart; renderHistory(el, { history }); const n = el.querySelector(id); n.focus(); n.setSelectionRange(pos, pos); }); };

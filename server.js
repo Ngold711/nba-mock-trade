@@ -1129,11 +1129,11 @@ const timeout = (p, ms, fallback) => Promise.race([p, new Promise((r) => setTime
 async function playerSearchRoute(req, res, m, q) {
   const term = String(q.get("q") || "").trim();
   if (term.length < 2 || term.length > 40) return json(res, 400, { error: "Search needs 2–40 characters" });
-  const role = ["player", "coach", "exec", "owner"].includes(q.get("role")) ? q.get("role") : null;     // null = everyone
+  const role = ["player", "coach", "exec", "owner", "front"].includes(q.get("role")) ? q.get("role") : null;     // null = everyone; "front" = execs + owners
   const dir = await peopleDirectory();
   res.setHeader("cache-control", "public, max-age=300");
   const wiki = (r) => (WIKI_ON ? wikiLookup(term, { role: r }) : Promise.resolve([]));
-  if (role && role !== "player") {                     // Coaches / Front Office / Owners: the directory, then Wikipedia
+  if (role && role !== "player") {                     // Coaches / Front Office (execs + owners): the directory, then Wikipedia
     const hits = searchPeople(term, dir.people, { role, limit: 20 }).map(({ score, ...p }) => p);
     const extra = hits.length ? [] : await timeout(wiki(role), 3000, []);
     return json(res, 200, { data: { players: [...hits, ...extra] } });

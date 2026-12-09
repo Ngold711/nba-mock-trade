@@ -51,10 +51,10 @@
     <path d="M34 72h12l2 22H32z" fill="url(#almGold)"/><path d="M24 94h32v8H24zM20 102h40v10H20z" fill="url(#almGold)"/><rect x="20" y="102" width="40" height="10" fill="#132238" opacity=".18"/></svg></div>
   <div class="ref-search">
     <label class="ref-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <input id="refQ" type="search" enterkeyhint="search" placeholder="Search NBA Wikipedia: players, coaches, GMs &amp; owners" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search NBA Wikipedia" />
+      <input id="refQ" type="search" enterkeyhint="search" placeholder="Search NBA Wikipedia: players, teams, coaches &amp; front office..." autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search NBA Wikipedia" />
       <button class="ref-clear" id="refClear" type="button" aria-label="Clear search" hidden>✕</button></label>
     <div class="ref-filters" role="tablist" aria-label="Filter">
-      <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="2k" aria-selected="false">2K27 Ratings</button><button type="button" role="tab" data-role="exec" aria-selected="false" title="General managers &amp; front-office executives">GMs</button><button type="button" role="tab" data-role="owner" aria-selected="false">Owners</button><button type="button" data-teams aria-haspopup="dialog">Teams</button>
+      <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" data-teams aria-haspopup="dialog">Teams</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="front" aria-selected="false" title="General managers, presidents of basketball operations &amp; owners">Front Office</button><button type="button" role="tab" data-role="2k" aria-selected="false">2K27 Ratings</button>
     </div>
   </div>
   <div class="arch-quick" id="archQuick"></div>
@@ -81,9 +81,10 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 const logo = (code) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[code] || String(code).toLowerCase()}.png`;
-const ROLE_WORD = { player: "players", coach: "coaches", exec: "front-office executives", owner: "owners" };
+const ROLE_WORD = { player: "players", coach: "coaches", front: "front-office executives or owners" };
 const params = new URLSearchParams(location.search);
-let role = ["player", "coach", "exec", "owner", "2k"].includes(params.get("role")) ? params.get("role") : "", seq = 0, t = 0;
+const ROLE_ALIAS = { exec: "front", owner: "front" };       // old ?role=exec / ?role=owner links land on Front Office
+let role = ROLE_ALIAS[params.get("role")] || (["player", "coach", "front", "2k"].includes(params.get("role")) ? params.get("role") : ""), seq = 0, t = 0;
 
 /* ---------- search ---------- */
 const q = $("#refQ"), clear = $("#refClear"), res = $("#refResults"), dir = $("#refDir");
@@ -236,7 +237,7 @@ async function renderDir() {
       : TRY.map((n) => `<button class="press" type="button" data-try="${esc(n)}">${esc(n)}</button>`).join("");
     return;
   }
-  const TITLE = { coach: "Head Coaches", exec: "Front Offices", owner: "Owners & Governors" };
+  const TITLE = { coach: "Head Coaches", front: "Front Office" };
   dir.innerHTML = `<h2 class="group-h">${TITLE[r]} · all 30 teams</h2>${sk(8)}`;
   const d = await offices(); if (role !== r) return;
   if (!d) { dir.innerHTML = `<p class="empty">The directory is unavailable right now. Search still works.</p>`; return; }
@@ -244,13 +245,15 @@ async function renderDir() {
   for (const tm of d.teams) {
     const rec = tm.record ? `${tm.record.w}–${tm.record.l}` : "";
     if (r === "coach" && tm.coach) rows.push({ tm, x: tm.coach, title: tm.coach.since ? `Head Coach since ${tm.coach.since}` : "Head Coach", right: rec, rightSub: rec ? "this season" : "" });
-    if (r === "exec") for (const x of [tm.president, tm.gm]) if (x) rows.push({ tm, x, title: x.title || "Basketball Operations", right: x.since ? `${x.since}` : "", rightSub: x.since ? "since" : "" });
-    if (r === "owner" && tm.owner) rows.push({ tm, x: tm.owner, title: "Owner / Governor", right: tm.owner.since ? `${tm.owner.since}` : "", rightSub: tm.owner.since ? "since" : "" });
+    if (r === "front") {           // Front Office: president / GM, then owner, each with its own role badge
+      for (const x of [tm.president, tm.gm]) if (x) rows.push({ tm, x, pref: "exec", badge: /president/i.test(x.title || "") && !/general manager/i.test(x.title || "") ? "President" : "GM", title: x.title || "Basketball Operations", right: x.since ? `${x.since}` : "", rightSub: x.since ? "since" : "" });
+      if (tm.owner) rows.push({ tm, x: tm.owner, pref: "owner", badge: "Owner", title: "Owner / Governor", right: tm.owner.since ? `${tm.owner.since}` : "", rightSub: tm.owner.since ? "since" : "" });
+    }
   }
   dir.innerHTML = `<h2 class="group-h">${TITLE[r]} · all 30 teams</h2>
-    <ul class="dir-list">${rows.map(({ tm, x, title, right, rightSub }) => `<li><button class="dir-row press" type="button" ${x.person ? `data-person="${esc(x.person)}" data-role-pref="${r}"` : "disabled"}>
+    <ul class="dir-list">${rows.map(({ tm, x, title, right, rightSub, pref, badge }) => `<li><button class="dir-row press" type="button" ${x.person ? `data-person="${esc(x.person)}" data-role-pref="${pref || r}"` : "disabled"}>
       <img class="dir-logo" src="${esc(tm.logo || logo(tm.team))}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">
-      <span class="dir-who"><b>${esc(x.name)}</b><small>${esc(title)} · ${esc(tm.name)}</small></span>
+      <span class="dir-who"><b>${esc(x.name)}</b><small>${badge ? `<span class="role-badge${badge === "Owner" ? " own" : ""}">${badge}</span>` : ""}${esc(title)} · ${esc(tm.name)}</small></span>
       ${right ? `<span class="dir-stat"><b>${esc(right)}</b><small>${esc(rightSub)}</small></span>` : ""}<span class="chev" aria-hidden="true">›</span></button></li>`).join("")}</ul>
     <p class="enc-note">${r === "coach" ? "Head coaches and team records are live from ESPN." : `Checked against current reporting, ${esc(d.asOf ? new Date(d.asOf + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "this season")}. Tap anyone for their profile.`}</p>`;
 }

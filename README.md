@@ -1164,3 +1164,16 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   - A team page that returns a Cloudflare challenge or an error is not retried. That team keeps its last verified 2KRatings rows, and the miss is reported in `/api/2k27-ratings/status`.
   - A sync replaces published data only if it passes all three gates: at least 20 team pages parsed, at least 300 players, and a top OVR between 90 and 99. If it fails, the app falls back to the last cache, then the bundled snapshot.
 - The Clippers slug (`los-angeles-clippers`) was not confirmed during development because that page returned a challenge.
+
+## Round 45: Front Office filter and Single Game record leaders
+
+- **NBA Wikipedia filters:** All · Players · Teams · Coaches · Front Office · 2K27 Ratings.
+  - Front Office replaces the separate GMs and Owners pills. It searches and lists presidents of basketball operations, GMs and owners together (`role=front` on `/api/players/search`). Each row carries a President / GM / Owner badge.
+  - Old `?role=exec` and `?role=owner` links open Front Office.
+  - The pills are compact (6px 12px, 13px) and wrap with a 6px gap, so all six stay visible on any iPhone width with no horizontal scroll.
+- **All-Time Leaders** has a three-way toggle: Career | Single Season | Single Game. Single Game covers Points, Rebounds, Assists, Steals, Blocks and 3-Pointers.
+  - Each row shows the rank, with ties sharing a rank. It also shows the headshot, the player, the team and opponent abbreviations with the date (e.g. `PHW vs. NYK · Mar 2, 1962`), and the record.
+  - Active players get the green Active badge. Tapping a row opens the player's profile; holders with no ESPN id in our index are looked up by name.
+  - Data: `nba_history.json` → `singleGame`, built by `node scripts/build-single-game-records.mjs` from Wikipedia's "List of NBA single-game … leaders" pages, which cite the official box scores.
+  - Regular season only; playoff games are skipped. Each board lists the top 25, with ties at the cutoff kept, up to 33 rows.
+  - Historical franchises keep their own abbreviations, e.g. PHW = Philadelphia Warriors, SFW, MNL, CHP, KCK, NJN, WSB.

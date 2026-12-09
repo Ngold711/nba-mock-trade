@@ -15,7 +15,8 @@ export const stintYears = yrs;
 export function searchPeople(q, people, { role = null, limit = 12 } = {}) {
   const k = norm(q); if (k.length < 2) return [];
   const score = (name) => { const n = norm(name); const last = n.split(" ").slice(-1)[0]; return n === k ? 100 : n.startsWith(k) ? 80 : last.startsWith(k) ? 78 : n.split(" ").some((w) => w.startsWith(k)) ? 60 : n.includes(k) ? 40 : 0; };
-  return people.filter((p) => !role || p.roles.includes(role)).map((p) => ({ p, s: score(p.name) })).filter((x) => x.s)
+  const want = role === "front" ? ["exec", "owner"] : role ? [role] : null;     // "front" = Front Office (GMs/presidents + owners)
+  return people.filter((p) => !want || p.roles.some((r) => want.includes(r))).map((p) => ({ p, s: score(p.name) })).filter((x) => x.s)
     .sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name)).slice(0, limit).map(({ p, s }) => ({ ...summary(p), score: s + 6 }));
 }
 export function summary(p) {

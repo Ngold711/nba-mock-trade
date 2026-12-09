@@ -74,5 +74,5 @@ export async function wikiLookup(q, { role = null, fetchImpl = globalThis.fetch,
       if (cache.size > 500) cache.delete(cache.keys().next().value);
     } catch { return []; }   // 429 / offline / timeout: no cards (not cached, so the next search retries)
   }
-  return role ? cards.filter((c) => c.role === role || (role === "exec" && c.role === "owner" && /executive|president/i.test(c.description))) : cards;
+  return role === "front" ? cards.filter((c) => c.role === "exec" || c.role === "owner") : role ? cards.filter((c) => c.role === role || (role === "exec" && c.role === "owner" && /executive|president/i.test(c.description))) : cards;
 }

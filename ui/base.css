@@ -774,7 +774,7 @@ html.chat-open, html.chat-open body { overflow: hidden; }
 .hist-tabs { margin-bottom: 0.75rem; }
 .hist-card { display: grid; gap: 0.6rem; }
 #view-history .card, .ref-sheet .card { background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-lg); padding: 1rem; }
-.hist-scope { width: 15rem; } .hist-scope button { font-size: 0.8125rem; padding: 0.4rem; }
+.hist-scope { width: min(100%, 22rem); } .hist-scope button { font-size: clamp(0.72rem, 3.5vw, 0.8125rem); padding: 0.4rem 0.15rem; white-space: nowrap; }
 .hist-list { list-style: none; margin: 0; padding: 0; } .hist-list li + li { border-top: 1px solid var(--hair); }
 .hist-row { width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.25rem; background: none; border: 0; text-align: left; color: var(--label); cursor: pointer; border-radius: var(--r-md); }
 .hist-row:hover { background: var(--fill); }
@@ -841,9 +841,11 @@ button.ld-cell { cursor: pointer; padding-right: 1.3rem; } button.ld-cell:hover 
 .ref-field { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.85rem; border-radius: 0.8rem; background: var(--fill); }
 .ref-field svg { width: 1.05rem; height: 1.05rem; color: var(--label-3); flex: none; }
 .ref-field input { flex: 1; min-width: 0; border: 0; background: none; color: var(--label); min-height: 44px; font: inherit; font-size: 16px; outline: none; }
-.ref-filters { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; margin-top: 0.55rem; }
-.ref-filters::-webkit-scrollbar { display: none; }
-.ref-filters button { flex: none; border: 0; border-radius: 999px; min-height: 34px; padding: 0 0.85rem; background: var(--fill); color: var(--label-2); font-weight: 650; font-size: 0.8125rem; cursor: pointer; }
+/* all six filters stay visible on every iPhone: compact pills that wrap instead of scrolling off-screen */
+.ref-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55rem; }
+.ref-filters button { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; line-height: 1.25; background: var(--fill); color: var(--label-2); font-weight: 650; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.role-badge { display: inline-block; vertical-align: 0.08em; margin-right: 0.35rem; padding: 0.05rem 0.4rem; border-radius: 0.35rem; font-size: 0.625rem; font-weight: 750; letter-spacing: 0.03em; text-transform: uppercase; background: var(--accent-soft); color: var(--accent); }
+.role-badge.own { background: color-mix(in srgb, #64748B 18%, transparent); color: var(--label-2); }
 .ref-filters button[aria-selected="true"] { background: var(--label); color: var(--bg); }
 .ref-results[hidden], #refBrowse[hidden] { display: none !important; }
 .ref-results { border-radius: 1rem; background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--sep); padding: 0.2rem 0.4rem; }
@@ -1006,9 +1008,7 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: calc(var(
 .archive.is-hero .arch-sub { display: block; margin: 0.35rem 0 1.1rem; color: var(--label-2); font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .archive.is-hero .ref-search { position: static; width: 100%; min-width: 0; max-width: 34rem; padding: 0; background: none; }
 .archive.is-hero .ref-field { min-height: 54px; border-radius: 1.1rem; box-shadow: inset 0 0 0 0.5px var(--sep), 0 6px 20px rgba(0,0,0,.08); }
-.archive.is-hero .ref-filters { justify-content: center; flex-wrap: nowrap; gap: 0.3rem; }
-.archive.is-hero .ref-filters button { padding: 0 0.6rem; font-size: 0.78rem; min-height: 32px; }
-@media (max-width: 359px) { .archive.is-hero .ref-filters { justify-content: flex-start; } }   /* very narrow phones: scroll the row */
+.archive.is-hero .ref-filters { justify-content: center; }
 .archive.is-hero .arch-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; width: 100%; max-width: 34rem; margin-top: 1.25rem; }
 .arch-quick > button { border: 0; border-radius: 0.9rem; min-height: 44px; padding: 0 0.8rem; background: var(--surface); color: var(--label); font: inherit; font-size: 0.9375rem; font-weight: 600;
   box-shadow: inset 0 0 0 0.5px var(--sep); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1564,8 +1564,9 @@ body { font-variant-numeric: tabular-nums; }
 .alm-trophy { flex: none; width: 4.6rem; height: auto; filter: drop-shadow(0 10px 16px rgba(140,106,31,.35)); }
 .archive .ref-field { background: rgba(253,251,247,.72); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border-radius: 1.1rem; box-shadow: 0 8px 24px rgba(19,34,56,.1), inset 0 0 0 1px rgba(110,84,50,.16), inset 0 1px 0 rgba(255,255,255,.8); }
 :root[data-theme="dark"] .archive .ref-field { background: rgba(20,33,49,.7); box-shadow: 0 8px 24px rgba(0,0,0,.3), inset 0 0 0 1px rgba(246,243,235,.1); }
-.archive .ref-filters { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 0.15rem 0; }
-.archive .ref-filters button { flex: none; padding: 0.42rem 0.9rem; border-radius: 99px; border: 0; background: var(--surface); color: var(--label); font-weight: 700; font-size: 0.85rem; box-shadow: inset 0 0 0 1px var(--card-border, rgba(110,84,50,.16)); }
+/* six compact white pills that wrap (never scroll or clip) on every iPhone width */
+.archive .ref-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0.15rem 0; }
+.archive .ref-filters button { flex: none; padding: 6px 12px; line-height: 1.25; white-space: nowrap; border-radius: 99px; border: 0; background: var(--surface); color: var(--label); font-weight: 700; font-size: 13px; box-shadow: inset 0 0 0 1px var(--card-border, rgba(110,84,50,.16)); }
 .archive .ref-filters button[aria-selected="true"] { background: #1B4332; color: #F6F3EB; box-shadow: none; }
 .alm-bento { display: grid; gap: 0.75rem; margin-top: 0.9rem; }
 @media (min-width: 720px) { .alm-bento { grid-template-columns: 1fr 1fr; } }
