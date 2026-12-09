@@ -1147,3 +1147,20 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - **About 2KRatings.com:** the site answers automated requests with a Cloudflare bot challenge (HTTP 403 "Just a moment…"). Hooptrax doesn't bypass bot protection or spoof a browser, so there is no 2KRatings.com scraper.
   - To feed live 2KRatings numbers, point `RATINGS_FEED_URL` at an export you're permitted to use (JSON shape in `service/ratings-feed.js`). Every view then picks it up and labels it with that feed's source name.
   - Until then, ratings come from the bundled official November 2026 update (18 players).
+
+## Round 44: 2K27 ratings synced from 2KRatings by default, hourly background sync
+
+- **Default source is 2KRatings** (`service/twokratings.js`). The sync reads the 30 public team roster pages at `https://www.2kratings.com/teams/<team>`. From each page it takes:
+  - OVR and position
+  - the site's official roster-update change (▲/▼ movers)
+  - badge count
+  - attributes, grouped into Hooptrax's seven groups
+- Every view is labeled "Updated via 2KRatings · [time]".
+- **Top 100** is built by sorting the team-page data. The top-100 list page itself was behind a Cloudflare challenge when tested.
+- **2026 Draft Class** is players whose ESPN experience is 0 and who also appear on a 2KRatings roster page.
+- **Override:** if `RATINGS_FEED_URL` is set, that JSON feed is used instead. `RATINGS_2KRATINGS=off` turns off the 2KRatings fetch.
+- **Schedule:** a background sync runs 5 seconds after server start, then every 60 minutes (`RATINGS_TTL_MIN`). The cooldown-limited `POST /api/2k27-ratings/refresh` endpoint is unchanged.
+- **Blocked pages are never bypassed.** The fetcher sends an honest `Hooptrax/1.0` user agent and pauses between requests.
+  - A team page that returns a Cloudflare challenge or an error is not retried. That team keeps its last verified 2KRatings rows, and the miss is reported in `/api/2k27-ratings/status`.
+  - A sync replaces published data only if it passes all three gates: at least 20 team pages parsed, at least 300 players, and a top OVR between 90 and 99. If it fails, the app falls back to the last cache, then the bundled snapshot.
+- The Clippers slug (`los-angeles-clippers`) was not confirmed during development because that page returned a challenge.

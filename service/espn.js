@@ -194,7 +194,8 @@ export function setRatingsFeedProvider(fn) { ratingsFeed = fn; }
 const dep = (r, p = {}) => (resolver ? resolver(r, p) : load(r, p));
 async function loadRatings() {
   const { buildRatings } = await import("./ratings.js");
-  const [players, league, feed] = await Promise.all([dep("players").catch(() => null), dep("league").catch(() => null), ratingsFeed ? ratingsFeed().catch(() => null) : null]);
+  const [players, league] = await Promise.all([dep("players").catch(() => null), dep("league").catch(() => null)]);
+  const feed = ratingsFeed ? await ratingsFeed({ league }).catch(() => null) : null;   // league: 2KRatings names are matched to ESPN rosters
   return buildRatings({ players, league, feed });
 }
 /* Starting lineups + five-slot positions (service/lineups.js): latest box-score starters, depth charts, 2K27 positions. */

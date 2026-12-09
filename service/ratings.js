@@ -119,7 +119,7 @@ export function buildRatings({ players = null, league = null, feed = null } = {}
   out.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
   const rosterSize = new Set(roster.map((r) => String(r.id))).size;
   const syncedAt = feed?.syncedAt || (official.asOf ? new Date(`${official.asOf}T12:00:00Z`).toISOString() : null);
-  const note = `Official NBA 2K27 OVR for ${out.length}${rosterSize ? ` of ${rosterSize}` : ""} active players from ${official.source || "the official ratings feed"}. Players without an official rating aren't shown; Hooptrax never estimates 2K ratings.`;
+  const note = `NBA 2K27 OVR for ${out.length}${rosterSize ? ` of ${rosterSize}` : ""} active players from ${official.source || "the official ratings feed"}. Players without an official rating aren't shown; Hooptrax never estimates 2K ratings.`;
   return { asOf: now.toISOString(), syncedAt, note, coverage: { official: out.length, roster: rosterSize, unmatched: official.players.length - out.length },
     source: { name: official.source || "", asOf: official.asOf || null, live: !!feed?.live, players: official.players.length },
     players: out, teams: teamRatings(official.teams || [], league?.teams || {}) };

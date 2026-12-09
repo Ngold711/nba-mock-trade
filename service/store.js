@@ -31,7 +31,7 @@ export const TTL = {
   league: 30 * MIN,        // all 30 rosters, warmed at startup
   sneakers: 15 * MIN,      // sneaker deals: news checked every 15 min, the directory feed re-read daily
   lineups: 30 * MIN,       // starting fives from the latest box scores + depth charts (also refreshed after finals)
-  ratings: (Number(typeof process !== "undefined" && process.env?.RATINGS_TTL_MIN) || 360) * MIN,   // 2K27 ratings sync (service/ratings2k.js), every 6 h; POST /api/2k27-ratings/refresh forces one
+  ratings: (Number(typeof process !== "undefined" && process.env?.RATINGS_TTL_MIN) || 60) * MIN,   // 2K27 ratings sync (service/ratings2k.js), hourly; the server also forces one in the background
   schedule: 30 * MIN,
   teamstats: 60 * MIN,
   sos: 60 * MIN,

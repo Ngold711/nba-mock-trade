@@ -27,13 +27,18 @@ const log = (...a) => { if (!QUIET) console.log(new Date().toISOString(), ...a);
 export const store = createStore({ log: (m) => log("[store]", m) });
 const liveStore = store;            // the live-data cache, for routes where `store` is the accounts store
 setResolver((resource, params) => store.get(resource, params).then((r) => r.data));
-// Official NBA 2K27 ratings (service/ratings2k.js): RATINGS_FEED_URL (+ RATINGS_FEED_URL_2 cross-check), synced every
-// 30 minutes, at start-up and after finals; the last verified sync survives restarts in data/ratings-feed.json.
-setRatingsFeedProvider(async () => {
+// NBA 2K27 ratings (service/ratings2k.js): 2KRatings.com by default (service/twokratings.js), or RATINGS_FEED_URL when set;
+// synced at start-up and hourly in the background; the last verified sync survives restarts in data/ratings-feed.json.
+setRatingsFeedProvider(async ({ league } = {}) => {
   const fsp = await import("node:fs/promises");
-  return syncRatings({ env: process.env, io: fsp, cacheDir: new URL("./data/", import.meta.url), cacheFile: new URL("./data/ratings-feed.json", import.meta.url),
+  return syncRatings({ env: process.env, io: fsp, league, cacheDir: new URL("./data/", import.meta.url), cacheFile: new URL("./data/ratings-feed.json", import.meta.url),
     snapshotFile: new URL("./ratings_2k27.json", import.meta.url), log: (m) => log(m) });
 });
+// Background 2K27 sync: once at start-up, then every RATINGS_TTL_MIN (default 60) minutes, no request needed.
+const RATINGS_EVERY_MS = (Number(process.env.RATINGS_TTL_MIN) || 60) * 60e3;
+const syncRatingsNow = () => store.get("ratings", {}, { force: true }).catch((e) => log("[ratings] background sync:", e.message));
+setTimeout(syncRatingsNow, 5000).unref?.();
+setInterval(syncRatingsNow, RATINGS_EVERY_MS).unref?.();
 
 // Sneaker deals: SNEAKERS_FEED_URL (an endorsement-directory export, same shape as sneakers.json) re-read once a day,
 // the last good copy kept in data/sneakers-feed.json; otherwise the bundled sneakers.json.
