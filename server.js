@@ -810,8 +810,18 @@ import { clean } from "./service/moderation.js";
 const cleanModerated = (s, max) => { const r = clean(s, { max }); return r.ok ? { text: r.text } : { error: r.error }; };
 import { randomBytes } from "node:crypto";
 let accounts = null;
+// If the database can't be reached, don't make every request wait out a fresh connection attempt:
+// fail fast for 60 s after a failure, then try again (one attempt at a time).
+let acctFailedAt = 0, acctFailure = null;
 async function acct() {
-  return (accounts ||= openStore({ file: process.env.ACCOUNTS_FILE || join(ROOT, "data", "hooptrax_users.json") }).then((s) => { log(`[accounts] storage: ${s.kind}`); return s; }).catch((e) => { accounts = null; throw e; }));
+  if (!accounts && acctFailure && Date.now() - acctFailedAt < 60000) throw acctFailure;
+  return (accounts ||= openStore({ file: process.env.ACCOUNTS_FILE || join(ROOT, "data", "hooptrax_users.json") })
+    .then((s) => { acctFailure = null; log(`[accounts] storage: ${s.kind}`); return s; })
+    .catch((e) => {
+      accounts = null; acctFailedAt = Date.now(); acctFailure = e;
+      log(`[accounts] database unreachable (${e.code || ""} ${e.message || e}); failing fast for 60 s`.replace(/\s+/g, " "));
+      throw e;
+    }));
 }
 let jwtSecret = process.env.JWT_SECRET || null;
 async function secret() {
@@ -1844,6 +1854,8 @@ async function snapshotStore() {
   if (apiSnap) return apiSnap;
   const s = await acct().catch(() => null);
   const { createApiSnapshot } = await import("./service/api-snapshot.js");
+  // DB configured but unreachable right now: use the file for this call and try the DB again next time.
+  if (!s && process.env.DATABASE_URL) return createApiSnapshot({ file: join(ROOT, "data", "api-cache.json.gz"), io: { readFile, writeFile } });
   return (apiSnap = createApiSnapshot(s?.kind === "postgres" && s.pool ? { pool: s.pool } : { file: join(ROOT, "data", "api-cache.json.gz"), io: { readFile, writeFile } }));
 }
 export async function restoreApiCache() {
