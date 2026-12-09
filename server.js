@@ -1405,7 +1405,7 @@ async function gridFor(seed) {
  *  tag = that answer's real share of community picks; a cell nobody has picked shows "1/N" (one of N valid answers). */
 let gridPreviewMemo = { at: 0, body: null, p: null };
 async function buildGridPreview() {
-  const F = await loadFacts(), accounts = await acct().catch(() => OFFLINE_ARCADE);
+  const F = await loadFacts(), accounts = await acctOrOffline();
   const date = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), seed = dailySeed(date);
   const g = await gridFor(seed), counts = await accounts.pickCounts(seed).catch(() => ({}));
   const pctTxt = (x) => `${x < 10 ? x.toFixed(1).replace(/\.0$/, "") : Math.round(x)}%`;
@@ -1484,11 +1484,13 @@ const OFFLINE_ARCADE = Object.freeze({
   pickCounts: async () => ({}), recordPick: async () => ({ count: 1, total: 1 }),
   arcadeFor: async () => [], addArcade: async () => {}, leaderboard: async () => [],
 });
+/** The accounts store if it answers within `ms`, else OFFLINE_ARCADE (a connection attempt in progress never blocks a game). */
+const acctOrOffline = (ms = 400) => Promise.race([acct().catch(() => OFFLINE_ARCADE), new Promise((r) => setTimeout(r, ms, OFFLINE_ARCADE))]);
 async function arcadeRoute(req, res, m, q) {
   noStore(res);
   // The games run on the bundled player_facts.json; the database only adds pick percentages, history and leaderboards.
   // If it can't be reached, play on without those instead of failing the whole game.
-  const what = m[1], F = await loadFacts(), store = await acct().catch(() => OFFLINE_ARCADE), user = store === OFFLINE_ARCADE ? null : await currentUser(req).catch(() => null);
+  const what = m[1], F = await loadFacts(), store = await acctOrOffline(), user = store === OFFLINE_ARCADE ? null : await currentUser(req).catch(() => null);
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
   if (req.method === "POST" && !arcadeLimiter.hit(user?.id || ip)) return json(res, 429, { error: "Slow down a little and try again" });
   const body = req.method === "POST" ? await readJson(req, res, 16 * 1024) : null; if (req.method === "POST" && !body) return;
