@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="ui/fetch-cache.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>NBA Mount Rushmore · Hooptrax</title>
+<meta name="description" content="Pick any franchise's four all-time greats and carve them into a granite Mount Rushmore you can download and share." />
+<meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
+<meta name="color-scheme" content="dark light" />
+<script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8F7F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<link rel="manifest" href="/public/manifest.json?v=3" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Hooptrax" />
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="public/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+<meta property="og:site_name" content="Hooptrax" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="NBA Mount Rushmore · Hooptrax" />
+<meta property="og:description" content="Pick any franchise's four all-time greats and carve them into a granite Mount Rushmore you can download and share." />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/rushmore.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="NBA Mount Rushmore · Hooptrax" />
+<meta name="twitter:description" content="Pick any franchise's four all-time greats and carve them into a granite Mount Rushmore you can download and share." />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="ui/base.css" />
+<link rel="stylesheet" href="ui/games.css" />
+</head>
+<body>
+<style>
+.rush .rm-top { display: flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; }
+.rush .rm-back { display: inline-flex; align-items: center; gap: 0.2rem; border: 0; background: none; padding: 0.35rem 0.2rem; color: var(--accent); font: 650 1rem var(--font-sans); cursor: pointer; }
+.rush .rm-back svg { width: 0.75rem; height: 0.75rem; }
+.rush .rm-step { margin-left: auto; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label-3); }
+.rush .rm-dots { display: flex; gap: 0.3rem; } .rush .rm-dots i { width: 1.4rem; height: 0.25rem; border-radius: 99px; background: var(--fill-strong); } .rush .rm-dots i.on { background: var(--accent); }
+.rush .large-title { margin-top: 0.2rem; }
+.rush .g-note { margin: 0.15rem 0 0.75rem; color: var(--label-2); font-size: 0.9rem; }
+.rush [hidden] { display: none !important; }
+.rush .seg { --n: 2; margin: 0.25rem 0 0.75rem; min-height: 2.25rem; }
+.rush .seg button { font-size: 0.875rem; font-weight: 650; }
+.rush .seg .thumb { transition: transform 280ms cubic-bezier(.2,.8,.2,1); }
+.rush .seg[data-i="1"] .thumb { transform: translateX(100%); }
+.rush .rm-presets { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.75rem; }
+.rush .chip { border: 1px solid var(--card-border); background: var(--surface); color: var(--label-2); border-radius: 999px; padding: 0.4rem 0.8rem; font: 650 0.8125rem var(--font-sans); cursor: pointer; }
+.rush .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.rush .rm-custom { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin: -0.25rem 0 0.75rem; }
+.rush .rm-custom label { display: grid; gap: 0.2rem; font-size: 0.6875rem; font-weight: 700; color: var(--label-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.rush select { min-height: 2.25rem; border-radius: 0.6rem; border: 1px solid var(--card-border); background: var(--surface); color: var(--label); font: 600 0.875rem var(--font-sans); padding: 0 0.4rem; }
+.rush .search { width: 100%; box-sizing: border-box; min-height: 2.75rem; margin-bottom: 0.75rem; }
+.rush .rm-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+.rush .rm-team { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem; padding: 0.8rem 0.75rem 0.9rem; border-radius: 1.1rem; border: 1px solid var(--card-border); background: var(--surface); color: var(--label); text-align: left; cursor: pointer; overflow: hidden; font: inherit; box-shadow: var(--shadow-sm); }
+.rush .rm-team::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.3rem; background: linear-gradient(90deg, var(--c1) 0 60%, var(--c2) 60%); }
+.rush .rm-team::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--c1) 16%, transparent), transparent 70%); pointer-events: none; }
+.rush .rm-team img { width: 2.6rem; height: 2.6rem; object-fit: contain; position: relative; }
+.rush .rm-team b { position: relative; font-size: 0.875rem; line-height: 1.2; }
+.rush .rm-team small { display: block; font-weight: 600; font-size: 0.6875rem; color: var(--label-3); margin-top: 0.1rem; }
+.rush .rm-head { display: flex; align-items: center; gap: 0.75rem; margin: 0.25rem 0 0.75rem; }
+.rush .rm-head img { width: 3rem; height: 3rem; object-fit: contain; }
+.rush .rm-head h1 { margin: 0; }
+.rush { padding-bottom: 6rem; }
+.rush .rm-pick { position: sticky; top: calc(env(safe-area-inset-top) + 3.4rem); z-index: 5; padding: 0.55rem; margin: 0 -0.25rem 0.75rem; border-radius: 1.1rem; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); border: 1px solid var(--card-border); }
+.rush .rm-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.45rem; border-radius: 1.1rem; }
+.rush .rm-slot { position: relative; display: grid; justify-items: center; gap: 0.25rem; padding: 0.5rem 0.2rem 0.45rem; border-radius: 0.85rem; border: 1.5px dashed var(--fill-strong); background: var(--surface); color: var(--label); font: inherit; cursor: pointer; min-width: 0; }
+.rush .rm-slot.filled { border-style: solid; border-color: var(--card-border); }
+.rush .rm-slot.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+.rush .rm-slot .n { font-size: 0.6875rem; font-weight: 700; line-height: 1.15; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 1.6em; }
+.rush .rm-slot .pos { position: absolute; top: 0.25rem; left: 0.3rem; font-size: 0.625rem; font-weight: 800; color: var(--label-3); }
+.rush .rm-slot .x { position: absolute; top: 0.1rem; right: 0.15rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.9rem; color: var(--label-3); }
+.rush .rm-slot .empty { width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--label-3); font-weight: 800; }
+.rush .rm-tools { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; }
+.rush .rm-tools .search { margin: 0; }
+.rush .rm-filter { margin: 0.5rem 0 0.25rem; font-size: 0.8125rem; color: var(--label-3); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.rush .rm-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+.rush .rm-row { display: grid; grid-template-columns: auto 1fr auto; gap: 0.7rem; align-items: center; width: 100%; padding: 0.6rem 0.7rem; border-radius: 1rem; border: 1px solid var(--card-border); background: var(--surface); color: var(--label); text-align: left; font: inherit; cursor: pointer; }
+.rush .rm-row.picked { border-color: var(--accent); background: var(--accent-soft); }
+.rush .rm-row .ak-face { --s: 3.1rem; }
+.rush .rm-row .ak-face img { object-position: 50% 10%; }
+.rush .rm-row .nm { font-weight: 750; font-size: 0.95rem; }
+.rush .rm-row .nm i { font-style: normal; font-weight: 650; font-size: 0.75rem; color: var(--label-3); margin-left: 0.3rem; }
+.rush .rm-row .yrs { display: block; font-size: 0.75rem; font-weight: 650; color: var(--label-2); margin-top: 0.1rem; font-variant-numeric: tabular-nums; }
+.rush .rm-row .st { display: block; font-size: 0.75rem; color: var(--label-3); margin-top: 0.1rem; font-variant-numeric: tabular-nums; }
+.rush .rm-acc { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.3rem; }
+.rush .rm-acc span { font-size: 0.6875rem; font-weight: 750; padding: 0.12rem 0.45rem; border-radius: 99px; background: var(--fill); color: var(--label-2); }
+.rush .rm-acc span.gold { background: color-mix(in srgb, #d9a520 22%, transparent); color: color-mix(in srgb, #9a6b00 80%, var(--label)); }
+.rush .rm-row .add { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font-weight: 800; color: var(--label-2); }
+.rush .rm-row.picked .add { background: var(--accent); color: var(--on-accent); }
+.rush .rm-more { margin-top: 0.6rem; }
+.rush .rm-carve { margin-top: 0.45rem; min-height: 2.35rem; font-size: 0.9375rem; }
+.rush .rm-row { scroll-margin-top: 13rem; }
+.rush .rm-pick { padding: 0.45rem; }
+.rush .rm-slot { padding: 0.4rem 0.15rem 0.35rem; gap: 0.15rem; }
+.rush .rm-slot .ak-face, .rush .rm-slot .empty { --s: 2.2rem; width: 2.2rem; height: 2.2rem; }
+.rush .rm-slot .n { -webkit-line-clamp: 1; min-height: 0; font-size: 0.65rem; }
+.rush .rm-carve:disabled { opacity: 0.45; cursor: default; }
+.rush .rm-stage { position: relative; border-radius: 1.1rem; overflow: hidden; background: #1b1d22; aspect-ratio: 4 / 3; box-shadow: var(--shadow-lg); }
+.rush .rm-stage canvas { display: block; width: 100%; height: 100%; }
+.rush .rm-busy { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 0.6rem; color: #eee; font-weight: 650; background: radial-gradient(circle at 50% 40%, #3a3d44, #15171b); }
+.rush .rm-busy i { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: #fff; animation: rmspin 0.9s linear infinite; }
+@keyframes rmspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rush .rm-busy i { animation-duration: 3s; } }
+.rush .rm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+.rush .rm-actions .g-cta { margin: 0; }
+.rush .rm-src { margin-top: 1rem; font-size: 0.75rem; color: var(--label-3); line-height: 1.45; }
+</style>
+<header class="bar" id="bar"></header>
+<main class="hub-page game rush">
+  <div class="rm-top"><button class="rm-back press" type="button" id="back"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2.5L4 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backTxt">Arcade</span></button>
+    <span class="rm-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="rm-step" id="stepTxt">Step 1 of 3</span></div>
+
+  <section id="s1">
+    <h1 class="large-title">NBA Mount Rushmore</h1>
+    <p class="g-note">Pick a franchise, choose four all-time greats, and carve them into the mountain.</p>
+    <div class="seg" id="mode" role="group" aria-label="Mode" data-i="0"><span class="thumb"></span>
+      <button type="button" data-mode="all" aria-pressed="true">All-Time Franchise</button><button type="button" data-mode="pos" aria-pressed="false">By Position</button></div>
+    <div id="posBox" hidden>
+      <div class="rm-presets" id="presets"></div>
+      <div class="rm-custom" id="custom"></div>
+    </div>
+    <input class="search" id="teamQ" type="search" placeholder="Search 30 franchises" autocomplete="off" aria-label="Search teams" />
+    <div class="rm-teams" id="teams"></div>
+  </section>
+
+  <section id="s2" hidden>
+    <div class="rm-head"><img id="tLogo" alt="" /><h1 class="large-title" id="tName"></h1></div>
+    <div class="rm-pick"><div class="rm-slots" id="slots"></div><button class="g-cta press rm-carve" type="button" id="carve" disabled>Carve Monument</button></div>
+    <div class="rm-tools">
+      <input class="search" id="pq" type="search" placeholder="Search franchise players" autocomplete="off" aria-label="Search players" />
+      <select id="sort" aria-label="Sort players">
+        <option value="best">Legends first</option><option value="tenure">Tenure (seasons)</option><option value="g">Games played</option><option value="pts">Points with team</option><option value="acc">Accolades</option>
+      </select>
+    </div>
+    <div class="rm-filter" id="filterTxt"></div>
+    <ul class="rm-list" id="list"></ul>
+    <button class="g-cta ghost press rm-more" type="button" id="more" hidden>Show more</button>
+  </section>
+
+  <section id="s3" hidden>
+    <h1 class="large-title" id="mTitle">Mount Rushmore</h1>
+    <div class="rm-stage"><canvas id="monument" width="1600" height="1200" aria-label="Carved Mount Rushmore"></canvas><div class="rm-busy" id="busy"><i></i><span id="busyTxt">Carving…</span></div></div>
+    <div class="rm-actions">
+      <button class="g-cta press" type="button" id="dl">Download Image</button>
+      <button class="g-cta ghost press" type="button" id="share">Copy Share Link</button>
+    </div>
+    <button class="g-cta ghost press" type="button" id="edit">Edit Picks</button>
+    <p class="rm-src">Stats, years and accolades are with this franchise only (predecessor cities count, e.g. Seattle for OKC), from Hooptrax's player database (Basketball-Reference-derived seasons; championships, Finals MVPs, season awards and retired numbers from NBA history records). The stone is generated on your device from official headshots.</p>
+  </section>
+</main>
+<script src="data.js"></script>
+<script type="module">
+import { mountShell } from "./ui/shell.js";
+import { esc } from "./ui/avatar.js";
+import { face, logo, LS } from "./ui/arcade-kit.js";
+import { carveMonument, loadHeadshot } from "./ui/rushmore-canvas.js";
+const shell = mountShell({ active: "rushmore" });
+const $ = (s) => document.querySelector(s);
+const toast = (m) => shell.toast?.(m);
+
+const TEAMS = {
+  ATL: ["Atlanta Hawks", "#C8102E", "#FDB927"], BOS: ["Boston Celtics", "#007A33", "#BA9653"], BKN: ["Brooklyn Nets", "#000000", "#A1A1A4"], CHA: ["Charlotte Hornets", "#1D1160", "#00788C"],
+  CHI: ["Chicago Bulls", "#CE1141", "#000000"], CLE: ["Cleveland Cavaliers", "#860038", "#FDBB30"], DAL: ["Dallas Mavericks", "#00538C", "#B8C4CA"], DEN: ["Denver Nuggets", "#0E2240", "#FEC524"],
+  DET: ["Detroit Pistons", "#C8102E", "#1D42BA"], GSW: ["Golden State Warriors", "#1D428A", "#FFC72C"], HOU: ["Houston Rockets", "#CE1141", "#C4CED4"], IND: ["Indiana Pacers", "#002D62", "#FDBB30"],
+  LAC: ["LA Clippers", "#C8102E", "#1D428A"], LAL: ["Los Angeles Lakers", "#552583", "#FDB927"], MEM: ["Memphis Grizzlies", "#5D76A9", "#12173F"], MIA: ["Miami Heat", "#98002E", "#F9A01B"],
+  MIL: ["Milwaukee Bucks", "#00471B", "#EEE1C6"], MIN: ["Minnesota Timberwolves", "#0C2340", "#78BE20"], NOP: ["New Orleans Pelicans", "#0C2340", "#C8102E"], NYK: ["New York Knicks", "#006BB6", "#F58426"],
+  OKC: ["Oklahoma City Thunder", "#007AC1", "#EF3B24"], ORL: ["Orlando Magic", "#0077C0", "#C4CED4"], PHI: ["Philadelphia 76ers", "#006BB6", "#ED174C"], PHX: ["Phoenix Suns", "#1D1160", "#E56020"],
+  POR: ["Portland Trail Blazers", "#E03A3E", "#000000"], SAC: ["Sacramento Kings", "#5A2D81", "#63727A"], SAS: ["San Antonio Spurs", "#C4CED4", "#000000"], TOR: ["Toronto Raptors", "#CE1141", "#000000"],
+  UTA: ["Utah Jazz", "#002B5C", "#F9A01B"], WAS: ["Washington Wizards", "#002B5C", "#E31837"],
+};
+const FORMER = { OKC: "incl. Seattle SuperSonics", BKN: "incl. New Jersey Nets", LAL: "incl. Minneapolis", SAC: "incl. Kansas City, Cincinnati", ATL: "incl. St. Louis, Milwaukee", DET: "incl. Fort Wayne",
+  GSW: "incl. Philadelphia, San Francisco", PHI: "incl. Syracuse Nationals", LAC: "incl. Buffalo, San Diego", HOU: "incl. San Diego", UTA: "incl. New Orleans Jazz", WAS: "incl. Baltimore, Chicago",
+  MEM: "incl. Vancouver", NOP: "incl. New Orleans Hornets", CHA: "incl. Bobcats" };
+// Positions in the database are Guard / Forward / Center (Basketball-Reference style, e.g. "G-F"), so slots lock to those.
+const POS_NAME = { "": "Any", G: "Guard", F: "Forward", C: "Center" };
+const PRESETS = [["guards", "All-Time Guards", ["G", "G", "G", "G"]], ["wings", "All-Time Wings", ["G", "F", "F", "G"]], ["bigs", "All-Time Bigs", ["F", "C", "C", "F"]], ["classic", "Lineup: G · G · F · C", ["G", "G", "F", "C"]], ["custom", "Custom", null]];
+const PRESET_TITLE = { guards: "All-Time Guards", wings: "All-Time Wings", bigs: "All-Time Bigs", classic: "All-Time Lineup", custom: "By Position" };
+const groups = (pos) => { const s = String(pos || "").toUpperCase(); return ["G", "F", "C"].filter((k) => s.includes(k)); };
+
+/* ---------- state (kept in the URL and this browser, so Back never loses picks) ---------- */
+const saved = LS.get("rush:state", {});
+const st = { step: 1, team: null, mode: "all", preset: "classic", slotPos: ["G", "G", "F", "C"], picks: [null, null, null, null], active: 0, ...saved, step: saved.step || 1 };
+const q0 = new URLSearchParams(location.search);
+let fromLink = false;
+if (q0.get("team") && TEAMS[q0.get("team").toUpperCase()]) {
+  st.team = q0.get("team").toUpperCase(); st.mode = q0.get("mode") === "pos" ? "pos" : "all";
+  const pos = (q0.get("pos") || "").split(",").map((x) => x.toUpperCase());
+  if (pos.length === 4) st.slotPos = pos.map((x) => (["G", "F", "C"].includes(x) ? x : ""));
+  if (q0.get("preset")) st.preset = q0.get("preset");
+  const ids = (q0.get("p") || "").split(",").filter(Boolean).slice(0, 4);
+  st.picks = [0, 1, 2, 3].map((i) => ids[i] || null);
+  st.step = ids.length === 4 ? 3 : 2; fromLink = ids.length === 4;
+}
+const persist = () => {
+  LS.set("rush:state", { ...st, step: st.step });
+  const u = new URL(location.href); u.search = "";
+  if (st.team && st.step > 1) {
+    u.searchParams.set("team", st.team); u.searchParams.set("mode", st.mode);
+    if (st.mode === "pos") { u.searchParams.set("pos", st.slotPos.join(",")); u.searchParams.set("preset", st.preset); }
+    if (st.picks.some(Boolean)) u.searchParams.set("p", st.picks.map((x) => x || "").join(","));
+  }
+  history.replaceState(null, "", u);
+};
+
+/* ---------- step 1: team + mode ---------- */
+function paintMode() {
+  $("#mode").dataset.i = st.mode === "pos" ? "1" : "0";
+  $("#mode").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode)));
+  $("#posBox").hidden = st.mode !== "pos";
+  $("#presets").innerHTML = PRESETS.map(([k, label]) => `<button type="button" class="chip press" data-preset="${k}" aria-pressed="${st.preset === k}">${esc(label)}</button>`).join("");
+  $("#custom").hidden = st.preset !== "custom";
+  $("#custom").innerHTML = st.slotPos.map((p, i) => `<label>Slot ${i + 1}<select data-slot="${i}">${Object.entries(POS_NAME).map(([k, v]) => `<option value="${k}"${p === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`).join("");
+}
+$("#mode").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; st.mode = b.dataset.mode; paintMode(); persist(); });
+$("#presets").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-preset]"); if (!b) return;
+  st.preset = b.dataset.preset; const p = PRESETS.find((x) => x[0] === st.preset)[2]; if (p) st.slotPos = [...p];
+  paintMode(); persist();
+});
+$("#custom").addEventListener("change", (e) => { const s = e.target.closest("[data-slot]"); if (s) { st.slotPos[+s.dataset.slot] = s.value; persist(); } });
+function paintTeams() {
+  const q = $("#teamQ").value.trim().toLowerCase();
+  const list = Object.entries(TEAMS).filter(([k, [n]]) => !q || n.toLowerCase().includes(q) || k.toLowerCase().includes(q) || (FORMER[k] || "").toLowerCase().includes(q)).sort((a, b) => a[1][0].localeCompare(b[1][0]));
+  $("#teams").innerHTML = list.map(([k, [n, c1, c2]]) => {
+    return `<button type="button" class="rm-team press" data-team="${k}" style="--c1:${c1};--c2:${c2}"><img src="${esc(logo(k))}" alt="" loading="lazy"><b>${esc(n)}<small>${esc(FORMER[k] || " ")}</small></b></button>`;
+  }).join("") || `<p class="g-note">No team matches.</p>`;
+}
+$("#teamQ").addEventListener("input", paintTeams);
+$("#teams").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-team]"); if (!b) return;
+  if (st.team !== b.dataset.team) { st.picks = [null, null, null, null]; st.active = 0; }
+  st.team = b.dataset.team; go(2);
+});
+
+/* ---------- step 2: roster picker ---------- */
+let roster = [], byId = new Map(), shown = 60;
+async function loadRoster(team) {
+  const k = `rush:roster:${team}`;
+  try { const c = JSON.parse(sessionStorage.getItem(k) || "null"); if (c) return c; } catch {}
+  const r = await fetch(`/api/rushmore/${team}`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json());
+  const players = r?.data?.players || [];
+  try { sessionStorage.setItem(k, JSON.stringify(players)); } catch {}
+  return players;
+}
+const accCls = (a) => (/MVP|Champion|retired/.test(a) ? "gold" : "");
+function rowHtml(p) {
+  const picked = st.picks.includes(p.id);
+  const stat = `${p.g.toLocaleString()} G · ${p.ppg} PPG · ${p.rpg} RPG · ${p.apg} APG`;
+  return `<li><button type="button" class="rm-row press${picked ? " picked" : ""}" data-id="${esc(p.id)}">${face({ name: p.name, nba: p.nba, espn: p.espn, teams: [st.team] }, "3.1rem")}
+    <span><span class="nm">${esc(p.name)}<i>${esc(p.pos || "")}</i></span><span class="yrs">${esc(p.years)} · ${p.seasons} season${p.seasons === 1 ? "" : "s"}</span><span class="st">${stat}</span>
+    ${p.acc.length ? `<span class="rm-acc">${p.acc.map((a) => `<span class="${accCls(a)}">${esc(a)}</span>`).join("")}</span>` : ""}</span>
+    <span class="add" aria-hidden="true">${picked ? "✓" : "+"}</span></button></li>`;
+}
+const accScore = (p) => p.score;
+function filtered() {
+  const q = $("#pq").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const need = st.mode === "pos" ? st.slotPos[st.active] : "";
+  let list = roster.filter((p) => (!q || p.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q)) && (!need || groups(p.pos).includes(need)));
+  const by = $("#sort").value;
+  const cmp = { best: (a, b) => b.score - a.score || b.pts - a.pts, tenure: (a, b) => b.seasons - a.seasons || b.g - a.g, g: (a, b) => b.g - a.g, pts: (a, b) => b.pts - a.pts, acc: (a, b) => accScore(b) - accScore(a) || b.acc.length - a.acc.length || b.pts - a.pts }[by];
+  return { list: list.sort(cmp), need };
+}
+function paintSlots() {
+  $("#slots").innerHTML = st.picks.map((id, i) => {
+    const p = id && byId.get(id), pos = st.mode === "pos" && st.slotPos[i] ? st.slotPos[i] : "";
+    return `<button type="button" class="rm-slot press${p ? " filled" : ""}${i === st.active ? " active" : ""}" data-slot="${i}" aria-label="Slot ${i + 1}${p ? `: ${esc(p.name)}` : ""}">
+      ${pos ? `<span class="pos">${pos}</span>` : ""}${p ? `${face({ name: p.name, nba: p.nba, espn: p.espn, teams: [st.team] }, "2.2rem")}<span class="x" data-clear="${i}" aria-label="Remove">×</span>` : `<span class="empty">${["I", "II", "III", "IV"][i]}</span>`}
+      <span class="n">${p ? esc(p.name) : "Open"}</span></button>`;
+  }).join("");
+  const n = st.picks.filter(Boolean).length;
+  $("#carve").disabled = n < 4; $("#carve").textContent = n < 4 ? `Pick ${4 - n} more to carve` : "Carve Monument";
+}
+function paintList() {
+  const { list, need } = filtered();
+  $("#filterTxt").innerHTML = `${list.length.toLocaleString()} of ${roster.length.toLocaleString()} players${need ? ` · slot ${st.active + 1} needs a <b>${POS_NAME[need]}</b>` : ""}`;
+  $("#list").innerHTML = list.slice(0, shown).map(rowHtml).join("") || `<li class="g-note">No players match.</li>`;
+  $("#more").hidden = list.length <= shown;
+}
+const nextOpen = () => { const i = st.picks.findIndex((x) => !x); return i < 0 ? st.active : i; };
+$("#slots").addEventListener("click", (e) => {
+  const x = e.target.closest("[data-clear]");
+  if (x) { st.picks[+x.dataset.clear] = null; st.active = +x.dataset.clear; }
+  else { const b = e.target.closest("[data-slot]"); if (!b) return; st.active = +b.dataset.slot; }
+  paintSlots(); paintList(); persist();
+});
+$("#list").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-id]"); if (!b) return;
+  const id = b.dataset.id, at = st.picks.indexOf(id);
+  if (at >= 0) { st.picks[at] = null; st.active = at; }
+  else { st.picks[st.active] = id; st.active = nextOpen(); }
+  paintSlots(); paintList(); persist();
+  if (st.picks.every(Boolean) && at < 0) toast?.("All four picked. Carve the monument!");
+});
+$("#pq").addEventListener("input", () => { shown = 60; paintList(); });
+$("#sort").addEventListener("change", () => { shown = 60; paintList(); });
+$("#more").addEventListener("click", () => { shown += 80; paintList(); });
+$("#carve").addEventListener("click", () => go(3));
+
+/* ---------- step 3: monument ---------- */
+let carveSeq = 0;
+async function carve() {
+  const my = ++carveSeq, [name, color, alt] = TEAMS[st.team];
+  const ps = st.picks.map((id) => byId.get(id)).filter(Boolean);
+  const title = `${name} All-Time Mount Rushmore`;
+  const subtitle = st.mode === "pos" ? `${PRESET_TITLE[st.preset] || "By Position"} · ${st.slotPos.map((p) => POS_NAME[p] || "Any").join(" · ")}` : `Four faces of franchise history${FORMER[st.team] ? ` (${FORMER[st.team]})` : ""}`;
+  $("#mTitle").textContent = `${name.split(" ").pop()} Mount Rushmore`;
+  $("#busy").hidden = false; $("#busyTxt").textContent = "Fetching headshots…";
+  const [imgs, logoImg] = await Promise.all([Promise.all(ps.map(loadHeadshot)), new Promise((res) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = logo(st.team); })]);
+  try { await document.fonts?.ready; } catch {}
+  if (my !== carveSeq) return;
+  await carveMonument($("#monument"), { players: ps.map((p, i) => ({ name: p.name, years: p.years, img: imgs[i] })), team: { code: st.team, name, color, alt, logoImg }, title, subtitle },
+    (t) => { if (my === carveSeq) $("#busyTxt").textContent = t; });
+  if (my === carveSeq) $("#busy").hidden = true;
+}
+$("#dl").addEventListener("click", () => {
+  const c = $("#monument");
+  c.toBlob(async (blob) => {
+    if (!blob) return toast?.("Couldn't export the image.");
+    const file = `Hooptrax-${st.team}-Mount-Rushmore.png`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, "image/png");
+});
+$("#share").addEventListener("click", async () => {
+  persist(); const url = location.href;
+  try { await navigator.clipboard.writeText(url); toast?.("Share link copied"); }
+  catch { prompt("Copy this link:", url); }
+});
+$("#edit").addEventListener("click", () => go(2));
+
+/* ---------- navigation ---------- */
+async function go(step) {
+  st.step = step;
+  $("#s1").hidden = step !== 1; $("#s2").hidden = step !== 2; $("#s3").hidden = step !== 3;
+  document.querySelectorAll(".rm-dots i").forEach((d, i) => d.classList.toggle("on", i < step));
+  $("#stepTxt").textContent = `Step ${step} of 3`;
+  $("#back").style.visibility = step === 1 ? "hidden" : ""; $("#backTxt").textContent = step === 2 ? "Teams" : "Picks";
+  scrollTo({ top: 0 });
+  persist();
+  if (step === 1) { paintMode(); paintTeams(); return; }
+  const [name] = TEAMS[st.team];
+  $("#tLogo").src = logo(st.team); $("#tName").textContent = name;
+  if (!roster.length || roster.team !== st.team) {
+    $("#list").innerHTML = `<li class="g-note">Loading every ${esc(name)} player…</li>`;
+    try { roster = await loadRoster(st.team); roster.team = st.team; byId = new Map(roster.map((p) => [p.id, p])); }
+    catch { $("#list").innerHTML = `<li class="g-note">Couldn't load the roster. Check your connection and try again.</li>`; return; }
+    st.picks = st.picks.map((id) => (id && byId.has(id) ? id : null));
+  }
+  if (step === 2) { st.active = st.picks[st.active] ? nextOpen() : st.active; paintSlots(); paintList(); return; }
+  if (!st.picks.every(Boolean)) return go(2);
+  carve();
+}
+$("#back").addEventListener("click", () => { if (st.step === 1) location.href = "arcade.html"; else go(st.step - 1); });
+go(st.team && st.step > 1 ? st.step : 1);
+</script>
+</body>
+</html>

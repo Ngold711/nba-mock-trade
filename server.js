@@ -156,7 +156,7 @@ async function serve(res, resource, params) {
 
 /* Image proxy for canvas exports (receipt / ballot cards). Same-origin bytes can never taint a canvas,
    even on browsers that drop ESPN's CORS headers. Locked to ESPN's image CDN so it isn't an open proxy. */
-const IMG_HOSTS = new Set(["a.espncdn.com"]);
+const IMG_HOSTS = new Set(["a.espncdn.com", "cdn.nba.com"]);
 const imgCache = new Map();          // url -> { type, body, at }
 async function proxyImage(req, res, m, q) {
   let target;
@@ -1388,6 +1388,23 @@ const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "u
 }));
 const head = (p) => ({ nba: p.nba || null, espn: p.espn || null });
 const card = (p) => ({ id: p.id, name: p.n, years: `${p.f}–${p.t}`, teams: Object.entries(p.tm || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t), ...head(p) });
+/* ---------------- NBA Mount Rushmore: franchise rosters with team-only stats and accolades ---------------- */
+import { franchiseRoster, historyIndex, TEAMS as RUSH_TEAMS } from "./service/rushmore.js";
+let rushBase = null;
+const rushRosters = new Map();
+async function rushmoreRoute(req, res, m) {
+  const team = String(m[1] || "").toUpperCase();
+  if (!RUSH_TEAMS[team]) return json(res, 404, { error: "Unknown team" });
+  if (!rushRosters.has(team)) {
+    rushBase ||= Promise.all([loadFacts(), loadAllPlayers(), readFile(join(ROOT, "nba_history.json"), "utf8").then(JSON.parse)]).then(([F, A, H]) => ({
+      F, pos: new Map((A?.players || []).map((p) => [p[0], p[2]])), hx: historyIndex(H) }));
+    const { F, pos, hx } = await rushBase;
+    rushRosters.set(team, franchiseRoster(F.players, pos, hx, team));
+  }
+  const [name, color, alt] = RUSH_TEAMS[team];
+  res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" });
+  res.end(JSON.stringify({ data: { team, name, color, alt, players: rushRosters.get(team) } }));
+}
 const easternToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const okDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) && d <= easternToday() && d >= "2026-12-01" ? d : easternToday());
 const gridCache = new Map();
@@ -1544,6 +1561,7 @@ const routes = [
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
+  [/^\/api\/rushmore\/([A-Za-z]{3})$/, rushmoreRoute],
   [/^\/api\/health$/, async (req, res, m, q) => {
     // Default: zero-DB, zero-upstream liveness probe for uptime monitors (keeps the free instance awake) and the browser client.
     // ?full=1 adds the database ping and cache stats for debugging.

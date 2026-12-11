@@ -86,6 +86,11 @@ export function tierPreview(el, players) {
   el.innerHTML = `<div class="pv-tier" aria-hidden="true">${rows.map(([t, ps]) => `<span class="pt-row"><b class="pt-${t}">${t}</b>${ps.map((p) => mini(p, "pt-face")).join("")}</span>`).join("")}</div>`;
 }
 
+export function rushPreview(el, players) {
+  const ps = [players[0], players[3], players[6], players[9]].filter(Boolean); if (ps.length < 4) return;
+  el.innerHTML = `<div class="pv-rush" aria-hidden="true">${ps.map((p, i) => `<span style="--y:${i * 0.3}rem">${mini(p, "pr-face")}</span>`).join("")}</div>`;
+}
+
 export function hiloPreview(el, players) {
   const [a, b] = [players[2], players[5]]; if (!a || !b) return;
   el.innerHTML = `<div class="pv-hilo" aria-hidden="true"><span>${mini(a, "ph-face")}<b class="num">${esc(a.ovr)}</b></span><i>▲<br>▼</i><span>${mini(b, "ph-face")}<b>?</b></span></div>`;

@@ -1529,6 +1529,12 @@ body { font-variant-numeric: tabular-nums; }
 :root[data-theme="dark"] .ax-cream { background: #F1ECE1; }
 .ax-navy { background: linear-gradient(160deg, #1E3550, #132238); color: #F6F3EB; }
 .ax-orange { background: linear-gradient(160deg, #E8763F, #C14F1C); color: #fff; }
+.ax-stone { background: radial-gradient(120% 140% at 0% 0%, #9aa3ad 0%, #6b7178 45%, #3d4147 100%); color: #fff; }
+.ax-stone .ax-k { color: #fde7c9; opacity: 1; }
+.pv-rush { display: flex; align-items: flex-start; padding: 0.15rem 0 0.5rem; }
+.pv-rush span + span { margin-left: -0.35rem; }
+.pv-rush span { margin-top: var(--y); }
+.pv-rush .pr-face { width: 2.4rem; height: 2.4rem; box-shadow: 0 0 0 2px #6b7178; filter: grayscale(1) contrast(1.5) brightness(0.95) sepia(0.15); background: #8b9198 !important; }
 .ax-green { background: linear-gradient(160deg, #24604A, #1B4332); color: #F6F3EB; }
 .ax-art { position: absolute; top: 0.8rem; right: 0.8rem; width: 3.6rem; height: 3.6rem; display: grid; place-items: center; }
 .ax-tall .ax-art { position: static; width: 100%; height: auto; margin-bottom: auto; padding: 0.2rem 0 0.6rem; }
@@ -1633,9 +1639,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .ax-prev:empty { display: none; }
 .ax-tile:not(.ax-tall) .ax-k { margin-top: 0; }
 .ax-tile { align-content: start; } .ax-tile .ax-prev { margin-bottom: auto; padding-bottom: 0.55rem; }
-.pv-face, .pg-face, .pwh-face, .pt-face, .ph-face, .pf-face { position: relative; display: inline-grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--tc, #1B4332); color: #F6F3EB; flex: none; }
-.pv-face i, .pg-face i, .pwh-face i, .pt-face i, .ph-face i, .pf-face i { font-style: normal; font-weight: 800; font-size: 0.6rem; letter-spacing: 0.02em; }
-.pv-face img, .pg-face img, .pwh-face img, .pt-face img, .ph-face img, .pf-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; background: #E9E3D6; }
+.pv-face, .pg-face, .pwh-face, .pt-face, .ph-face, .pf-face, .pr-face { position: relative; display: inline-grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--tc, #1B4332); color: #F6F3EB; flex: none; }
+.pv-face i, .pg-face i, .pwh-face i, .pt-face i, .ph-face i, .pf-face i, .pr-face i { font-style: normal; font-weight: 800; font-size: 0.6rem; letter-spacing: 0.02em; }
+.pv-face img, .pg-face img, .pwh-face img, .pt-face img, .ph-face img, .pf-face img, .pr-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; background: #E9E3D6; }
 .pv-logo, .pg-logo, .pl-logo { width: 100%; height: 100%; object-fit: contain; }
 
 /* NBA Wordle hero grid */

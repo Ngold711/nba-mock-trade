@@ -24,7 +24,7 @@ export const PAGE_TITLES = {
   "live.html": "Live", "gmlab.html": "GM Lab", "archive.html": "NBA Wikipedia", "arcade.html": "Arcade",
   "index.html": "Trade Machine", "draft.html": "Draft Sim", "awards.html": "All-Star & Awards", "reference.html": "NBA Wikipedia",
   "grids.html": "HoopGrids", "whoplays.html": "Who He Play For?",
-  "tierlist.html": "Tier List", "hilo.html": "Higher or Lower", "mcconnell.html": "Wordle",
+  "tierlist.html": "Tier List", "rushmore.html": "Mount Rushmore", "hilo.html": "Higher or Lower", "mcconnell.html": "Wordle",
 };
 const pageOf = (u) => (new URL(u, location.href).pathname.split("/").pop() || "live.html");
 const urlKey = (u) => { const x = new URL(u, location.href); return (x.pathname.split("/").pop() || "live.html") + x.search; };

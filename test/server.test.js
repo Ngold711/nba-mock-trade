@@ -113,3 +113,21 @@ test("hub pages inline first-paint data; health pings the store", async () => {
   const h = await getJson("/api/health?full=1");
   assert.equal(h.status, 200); assert.ok(h.body.db); assert.ok(typeof h.body.dbMs === "number");
 });
+
+import { franchiseRoster, historyIndex, yearRuns, posGroups } from "../service/rushmore.js";
+test("Mount Rushmore: franchise-only years, stats and accolades", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const F = JSON.parse(await readFile(new URL("../player_facts.json", import.meta.url), "utf8")).players;
+  const A = JSON.parse(await readFile(new URL("../all_players.json", import.meta.url), "utf8")).players;
+  const H = JSON.parse(await readFile(new URL("../nba_history.json", import.meta.url), "utf8"));
+  const chi = franchiseRoster(F, new Map(A.map((p) => [p[0], p[2]])), historyIndex(H), "CHI");
+  const mj = chi.find((p) => p.name === "Michael Jordan");
+  assert.equal(chi[0].name, "Michael Jordan");
+  assert.equal(mj.years, "1984–1993, 1994–1998");            // the Wizards years are not Bulls years
+  assert.ok(mj.acc.includes("6× Champion") && mj.acc.includes("6× Finals MVP") && mj.acc.includes("#23 retired"));
+  const okc = franchiseRoster(F, new Map(), historyIndex(H), "OKC");
+  assert.ok(okc.find((p) => p.name === "Gary Payton"), "Seattle seasons count for OKC");
+  assert.ok(!okc.find((p) => p.name === "Kevin Durant").acc.some((a) => /Champion/.test(a)), "Durant's titles were with Golden State");
+  assert.equal(yearRuns([2001, 2002, 2005]), "2000–2002, 2004–2005");
+  assert.deepEqual(posGroups("F-C"), ["F", "C"]);
+});
