@@ -41,7 +41,7 @@
 main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 3rem max(1rem, env(safe-area-inset-left)); }
 .toolbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 1.25rem 0 1rem; }
 .toolbar h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.05; letter-spacing: -0.026em; font-weight: 750; flex: 1; min-width: 10rem; }
-.tabs { --n: 6; width: min(100%, 34rem); }
+.tabs { --n: 5; width: min(100%, 34rem); }
 .tabs button { font-size: 0.8125rem; padding: 0.4rem 0.25rem; }
 @media (max-width: 420px) { .tabs button { font-size: 0.6875rem; padding: 0.4rem 0; letter-spacing: -0.01em; } }
 .feed { display: grid; gap: 0.75rem; padding: 0 0 1rem; }
@@ -106,11 +106,12 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 .pos { color: var(--good); } .neg { color: var(--bad); }
 
 /* Standings hub (Round 37) */
-#standings, #playoffs { display: grid; gap: 0.75rem; min-width: 0; }
+#standings, .po-wrap { display: grid; gap: 0.75rem; min-width: 0; }
 /* ---- Standings: NBA-app style (Round 42) ---- */
-.st-tabs { display: flex; gap: 1.1rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--sep); margin: 0 0 0.25rem; }
+.st-tabs { display: flex; gap: 0.95rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--sep); margin: 0 0 0.25rem; scroll-padding-inline: 1rem; }
+.st-tabs.more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2.2rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2.2rem), transparent); }   /* more tabs to the right */
 .st-tabs::-webkit-scrollbar { display: none; }
-.st-tabs button { all: unset; cursor: pointer; flex: none; padding: 0.55rem 0 0.6rem; font-size: 0.875rem; font-weight: 650; color: var(--label-3); position: relative; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.st-tabs button { all: unset; cursor: pointer; flex: none; padding: 0.55rem 0 0.6rem; font-size: 0.84rem; font-weight: 650; color: var(--label-3); position: relative; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
 .st-tabs button[aria-selected="true"] { color: var(--label); }
 .st-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--accent); }
 .st-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
@@ -168,7 +169,7 @@ tr.cut td { border-top: 1.5px dashed var(--fill-strong); }
 .po-bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(9.4rem, 1fr); gap: 0.6rem; min-width: min-content; }
 .po-col { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; scroll-snap-align: start; }
 .po-stack { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 0.5rem; }
-#playoffs > *, #standings > *, .po-conf, .st-body > * { min-width: 0; }
+.po-wrap > *, #standings > *, .po-conf, .st-body > * { min-width: 0; }
 .po-col h4 { margin: 0 0 0.1rem; font-size: 0.625rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--label-3); }
 .po-card { all: unset; box-sizing: border-box; display: grid; gap: 0.1rem; padding: 0.45rem 0.55rem; border-radius: 0.8rem; background: var(--surface); border: 1px solid var(--card-border); box-shadow: var(--shadow-sm); min-width: 0; }
 button.po-card { cursor: pointer; -webkit-tap-highlight-color: transparent; } button.po-card:active { transform: scale(0.98); }
@@ -316,7 +317,6 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
       <span class="thumb"></span>
       <button type="button" role="tab" data-view="games">Games</button>
       <button type="button" role="tab" data-view="standings">Standings</button>
-      <button type="button" role="tab" data-view="playoffs">Playoffs</button>
       <button type="button" role="tab" data-view="injuries">Injuries</button>
       <button type="button" role="tab" data-view="moves">News</button>
       <button type="button" role="tab" data-view="feed">Feed</button>
@@ -335,7 +335,6 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
     <section class="top-perf" id="topPerf" aria-labelledby="topPerfH"></section>
   </section>
   <section class="view" id="view-standings" hidden><div id="standings"></div></section>
-  <section class="view" id="view-playoffs" hidden><div id="playoffs"></div></section>
   <section class="view" id="view-injuries" hidden>
     <div class="filters">
       <div class="seg" id="injFilter" role="group" aria-label="Status">
@@ -361,7 +360,7 @@ import { createClient } from "./ui/client.js";
 import { avatar, teamLogo, esc } from "./ui/avatar.js";
 import { Spring, createSheet, scrollEdge, springIn } from "./ui/motion.js";
 import { mountShell } from "./ui/shell.js";
-import { mountStandings, mountPlayoffs } from "./ui/standings.js";
+import { mountStandings } from "./ui/standings.js";
 import { traxLoading, traxSvg } from "./ui/mascot.js";
 import { advanced, inMode } from "./service/advanced.js";
 import { CONF_OF } from "./service/allstar.js";
@@ -414,13 +413,14 @@ function statusPill(g) {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ["games", "standings", "playoffs", "injuries", "moves", "feed"];
-const TITLES = { games: "Games", standings: "Standings", playoffs: "Playoffs", injuries: "Injury report", moves: "News", feed: "Community Feed" };
+const VIEWS = ["games", "standings", "injuries", "moves", "feed"];
+const TITLES = { games: "Games", standings: "Standings", injuries: "Injury report", moves: "News", feed: "Community Feed" };
 let current = null, stopView = null;
 const tabs = $("#tabs");
 const tabThumb = new Spring(0, (x) => { tabs.querySelector(".thumb").style.transform = `translateX(${x * 100}%)`; }, 0.001);
 
 function show(view, animate = true) {
+  if (view === "playoffs") { standingsTab = "playoffs"; view = "standings"; if (current === "standings") current = null; }   // Playoffs now lives inside Standings
   if (!VIEWS.includes(view)) view = "games";
   if (view === current) return;
   stopView?.(); stopView = null;
@@ -432,7 +432,7 @@ function show(view, animate = true) {
   animate ? tabThumb.to(i, { damping: 1, response: 0.3 }) : tabThumb.set(i);
   $("#viewTitle").textContent = TITLES[view];
   $("#banner").innerHTML = "";
-  stopView = ({ games: startGames, standings: startStandings, playoffs: startPlayoffs, injuries: startInjuries, moves: startMoves, feed: () => startFeed($("#feed")) })[view]();
+  stopView = ({ games: startGames, standings: startStandings, injuries: startInjuries, moves: startMoves, feed: () => startFeed($("#feed")) })[view]();
 }
 tabs.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.view; });
 addEventListener("hashchange", () => show(location.hash.slice(1)));
@@ -723,8 +723,8 @@ function openWireItem(it) {
 }
 
 /* Standings: collapsed card → Regular Season / NBA Cup / Playoffs, each with Standings | Bracket (ui/standings.js) */
-function startStandings() { return mountStandings($("#standings"), { onError: (err) => console.warn(err), onGame: (id) => openBox(id) }); }
-function startPlayoffs() { return mountPlayoffs($("#playoffs"), { onError: (err) => console.warn(err), onGame: (id) => openBox(id) }); }
+let standingsTab = null;                                     // set by the old #playoffs link: open Standings on its Playoffs tab
+function startStandings() { const tab = standingsTab; standingsTab = null; return mountStandings($("#standings"), { tab, onError: (err) => console.warn(err), onGame: (id) => openBox(id) }); }
 
 /* Injuries */
 let injFilter = "all", injData = [];

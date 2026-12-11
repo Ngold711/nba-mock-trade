@@ -1,8 +1,8 @@
 // Standings + Playoffs for the Live tab, laid out like the NBA app's standings (dense table, no banners).
 //
-//   mountStandings(el)  Conference | League | Division | Emirates NBA Cup (Group Play | Knockout Bracket)
-//   mountPlayoffs(el)   Bracket only: Official Bracket (TBD until seeds lock) | Live Playoff Bracket (projected
-//                       from today's standings); real series take over automatically once the postseason starts.
+//   mountStandings(el)  Conference | League | Division | Emirates NBA Cup (Group Play | Knockout Bracket) | Playoffs (bracket)
+//   Playoffs tab: bracket only, Official Bracket (TBD until seeds lock) | Live Playoff Bracket (projected
+//                 from today's standings); real series take over automatically once the postseason starts.
 //
 // Data: GET /api/standings-hub (ESPN standings + scoreboard days), shared by both views and refreshed every 60s.
 // Clinch codes appear only when ESPN reports one (service/standings-hub.js maps them to the NBA app's letters).
@@ -40,7 +40,7 @@ const segHtml = (id, items, cur, label) => `<div class="seg st-seg" role="tablis
   ${items.map(([k, t]) => `<button type="button" role="tab" data-k="${k}" aria-pressed="${k === cur}" aria-selected="${k === cur}">${t}</button>`).join("")}</div>`;
 
 /* ================= STANDINGS ================= */
-const TABS = [["conf", "Conference"], ["league", "League"], ["div", "Division"], ["cup", "Emirates NBA Cup"]];
+const TABS = [["conf", "Conference"], ["league", "League"], ["div", "Division"], ["cup", "Emirates NBA Cup"], ["playoffs", "Playoffs"]];
 const CUP_VIEWS = [["groups", "Group Play"], ["bracket", "Knockout Bracket"]];
 
 function teamCell(r) {
@@ -89,25 +89,38 @@ function cupBracket(d) {
     </div></div>`;
 }
 
-export function mountStandings(el, { onError, onGame } = {}) {
-  const st = { tab: pref.get("htx:stTab", "conf"), cup: pref.get("htx:stCup", "groups") };
+export function mountStandings(el, { onError, onGame, tab } = {}) {
+  const st = { tab: tab || pref.get("htx:stTab", "conf"), cup: pref.get("htx:stCup", "groups"), po: pref.get("htx:poMode", "official") };
+  if (!PO_MODES.some(([k]) => k === st.po)) st.po = "official";
   if (!TABS.some(([k]) => k === st.tab)) st.tab = "conf";
   let data = null;
   function paint(d = data) {
     data = d; if (!d) { el.innerHTML = `<div class="skeleton"></div>`; return; }
     const confs = d.regular?.conferences || [];
     let body;
-    if (st.tab === "cup") body = `${segHtml("cup", CUP_VIEWS, st.cup, "NBA Cup view")}${st.cup === "bracket" ? cupBracket(d) : cupGroups(d)}`;
+    if (st.tab === "playoffs") body = playoffsBody(d, st.po);
+    else if (st.tab === "cup") body = `${segHtml("cup", CUP_VIEWS, st.cup, "NBA Cup view")}${st.cup === "bracket" ? cupBracket(d) : cupGroups(d)}`;
     else if (!confs.length) body = `<div class="empty">Standings aren't available right now.</div>`;
     else if (st.tab === "conf") body = conferenceTables(confs).map((s) => table(s, { cuts: true })).join("") + legend(true);
     else if (st.tab === "league") body = leagueTable(confs).map((s) => table(s)).join("") + legend(false);
     else body = divisionTables(confs).map((s) => table(s)).join("") + legend(false);
     el.innerHTML = `<nav class="st-tabs" role="tablist" aria-label="Standings view">${TABS.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === st.tab}">${t}</button>`).join("")}</nav>
-      <div class="st-body">${body}</div><p class="st-asof">${esc(d.season)} · updated ${new Date(d.asOf || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>`;
+      <div class="st-body${st.tab === "playoffs" ? " st-po" : ""}">${body}</div><p class="st-asof">${esc(d.season)} · updated ${new Date(d.asOf || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>`;
+    // the tab row scrolls on narrow phones: keep the chosen tab in view, and fade the edge while more tabs sit off to the right
+    const nav = el.querySelector(".st-tabs"), on = nav?.querySelector('[aria-selected="true"]');
+    if (nav) {
+      nav.scrollLeft = scrollX0;
+      if (on) { const r = on.getBoundingClientRect(), nr = nav.getBoundingClientRect();
+        if (r.right > nr.right - 8) nav.scrollLeft += r.right - nr.right + 24; else if (r.left < nr.left) nav.scrollLeft -= nr.left - r.left + 8; }
+      const fade = () => nav.classList.toggle("more", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+      fade(); nav.addEventListener("scroll", () => { scrollX0 = nav.scrollLeft; fade(); }, { passive: true });
+    }
   }
+  let scrollX0 = 0;
   el.addEventListener("click", (e) => {
     const t = e.target.closest("[data-tab]"); if (t) { st.tab = t.dataset.tab; pref.set("htx:stTab", st.tab); return paint(); }
     const s = e.target.closest('[data-seg="cup"] button'); if (s) { st.cup = s.dataset.k; pref.set("htx:stCup", st.cup); return paint(); }
+    const po = e.target.closest('[data-seg="po"] button'); if (po) { st.po = po.dataset.k; pref.set("htx:poMode", st.po); return paint(); }
     const g = e.target.closest("[data-game]"); if (g) onGame?.(g.dataset.game);
   });
   paint(null);
@@ -172,22 +185,11 @@ function playoffBracket(d, mode) {
     : tbdCard("NBA Finals");
   return `${conf("East")}${conf("West")}<section class="po-conf po-finals"><h3>NBA Finals</h3>${finals}</section>`;
 }
-export function mountPlayoffs(el, { onError, onGame } = {}) {
-  let mode = pref.get("htx:poMode", "official"), data = null;
-  if (!PO_MODES.some(([k]) => k === mode)) mode = "official";
-  function paint(d = data) {
-    data = d; if (!d) { el.innerHTML = `<div class="skeleton"></div>`; return; }
-    const real = !!d.playoffs?.real;
-    const note = real ? `<p class="st-note"><span class="po-badge live"><i></i>Playoffs underway</span> Official series, best-of-7 scores and box scores, live.</p>`
-      : mode === "live" ? `<p class="st-note"><span class="po-badge">Projected as of Today</span> Play-In and First Round from the current ${esc(d.season)} standings. Later rounds stay TBD until series are decided.</p>`
-      : `<p class="st-note">Matchups appear here once seeding is official. Switch to <b>Live Playoff Bracket</b> for today's projection.</p>`;
-    el.innerHTML = `<div class="po-top">${segHtml("po", PO_MODES, mode, "Bracket mode")}</div>${note}${playoffBracket(d, real ? "official" : mode)}
-      <p class="st-asof">${esc(d.season)} · updated ${new Date(d.asOf || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>`;
-  }
-  el.addEventListener("click", (e) => {
-    const s = e.target.closest('[data-seg="po"] button'); if (s) { mode = s.dataset.k; pref.set("htx:poMode", mode); return paint(); }
-    const g = e.target.closest("[data-game]"); if (g) onGame?.(g.dataset.game);
-  });
-  paint(null);
-  return poll(el, paint, onError);
+/** Playoffs tab body: mode toggle, status note, bracket. Once real playoff games exist, always the official series. */
+function playoffsBody(d, mode) {
+  const real = !!d.playoffs?.real;
+  const note = real ? `<p class="st-note"><span class="po-badge live"><i></i>Playoffs underway</span> Official series, best-of-7 scores and box scores, live.</p>`
+    : mode === "live" ? `<p class="st-note"><span class="po-badge">Projected as of Today</span> Play-In and First Round from the current ${esc(d.season)} standings. Later rounds stay TBD until series are decided.</p>`
+    : `<p class="st-note">Matchups appear here once seeding is official. Switch to <b>Live Playoff Bracket</b> for today's projection.</p>`;
+  return `<div class="po-top">${segHtml("po", PO_MODES, mode, "Bracket mode")}</div>${note}<div class="po-wrap">${playoffBracket(d, real ? "official" : mode)}</div>`;
 }

@@ -1212,3 +1212,9 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Zoom In is gone: `zoom.html`, its Arcade card and preview, the `/api/arcade/zoom`, `zoom-img` and `zoom-guess` routes, the photo pipeline and its styles. Old `/zoom.html` links redirect to the Arcade (301).
 - The Daily Gauntlet is now HoopGrids + NBA Wordle (2 tiles, "x/2 done today"; the streak counts days with both finished).
 - Saved Zoom In posts open the Arcade; past Zoom In history still counts toward profile streak badges.
+
+## Round 50: Playoffs moved into Standings
+
+- Live › Standings tabs: Conference | League | Division | Emirates NBA Cup | **Playoffs**. The Playoffs tab is the same bracket view (Official Bracket | Live Playoff Bracket, real series once the postseason starts, box-score drill-downs), now rendered by `mountStandings` (`playoffsBody` in `ui/standings.js`).
+- The separate top-level Playoffs view is gone (Live tabs: Games | Standings | Injuries | News | Feed). Old `live.html#playoffs` links open Standings on the Playoffs tab.
+- The Standings tab row scrolls on narrow phones: the selected tab is kept in view and the right edge fades while more tabs are off-screen.
