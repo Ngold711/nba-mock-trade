@@ -7,7 +7,7 @@ export const WIRE_FILTERS = {
   scores: (i) => ["LIVE", "FINAL"].includes(i.tag),
 };
 
-const TX_TAG = { trade: "TRADE", signing: "SIGNING", release: "MOVE", assignment: "MOVE", suspension: "MOVE", other: "MOVE" };
+const TX_TAG = { trade: "TRADE", signing: "SIGNING", release: "MOVE", assignment: "MOVE", suspension: "MOVE", hire: "MOVE", fire: "MOVE", other: "MOVE" };
 
 /**
  * @param {{news?, transactions?, injuries?, scoreboard?}} feeds  normalized service data

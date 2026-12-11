@@ -12,9 +12,9 @@ const NICK = [["Trail Blazers", "POR"], ["Blazers", "POR"], ["Timberwolves", "MI
   ["Warriors", "GS"], ["Rockets", "HOU"], ["Pacers", "IND"], ["Clippers", "LAC"], ["Lakers", "LAL"], ["Grizzlies", "MEM"], ["Heat", "MIA"], ["Bucks", "MIL"], ["Pelicans", "NO"],
   ["Knicks", "NY"], ["Thunder", "OKC"], ["Magic", "ORL"], ["Suns", "PHX"], ["Kings", "SAC"], ["Spurs", "SA"], ["Raptors", "TOR"], ["Jazz", "UTAH"], ["Wizards", "WSH"]];
 // Move verbs. The bare noun "trade(s)" is deliberately NOT here: a trade is a move only when TRADE_DONE_RE reports it.
-const MOVE_RE = /\b(sign(s|ed)?|re-sign(s|ed)?|waive(s|d)?|release(s|d)?|guarantee(s|d)?|assign(s|ed)?|recall(s|ed)?|convert(s|ed)?|suspend(s|ed)?|exercise(s|d)?|decline(s|d)?|extension|extend(s|ed)?|claim(s|ed)?)\b/i;
+const MOVE_RE = /\b(sign(s|ed)?|re-sign(s|ed)?|waive(s|d)?|release(s|d)?|guarantee(s|d)?|assign(s|ed)?|recall(s|ed)?|convert(s|ed)?|suspend(s|ed)?|exercise(s|d)?|decline(s|d)?|extension|extend(s|ed)?|claim(s|ed)?|hire[sd]?|fire[sd]?|dismiss(es|ed)?|part(s|ed)? ways with)\b/i;
 /** A completed (or agreed) trade: "traded", "trade for", "acquire(s|d)", "send(s) X to", "deal X to", "complete/finalize/agree to a trade". */
-export const TRADE_DONE_RE = /\btraded\b|\btrades? (?!for\b|to\b|demand|request|rumou?r|target|buzz)\S+(?: \S+){0,3} to (the )?\S+|\btrades? for\b|\bacquir(e|es|ed|ing)\b|\bsend(s|ing)?\b.{1,60}\bto\b|\bdeal(s|t|ing)?\b.{1,60}\bto\b|\bcomplet(e|es|ed|ing) (a |the )?(\S+ )?trade|\bfinaliz\w* (a |the )?(\S+ )?trade|\bagree(s|d)? (to|on) (a |the )?(\S+ )?trade/i;
+export const TRADE_DONE_RE = /\btraded\b|\btrades? (?!for\b|to\b|demand|request|rumou?r|target|buzz)\S+(?: \S+){0,3} to (the )?\S+|\btrades? for\b|\bacquir(e|es|ed|ing)\b|\bsend(s|ing)?\b[^.?!]{1,60}\bto\b|\bdeal(s|t|ing)?\b[^.?!]{1,60}\bto\b|\bcomplet(e|es|ed|ing) (a |the )?(\S+ )?trade|\bfinaliz\w* (a |the )?(\S+ )?trade|\bagree(s|d)? (to|on) (a |the )?(\S+ )?trade/i;
 /** Trade demands, buzz roundups and contract explainers: never a move, whatever verbs they contain. */
 export const ROUNDUP_RE = /\btrade demands?\b|\bdemands? (a )?trade\b|\bwants? (a )?trade\b|\brequests? (a )?trade\b|\btrade (buzz|request|rumou?rs?|targets?|deadline (buzz|preview|primer))\b|\bnba buzz\b|\blatest on trades\b|\bcontract details\b|\bintel\b|\bworking on\b|\bexplor(e|es|ing)\b|\bopen to\b|\bmailbag\b|\bpower rankings?\b/i;
 const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", "#039": "'", nbsp: " " };
@@ -29,6 +29,8 @@ export const RUMOR_RE = new RegExp([
   "\\bnearing\\b", "close to", "\\bagree(s|d)? to", "\\bagreement\\b", "deal in place", "\\breport(s|ed|edly)?\\b", "\\bsources\\b", "\\bwants? to", "\\bseek(s|ing)?\\b", "\\binquir", "\\bintrigued\\b",
 ].join("|"), "i");
 
+/** Headlines that analyse or ask rather than report a completed move. */
+export const ANALYSIS_RE = /\?|^\s*(what|why|how|will|can|could|should|is|are|does|do|who|which|where|when|grading|grades?|ranking|takeaways|lessons|breaking down|inside)\b|\bmock (trade|draft)s?\b|\btrade ideas?\b|\bwhat (it|this) means\b/i;
 /** Trade chatter / speculation that never counts as a move, even from a top reporter. */
 export const SPECULATION_RE = /\b(available in trades?|open to trad(es|ing)|working on (a )?trade|tops? rival|signals? no interest|shopping|explor(e|es|ing)|interest(ed)? in|linked to|rumou?rs?|could|expected to|plans? to|would|might|may|likely|in talks|talks with|discuss(es|ed|ing)?|consider(s|ed|ing)?|pursu(e|es|ing)|eye(s|ing)?|target(s|ing)?|monitor(s|ing)?|nearing|close to|deal in place|wants? to|seek(s|ing)?|inquir\w*|intrigued|market for|on the block|frontrunner)\b/i;
 /** A reported agreement from a top insider ("Sources: X is signing…", "agreeing to a deal"). */
@@ -48,6 +50,8 @@ export function attributionFor(byline = "", text = "", fallback = "ESPN") {
  */
 export function classifyNews(text, { insider = false } = {}) {
   const t = String(text || "");
+  // Analysis, explainers and question headlines ("What X's past can tell us…", "Will Y re-sign?") are never official moves.
+  if (ANALYSIS_RE.test(t)) return { category: "rumor", kind: TRADE_TALK_RE.test(t) ? "rumor" : "news" };
   const speculative = SPECULATION_RE.test(t);
   if (ROUNDUP_RE.test(t)) return { category: "rumor", kind: TRADE_TALK_RE.test(t) || speculative ? "rumor" : "news" };   // demands, buzz, explainers
   if (insider && AGREED_RE.test(t) && !speculative) return { category: "move", kind: "agreed" };
@@ -147,6 +151,8 @@ export function transactionKind(desc) {
   if (/\b(re-)?sign(s|ed)?\b|\bconvert(s|ed)?\b/.test(d)) return "signing";
   if (/\bassign(s|ed)?\b|\brecall(s|ed)?\b/.test(d)) return "assignment";
   if (/\bsuspend/.test(d)) return "suspension";
+  if (/\b(fire[sd]?|dismiss(es|ed)?|part(s|ed)? ways with|relieved .{0,40}dut(y|ies))\b/.test(d)) return "fire";
+  if (/\b(hire[sd]?|named .{0,60}(coach|president|general manager|gm|executive|assistant)|promot(es|ed) .{0,60}(coach|president|general manager|gm))\b/.test(d)) return "hire";
   return "other";
 }
 

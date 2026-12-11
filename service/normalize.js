@@ -321,6 +321,8 @@ export function transactionKind(desc) {
   if (/\b(re-)?sign(s|ed)?\b|\bconvert(s|ed)?\b/.test(d)) return "signing";
   if (/\bassign(s|ed)?\b|\brecall(s|ed)?\b/.test(d)) return "assignment";
   if (/\bsuspend/.test(d)) return "suspension";
+  if (/\b(fire[sd]?|dismiss(es|ed)?|part(s|ed)? ways with|relieved .{0,40}dut(y|ies))\b/.test(d)) return "fire";
+  if (/\b(hire[sd]?|named .{0,60}(coach|president|general manager|gm|executive|assistant)|promot(es|ed) .{0,60}(coach|president|general manager|gm))\b/.test(d)) return "hire";
   return "other";
 }
 

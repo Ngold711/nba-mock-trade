@@ -52,10 +52,10 @@ test("RealGM rumors vs official moves: speculation never counts as a move", () =
   const r = realgmTransactions(parseRss(xml));
   const by = Object.fromEntries(r.map((t) => [t.team.abbr, [t.category, t.kind]]));
   assert.deepEqual(by.NO, ["rumor", "rumor"]); assert.deepEqual(by.CHI, ["rumor", "rumor"]);
-  assert.deepEqual(by.MIA, ["move", "signing"]); assert.deepEqual(by.LAL, ["rumor", "rumor"]); assert.deepEqual(by.DAL, ["rumor", "news"]);
+  assert.deepEqual(by.MIA, ["move", "signing"]); assert.deepEqual(by.LAL, ["rumor", "rumor"]); assert.deepEqual(by.DAL, ["move", "hire"]);
   const merged = mergeTransactions(espn, [], r);
   assert.ok(merged.filter((t) => t.category === "move").every((t) => !/working on trade|open to trading|exploring/i.test(t.description)));
-  assert.equal(merged.filter((t) => t.category === "rumor").length, 4);
+  assert.equal(merged.filter((t) => t.category === "rumor").length, 3);
   assert.ok(merged.every((t) => t.category === "move" || t.category === "rumor"));
 });
 
@@ -105,4 +105,13 @@ test("trade demands, buzz roundups and contract explainers are never official mo
   }
   assert.equal(classifyNews("Kings could trade Zach LaVine to the Spurs").category, "rumor");
   assert.equal(transactionKind("Signed F X after his trade request was denied."), "signing");
+});
+
+test("Hirings and firings are transactions; analysis and question headlines are not", () => {
+  assert.equal(transactionKind("Fired head coach Doug Christie."), "fire");
+  assert.equal(transactionKind("Named Ann Lee president of basketball operations."), "hire");
+  assert.deepEqual(classifyNews("Kings fire head coach Doug Christie."), { category: "move", kind: "fire" });
+  assert.equal(classifyNews("What Karl-Anthony Towns' past can tell us about his Knicks future. Will he get a new Knicks deal? There's still a lot to figure out.").category, "rumor");
+  assert.equal(classifyNews("NBA mock draft 2027: top 30 picks").category, "rumor");
+  assert.equal(classifyNews("Three trade ideas for the Lakers").category, "rumor");
 });

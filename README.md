@@ -1218,3 +1218,13 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Live › Standings tabs: Conference | League | Division | Emirates NBA Cup | **Playoffs**. The Playoffs tab is the same bracket view (Official Bracket | Live Playoff Bracket, real series once the postseason starts, box-score drill-downs), now rendered by `mountStandings` (`playoffsBody` in `ui/standings.js`).
 - The separate top-level Playoffs view is gone (Live tabs: Games | Standings | Injuries | News | Feed). Old `live.html#playoffs` links open Standings on the Playoffs tab.
 - The Standings tab row scrolls on narrow phones: the selected tab is kept in view and the right edge fades while more tabs are off-screen.
+
+## Round 51 — News: Transactions | Rumors | Injuries
+
+- Live's top tabs are now Games | Standings | News | Feed. Injuries moved inside News.
+- News has three tabs:
+  - **Transactions:** every official move — trades, signings, contracts, waivers/releases, assignments, suspensions, and now hirings and firings (new `hire` / `fire` kinds, labelled Hired / Fired).
+  - **Rumors:** anything that isn't an official move — trade talk, mock trades and drafts, analysis articles and league reports (labelled Rumor or Report).
+  - **Injuries:** the injury report (All / Out / Day-to-day / Other, plus search). Its feed is only watched while the tab is open.
+- Question and analysis headlines ("What X's past can tell us…", "Will Y re-sign?", mock drafts, trade ideas) are never classed as moves, and the "deal … to" trade match no longer runs across sentences.
+- Old `live.html#injuries` links open News › Injuries.

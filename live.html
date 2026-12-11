@@ -41,7 +41,7 @@
 main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inset-right)) 3rem max(1rem, env(safe-area-inset-left)); }
 .toolbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 1.25rem 0 1rem; }
 .toolbar h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.05; letter-spacing: -0.026em; font-weight: 750; flex: 1; min-width: 10rem; }
-.tabs { --n: 5; width: min(100%, 34rem); }
+.tabs { --n: 4; width: min(100%, 34rem); }
 .tabs button { font-size: 0.8125rem; padding: 0.4rem 0.25rem; }
 @media (max-width: 420px) { .tabs button { font-size: 0.6875rem; padding: 0.4rem 0; letter-spacing: -0.01em; } }
 .feed { display: grid; gap: 0.75rem; padding: 0 0 1rem; }
@@ -294,6 +294,9 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .sync-line .src { color: var(--label-3); }
 .news-pills { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; padding: 0.8rem 1rem 0; }
 .news-pills::-webkit-scrollbar { display: none; }
+.moves [hidden] { display: none !important; }
+.news-inj { display: grid; gap: 0.75rem; padding: 0.75rem 0 0.5rem; }
+.news-inj .filters { padding: 0 1rem; }
 .news-pills button { flex: none; border: 0; border-radius: 999px; min-height: 36px; padding: 0 0.9rem; background: transparent; color: var(--label-2); font: inherit; font-size: 0.8125rem; font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--sep); cursor: pointer; }
 .news-pills button[aria-selected="true"] { background: var(--accent); color: #111; box-shadow: none; }
@@ -317,7 +320,6 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
       <span class="thumb"></span>
       <button type="button" role="tab" data-view="games">Games</button>
       <button type="button" role="tab" data-view="standings">Standings</button>
-      <button type="button" role="tab" data-view="injuries">Injuries</button>
       <button type="button" role="tab" data-view="moves">News</button>
       <button type="button" role="tab" data-view="feed">Feed</button>
     </div>
@@ -335,7 +337,8 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
     <section class="top-perf" id="topPerf" aria-labelledby="topPerfH"></section>
   </section>
   <section class="view" id="view-standings" hidden><div id="standings"></div></section>
-  <section class="view" id="view-injuries" hidden>
+  <section class="view" id="view-feed" hidden><div class="feed" id="feed"></div></section>
+  <section class="view" id="view-moves" hidden><div class="panel moves"><div class="news-pills" role="tablist" aria-label="News sections"><button type="button" role="tab" data-nf="move" aria-selected="true">Transactions</button><button type="button" role="tab" data-nf="rumor" aria-selected="false">Rumors</button><button type="button" role="tab" data-nf="injuries" aria-selected="false">Injuries</button></div><p class="sync-line" id="movesSync" aria-live="polite"></p><ul class="list" id="moves" style="padding:0 1rem"></ul><div class="news-inj" id="newsInj" hidden>
     <div class="filters">
       <div class="seg" id="injFilter" role="group" aria-label="Status">
         <span class="thumb"></span>
@@ -347,9 +350,7 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
       <input class="search" id="injSearch" type="search" placeholder="Search players or teams" autocomplete="off" />
     </div>
     <div class="groups" id="injuries"></div>
-  </section>
-  <section class="view" id="view-feed" hidden><div class="feed" id="feed"></div></section>
-  <section class="view" id="view-moves" hidden><div class="panel moves"><div class="news-pills" role="tablist" aria-label="Filter news"><button type="button" role="tab" data-nf="all" aria-selected="true">All</button><button type="button" role="tab" data-nf="move" aria-selected="false">Official Moves</button><button type="button" role="tab" data-nf="rumor" aria-selected="false">Rumors &amp; News</button></div><p class="sync-line" id="movesSync" aria-live="polite"></p><ul class="list" id="moves" style="padding:0 1rem"></ul></div></section>
+  </div></div></section>
 
   <p class="fine">Data from ESPN’s public feeds, refreshed every 20 seconds while games are live and every 15–60 minutes for standings, injuries and rosters. Player photos are served by ESPN’s image CDN; players without one show their initials. Not affiliated with the NBA or ESPN.</p>
 </main>
@@ -413,14 +414,15 @@ function statusPill(g) {
 }
 
 /* ---------- views ---------- */
-const VIEWS = ["games", "standings", "injuries", "moves", "feed"];
-const TITLES = { games: "Games", standings: "Standings", injuries: "Injury report", moves: "News", feed: "Community Feed" };
+const VIEWS = ["games", "standings", "moves", "feed"];
+const TITLES = { games: "Games", standings: "Standings", moves: "News", feed: "Community Feed" };
 let current = null, stopView = null;
 const tabs = $("#tabs");
 const tabThumb = new Spring(0, (x) => { tabs.querySelector(".thumb").style.transform = `translateX(${x * 100}%)`; }, 0.001);
 
 function show(view, animate = true) {
   if (view === "playoffs") { standingsTab = "playoffs"; view = "standings"; if (current === "standings") current = null; }   // Playoffs now lives inside Standings
+  if (view === "injuries") { newsFilter = "injuries"; view = "moves"; if (current === "moves") current = null; }   // Injuries now lives inside News
   if (!VIEWS.includes(view)) view = "games";
   if (view === current) return;
   stopView?.(); stopView = null;
@@ -432,7 +434,7 @@ function show(view, animate = true) {
   animate ? tabThumb.to(i, { damping: 1, response: 0.3 }) : tabThumb.set(i);
   $("#viewTitle").textContent = TITLES[view];
   $("#banner").innerHTML = "";
-  stopView = ({ games: startGames, standings: startStandings, injuries: startInjuries, moves: startMoves, feed: () => startFeed($("#feed")) })[view]();
+  stopView = ({ games: startGames, standings: startStandings, moves: startMoves, feed: () => startFeed($("#feed")) })[view]();
 }
 tabs.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) location.hash = b.dataset.view; });
 addEventListener("hashchange", () => show(location.hash.slice(1)));
@@ -761,18 +763,18 @@ $("#injFilter").addEventListener("click", (e) => {
 $("#injSearch").addEventListener("input", renderInjuries);
 
 /* Transactions */
-const KIND = { trade: "Trade", release: "Waived", signing: "Signed", contract: "Contract", assignment: "Assigned", suspension: "Suspended", other: "Move", agreed: "Agreed", rumor: "Rumor", news: "News" };
-let newsFilter = "all", movesList = [];
+const KIND = { trade: "Trade", release: "Waived", signing: "Signed", contract: "Contract", assignment: "Assigned", suspension: "Suspended", other: "Move", agreed: "Agreed", rumor: "Rumor", news: "Report", hire: "Hired", fire: "Fired" };
+let newsFilter = "move", movesList = [];
 /* "Last synced": when the server last pulled the feeds, and the newest move each source has published. */
 const agoTxt = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return !Number.isFinite(m) ? "" : m <= 0 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
 /* News tab: official moves (ESPN / NBA.com logs, completed RealGM moves) and RealGM rumors & reports. */
 function renderMoves() {
   const el = $("#moves"); if (!el) return;
-  const rows = movesList.filter((t) => newsFilter === "all" || (newsFilter === "rumor" ? t.category === "rumor" : t.category !== "rumor"));
-  const empty = newsFilter === "rumor" ? "No rumors or league reports right now." : newsFilter === "move" ? "No recent official moves." : "No recent moves or news.";
+  const rows = movesList.filter((t) => newsFilter === "rumor" ? t.category === "rumor" : t.category !== "rumor");
+  const empty = newsFilter === "rumor" ? "No rumors or reports right now." : "No recent transactions.";
   el.innerHTML = rows.length ? rows.map((t) => {
     const rumor = t.category === "rumor";
-    const label = rumor ? (t.kind === "news" ? "News" : "Rumor") : KIND[t.kind] || "Move";
+    const label = rumor ? (t.kind === "news" ? "Report" : "Rumor") : KIND[t.kind] || "Move";
     const cls = rumor ? (t.kind === "news" ? " news" : " rumor") : t.kind === "trade" ? " live" : t.kind === "agreed" ? " agreed" : "";
     const desc = t.url ? `<a class="desc" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.description)}</a>` : `<span class="desc">${esc(t.description)}</span>`;
     return `<li class="row${rumor ? " is-rumor" : ""}">${teamLogo(t.team, { size: "2.25rem" })}
@@ -782,10 +784,19 @@ function renderMoves() {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-nf]"); if (!b) return;
+  if (b.dataset.nf === newsFilter) return;
   newsFilter = b.dataset.nf;
-  document.querySelectorAll("[data-nf]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-  renderMoves();
+  paintNewsTab();
 });
+/* News › Transactions | Rumors | Injuries. The injury feed is only watched while its tab is open. */
+let stopInj = null;
+function paintNewsTab() {
+  const inj = newsFilter === "injuries";
+  document.querySelectorAll("[data-nf]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.nf === newsFilter)));
+  $("#moves").hidden = inj; $("#movesSync").hidden = inj; $("#newsInj").hidden = !inj;
+  if (inj && !stopInj) stopInj = startInjuries();
+  if (!inj) { stopInj?.(); stopInj = null; renderMoves(); }
+}
 async function paintMovesSync(meta) {
   const el = $("#movesSync"); if (!el) return;
   const st = await fetch("/api/transactions/status").then((r) => r.json()).then((j) => j.data).catch(() => null);
@@ -802,10 +813,12 @@ async function paintMovesSync(meta) {
 }
 function startMoves() {
   const el = $("#moves"); el.dataset.loaded = "";
-  return client.watch("transactions", {}, (list, meta) => {
+  const stop = client.watch("transactions", {}, (list, meta) => {
     noteMeta(meta); el.dataset.loaded = "1"; paintMovesSync(meta);
-    movesList = list || []; renderMoves();
+    movesList = list || []; if (newsFilter !== "injuries") renderMoves();
   }, (err) => noteError(err, el));
+  paintNewsTab();
+  return () => { stop(); stopInj?.(); stopInj = null; };
 }
 
 createClient().then((c) => {
