@@ -1914,12 +1914,17 @@ function seedArchive() {
   if (archiveSeeded) return archiveSeeded;
   archiveSeeded = (async () => {
     try { const n = newsArchive.load(JSON.parse(await readFile(join(ROOT, "news_archive.json"), "utf8"))); log(`[news] bundled archive: ${n} items`); } catch {}
-    if (NEWS_ARCHIVE_URL) try {
-      const r = await fetch(NEWS_ARCHIVE_URL, { signal: AbortSignal.timeout(10000) });
-      if (r.ok) log(`[news] repo archive: ${newsArchive.load(await r.json())} new items`);
-    } catch (e) { log(`[news] repo archive unavailable (${e.message})`); }
+    await pullRepoArchive();
   })();
   return archiveSeeded;
+}
+/** The newest archive the GitHub Action committed (hourly, [skip render]): merged in at boot and every hour. */
+async function pullRepoArchive() {
+  if (!NEWS_ARCHIVE_URL) return;
+  try {
+    const r = await fetch(NEWS_ARCHIVE_URL, { signal: AbortSignal.timeout(15000) });
+    if (r.ok) log(`[news] repo archive: ${newsArchive.load(await r.json())} new items`);
+  } catch (e) { log(`[news] repo archive unavailable (${e.message})`); }
 }
 const archiveTeams = async () => (await store.get("league").then((r) => r.data).catch(() => null))?.teams || {};
 const archivePlayers = async () => ((await store.get("league").then((r) => r.data).catch(() => null))?.players || []).map((p) => ({ id: String(p.id), name: p.name, teamAbbr: p.teamAbbr })).filter((p) => p.id);
@@ -1978,6 +1983,7 @@ export function startPolling() {
   const newsFull = setInterval(() => sweepNews("full").catch(() => {}), 30 * 60e3); newsFull.unref?.();
   setTimeout(() => pollRumorRss().catch(() => {}), 30e3).unref?.();
   const newsRss = setInterval(() => pollRumorRss().catch(() => {}), 10 * 60e3); newsRss.unref?.();
+  const newsRepo = setInterval(() => pullRepoArchive(), 60 * 60e3); newsRepo.unref?.();
   stops.push(store.watch("league", {}, (data) => {
     if (!data?.rosters) return;
     for (const [teamId, roster] of Object.entries(data.rosters)) store.prime("roster", { team: teamId }, roster);
@@ -2006,7 +2012,7 @@ export function startPolling() {
   let daily = null;
   const armDaily = () => { daily = setTimeout(async () => { await dailyRefresh().catch(() => {}); armDaily(); }, msUntilEastern(7)); daily.unref?.(); };
   armDaily();
-  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearInterval(rumorDb); clearInterval(intel); clearTimeout(daily); clearInterval(newsHot); clearInterval(newsFull); clearInterval(newsRss); };
+  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearInterval(rumorDb); clearInterval(intel); clearTimeout(daily); clearInterval(newsHot); clearInterval(newsFull); clearInterval(newsRss); clearInterval(newsRepo); };
 }
 /** Mirror the historical player facts into Postgres (nba_players) when the build changed. */
 async function seedPlayersDb() {
