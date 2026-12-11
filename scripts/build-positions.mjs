@@ -30,6 +30,7 @@ for (const b of rows) {
   pos[id] = ["PG", "SG", "SF", "PF", "C"].filter((x) => set.has(x));
 }
 const n = Object.keys(pos).length;
+console.log("sample:", rows.slice(0, 6).map((b) => `${b.br?.value}=${b.posLabel?.value}`).join(" | "));
 console.log(`${rows.length} rows; ${n} of ${ids.size} players have a detailed position`);
 if (unknown.size) console.log("unmapped labels:", [...unknown].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([l, c]) => `${l} ×${c}`).join(", "));
 if (n < 1000) { console.log("too few matches; not writing"); process.exit(1); }
