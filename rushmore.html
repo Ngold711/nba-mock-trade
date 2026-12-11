@@ -162,7 +162,7 @@
 import { mountShell } from "./ui/shell.js";
 import { esc } from "./ui/avatar.js";
 import { face, logo, LS } from "./ui/arcade-kit.js";
-import { carveMonument, loadHeadshot } from "./ui/rushmore-canvas.js";
+import { carveMonument, loadHeadshot, wikiPhotoUrl } from "./ui/rushmore-canvas.js";
 const shell = mountShell({ active: "rushmore" });
 const $ = (s) => document.querySelector(s);
 const toast = (m) => shell.toast?.(m);
@@ -305,6 +305,32 @@ $("#sort").addEventListener("change", () => { shown = 60; paintList(); });
 $("#more").addEventListener("click", () => { shown += 80; paintList(); });
 $("#carve").addEventListener("click", () => go(3));
 
+/* ---------- photos of last resort: faces with no ESPN / NBA.com headshot get the player's Wikipedia photo ---------- */
+let photoBusy = false, photoTimer = 0;
+function faceId(el) { const row = el.closest("[data-id]"); if (row) return row.dataset.id; const slot = el.closest("[data-slot]"); return slot ? st.picks[+slot.dataset.slot] : null; }
+async function fillPhotos() {
+  if (photoBusy) return; photoBusy = true;
+  try {
+    for (;;) {
+      const el = [...document.querySelectorAll("#s2 .ak-face:not([data-wp])")].find((f) => {
+        if (f.querySelector("img")) return false;
+        const b = f.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && b.width > 0;
+      });
+      if (!el) break;
+      el.dataset.wp = "1";
+      const id = faceId(el); if (!id) continue;
+      const src = await wikiPhotoUrl(id, { tries: 1 });
+      if (src) document.querySelectorAll(`[data-id="${CSS.escape(id)}"] .ak-face, .rm-slot .ak-face`).forEach((f) => {
+        if (faceId(f) !== id || f.querySelector("img")) return;
+        const i = new Image(); i.alt = ""; i.referrerPolicy = "no-referrer"; i.onload = () => i.classList.add("on"); i.onerror = () => i.remove(); i.src = src; f.appendChild(i);
+      });
+    }
+  } finally { photoBusy = false; }
+}
+const queuePhotos = () => { clearTimeout(photoTimer); photoTimer = setTimeout(fillPhotos, 350); };
+new MutationObserver(queuePhotos).observe($("#s2"), { childList: true, subtree: true });
+addEventListener("scroll", queuePhotos, { passive: true });
+
 /* ---------- step 3: monument ---------- */
 let carveSeq = 0;
 async function carve() {
@@ -320,6 +346,8 @@ async function carve() {
   await carveMonument($("#monument"), { players: ps.map((p, i) => ({ name: p.name, years: p.years, img: imgs[i] })), team: { code: st.team, name, color, alt, logoImg }, title, subtitle },
     (t) => { if (my === carveSeq) $("#busyTxt").textContent = t; });
   if (my === carveSeq) $("#busy").hidden = true;
+  const missing = ps.filter((p, i) => !imgs[i]).map((p) => p.name);
+  if (missing.length && my === carveSeq) toast?.(`No photo found anywhere for ${missing.join(" and ")}. Carved a generic head; try again later.`);
 }
 $("#dl").addEventListener("click", () => {
   const c = $("#monument");

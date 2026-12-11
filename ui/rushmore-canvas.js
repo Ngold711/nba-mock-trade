@@ -55,7 +55,24 @@ function loadImg(src, ms = 6000) {
     img.src = src;
   });
 }
-/** Headshot: NBA.com (direct, then via our proxy), then ESPN; null → carved silhouette. */
+/** Wikipedia lead photo for a player (server lookup, cached there and here). Retries while the lookup is busy. */
+const wikiCache = new Map();
+export async function wikiPhotoUrl(id, { tries = 3 } = {}) {
+  if (wikiCache.has(id)) return wikiCache.get(id);
+  try { const c = sessionStorage.getItem(`rush:wp:${id}`); if (c != null) { wikiCache.set(id, c || null); return c || null; } } catch {}
+  for (let k = 0; k < tries; k++) {
+    const r = await fetch(`/api/rushmore/photo/${encodeURIComponent(id)}`).catch(() => null);
+    if (r?.ok) {
+      const src = (await r.json())?.data?.src || null;
+      wikiCache.set(id, src); try { sessionStorage.setItem(`rush:wp:${id}`, src || ""); } catch {}
+      return src;
+    }
+    if (r && r.status !== 503) break;
+    await new Promise((ok) => setTimeout(ok, 1500 * (k + 1)));
+  }
+  return null;
+}
+/** Headshot: NBA.com (direct, then via our proxy), ESPN, then the player's Wikipedia photo (direct, then proxied). */
 export async function loadHeadshot(p) {
   const nba = p.nba ? `https://cdn.nba.com/headshots/nba/latest/1040x760/${p.nba}.png` : null;
   const espn = p.espn ? `https://a.espncdn.com/i/headshots/nba/players/full/${p.espn}.png` : null;
@@ -64,16 +81,71 @@ export async function loadHeadshot(p) {
     const img = await loadImg(src);
     if (img) return img;
   }
+  const wiki = p.id && (await wikiPhotoUrl(p.id));
+  for (const src of [wiki, wiki && `/api/proxy-image?url=${encodeURIComponent(wiki)}`]) {
+    if (!src) continue;
+    const img = await loadImg(src, 8000);
+    if (img) { img.photo = true; return img; }       // an ordinary photo (with background), not a cut-out
+  }
   return null;
+}
+
+/* ---------- ordinary photos: find the face, mask out the background ---------- */
+// Face detection model (face-api tiny face detector, MIT; vendored in public/vendor/face-api), loaded only when a
+// Wikipedia photo has to be carved.
+let faceApiP = null;
+const faceApi = () => (faceApiP ||= import("/public/vendor/face-api/face-api.esm.js").then(async (fa) => {
+  await fa.nets.tinyFaceDetector.loadFromUri("/public/vendor/face-api");
+  return fa;
+}));
+async function findFace(img) {
+  try {
+    const fa = await faceApi();
+    const hit = await fa.detectSingleFace(img, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }));
+    if (hit?.box?.width > 8) { const b = hit.box; return { x: b.x, y: b.y - b.height * 0.08, width: b.width, height: b.height * 1.08 }; }
+  } catch (e) { console.warn("[rushmore] face model unavailable", e); }
+  if ("FaceDetector" in window) {
+    try { const f = (await new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }).detect(img))[0]; if (f) return f.boundingBox; } catch {}
+  }
+  // skin-tone map (YCbCr), weighted toward the upper middle of the frame, on a 96 px copy
+  const w = 96, h = Math.round((96 * img.naturalHeight) / img.naturalWidth), c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, xs = [], ys = [];
+  for (let y = 0; y < h * 0.8; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, R = d[i], G = d[i + 1], B = d[i + 2];
+    const cb = 128 - 0.168736 * R - 0.331264 * G + 0.5 * B, cr = 128 + 0.5 * R - 0.418688 * G - 0.081312 * B, Y = 0.299 * R + 0.587 * G + 0.114 * B;
+    if (Y > 35 && cb > 77 && cb < 130 && cr > 132 && cr < 175 && Math.abs(x - w / 2) < w * 0.42) { xs.push(x); ys.push(y); }
+  }
+  const k = img.naturalWidth / w;
+  if (xs.length < 30) return { x: img.naturalWidth * 0.3, y: img.naturalHeight * 0.12, width: img.naturalWidth * 0.4, height: img.naturalHeight * 0.32 };
+  xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+  const q = (a, f) => a[Math.floor(a.length * f)];
+  const x0 = q(xs, 0.15), x1 = q(xs, 0.85), y0 = q(ys, 0.05), fw = Math.max(8, x1 - x0), fh = fw * 1.3;   // the face: the upper skin cluster
+  return { x: x0 * k, y: y0 * k, width: fw * k, height: fh * k };
+}
+/** Draw an ordinary photo into the bust canvas: face-centred crop, background replaced by a soft head-and-shoulders mask. */
+async function drawPhotoBust(g, img) {
+  const f = await findFace(img);
+  const cx = f.x + f.width / 2, cropH = f.height * 2.15, cropW = cropH * (BW / BH), sy = f.y - f.height * 0.42;   // same scale as the cut-outs
+  g.drawImage(img, cx - cropW / 2, sy, cropW, cropH, 0, 0, BW, BH);
+  const s = BH / cropH, hx = BW / 2, hy = (f.height * 0.42 + f.height * 0.42) * s, hr = f.width * 0.58 * s, vr = f.height * 0.78 * s;
+  const m = document.createElement("canvas"); m.width = BW / 4; m.height = BH / 4;                   // soft mask: drawn small, scaled up
+  const mg = m.getContext("2d"); mg.scale(0.25, 0.25); mg.fillStyle = "#fff";
+  mg.beginPath(); mg.ellipse(hx, hy, hr, vr, 0, 0, Math.PI * 2); mg.fill();                          // head and hair
+  mg.fillRect(hx - hr * 0.55, hy + vr * 0.6, hr * 1.1, vr * 0.8);                                    // neck
+  mg.beginPath(); mg.ellipse(hx, hy + vr * 1.95, hr * 2.3, vr * 0.75, 0, Math.PI, Math.PI * 2); mg.fill();   // shoulders
+  g.globalCompositeOperation = "destination-in"; g.imageSmoothingQuality = "high"; g.drawImage(m, 0, 0, BW, BH);
+  g.globalCompositeOperation = "source-over";
 }
 
 /* ---------- bust relief ---------- */
 const BW = 330, BH = 380;
 /** Height (0..~1.6) and mask (0..1) arrays for one bust, BW×BH. */
-function bustRelief(img) {
+async function bustRelief(img) {
   const c = document.createElement("canvas"); c.width = BW; c.height = BH;
   const g = c.getContext("2d", { willReadFrequently: true });
-  if (img) {
+  if (img?.photo) await drawPhotoBust(g, img);
+  else if (img) {
     // find the head: alpha bounding box, centroid of the top part
     const s = document.createElement("canvas"); const sw = 160, sh = Math.round((160 * img.naturalHeight) / img.naturalWidth);
     s.width = sw; s.height = sh; const sg = s.getContext("2d", { willReadFrequently: true }); sg.drawImage(img, 0, 0, sw, sh);
@@ -171,7 +243,7 @@ export async function carveMonument(canvas, opts, onProgress = () => {}) {
   onProgress("Carving faces…"); await tick();
   for (let k = 0; k < 4; k++) {
     const p = opts.players[k]; if (!p) continue;
-    const { h, m } = bustRelief(p.img);
+    const { h, m } = await bustRelief(p.img);
     const [fx, fy, sc, deg] = SLOTS[k];
     const s = sc * 1.0, ang = (deg * Math.PI) / 180, cos = Math.cos(ang), sin = Math.sin(ang);
     const cx = fx * W, cy = fy * H + (BH * s) / 2;           // bust centre on the cliff

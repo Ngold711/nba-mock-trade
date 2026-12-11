@@ -156,7 +156,7 @@ async function serve(res, resource, params) {
 
 /* Image proxy for canvas exports (receipt / ballot cards). Same-origin bytes can never taint a canvas,
    even on browsers that drop ESPN's CORS headers. Locked to ESPN's image CDN so it isn't an open proxy. */
-const IMG_HOSTS = new Set(["a.espncdn.com", "cdn.nba.com"]);
+const IMG_HOSTS = new Set(["a.espncdn.com", "cdn.nba.com", "upload.wikimedia.org", "thumb.wikimedia.org"]);
 const imgCache = new Map();          // url -> { type, body, at }
 async function proxyImage(req, res, m, q) {
   let target;
@@ -1405,6 +1405,44 @@ async function rushmoreRoute(req, res, m) {
   res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" });
   res.end(JSON.stringify({ data: { team, name, color, alt, players: rushRosters.get(team) } }));
 }
+/* Player photo of last resort (no ESPN / NBA.com headshot): the lead image of the player's Wikipedia article.
+   One lookup at a time, cached (hits for 30 days, misses for 12 h, also on disk), and a 90 s pause after a 429. */
+const PHOTO_FILE = join(ROOT, "data", "rushmore-photos.json");
+const rushPhotos = new Map();
+try { for (const [k, v] of Object.entries(JSON.parse(await readFile(PHOTO_FILE, "utf8")))) rushPhotos.set(k, v); } catch {}
+let photoChain = Promise.resolve(), photoPauseUntil = 0, photoSave = null;
+const savePhotos = () => { clearTimeout(photoSave); photoSave = setTimeout(() => writeFile(PHOTO_FILE, JSON.stringify(Object.fromEntries(rushPhotos))).catch(() => {}), 2000); };
+const foldName = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+async function wikiPhoto(name) {
+  const u = new URL("https://en.wikipedia.org/w/api.php");
+  Object.entries({ action: "query", format: "json", formatversion: "2", generator: "search", gsrsearch: `${name} basketball`, gsrlimit: "4",
+    prop: "pageimages|description", piprop: "thumbnail", pithumbsize: "800", origin: "*" }).forEach(([k, v]) => u.searchParams.set(k, v));
+  const r = await fetch(u, { headers: { "user-agent": "Hooptrax/1.0 (NBA fan app; player photo lookup)" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+  if (r.status === 429) { const e = new Error("rate limited"); e.rate = true; throw e; }
+  if (!r.ok) throw new Error(`wikipedia ${r.status}`);
+  const pages = ((await r.json())?.query?.pages || []).sort((a, b) => (a.index || 0) - (b.index || 0));
+  const want = foldName(name);
+  // the article must be about this basketball player: title is the name (optionally "(basketball)") and the description says basketball
+  const hit = pages.find((p) => p.thumbnail?.source && foldName(p.title.replace(/\s*\(.*\)$/, "")) === want && /basketball/i.test(p.description || ""));
+  return hit ? { src: hit.thumbnail.source, title: hit.title } : null;
+}
+async function rushPhotoRoute(req, res, m) {
+  const id = m[1], now = Date.now();
+  const send = (code, body) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": code === 200 ? "public, max-age=86400" : "no-store" }); res.end(JSON.stringify(body)); };
+  const c = rushPhotos.get(id);
+  if (c && now - c.at < (c.src ? 30 * 86400e3 : 12 * 3600e3)) return send(200, { data: c });
+  const F = await loadFacts(); const p = F.byId.get(id);
+  if (!p) return send(404, { error: "Unknown player" });
+  if (now < photoPauseUntil) return send(503, { error: "busy", retryAfter: Math.ceil((photoPauseUntil - now) / 1000) });
+  const job = photoChain.then(async () => {
+    const hit = rushPhotos.get(id); if (hit && Date.now() - hit.at < 60e3) return hit;
+    const v = { ...(await wikiPhoto(p.n)), at: Date.now(), source: "Wikipedia" };
+    rushPhotos.set(id, v); savePhotos(); return v;
+  });
+  photoChain = job.catch(() => {}).then(() => new Promise((ok) => setTimeout(ok, 300)));   // ≥ 300 ms between lookups
+  try { send(200, { data: await job }); }
+  catch (e) { if (e.rate) photoPauseUntil = Date.now() + 90e3; send(503, { error: e.rate ? "busy" : "lookup failed", retryAfter: e.rate ? 90 : 10 }); }
+}
 const easternToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const okDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || "")) && d <= easternToday() && d >= "2026-12-01" ? d : easternToday());
 const gridCache = new Map();
@@ -1562,6 +1600,7 @@ const routes = [
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
   [/^\/api\/rushmore\/([A-Za-z]{3})$/, rushmoreRoute],
+  [/^\/api\/rushmore\/photo\/([a-z0-9.'-]{3,16})$/, rushPhotoRoute],
   [/^\/api\/health$/, async (req, res, m, q) => {
     // Default: zero-DB, zero-upstream liveness probe for uptime monitors (keeps the free instance awake) and the browser client.
     // ?full=1 adds the database ping and cache stats for debugging.
@@ -1663,7 +1702,7 @@ function buildHistoryBody() {
     return e;
   })().catch(() => null).finally(() => { historyBuild = null; }));
 }
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".bin": "application/octet-stream" };
 async function serveStatic(req, res, pathname) {
   if (pathname === "/nba_history.json") {          // the browser gets the same live career boards as Ask Hooptrax
     // cached + snapshotted like an API route (stale-while-revalidate); cold, the live build gets 3.5 s, else the bundled file
@@ -1745,7 +1784,7 @@ function revalidate(path) {
    still waiting on upstream by then, the client gets a 503 "warming" answer (it retries shortly), and the route keeps
    running so its result lands in the cache for the next request. */
 const COLD_CEILING_MS = Number(process.env.COLD_CEILING_MS) || 4000;
-const NO_CEILING = /^\/api\/(auth|admin|proxy-image|nba-chat)\b/;
+const NO_CEILING = /^\/api\/(auth|admin|proxy-image|nba-chat|rushmore\/photo)\b/;
 function warming(res) {
   sendBody(res, 503, "application/json; charset=utf-8", Buffer.from(JSON.stringify({ error: "Still loading the latest data. This section will fill in shortly.", warming: true })), null,
     { "retry-after": "2", "x-cache": "WARMING" });
