@@ -60,6 +60,10 @@ export function itemBody(it, { full = false } = {}) {
     const lines = (p.lines || []).map((l) => `<li>${logoImg(l.team)}<b>${esc(l.team)}</b> gets <span>${esc((l.gets || []).join(", ") || "—")}</span></li>`).join("");
     return `<div class="it-trade"><ul class="it-lines">${lines}</ul>${p.verdict?.head ? `<span class="it-verdict ${esc(p.verdict.kind || "")}">${esc(p.verdict.head)}</span>` : ""}</div>`;
   }
+  if (it.type === "arcade" && p.game === "rushmore") {
+    return `<div class="it-rush">${typeof p.thumb === "string" && p.thumb.startsWith("data:image/jpeg;base64,") ? `<img class="it-rush-img" src="${esc(p.thumb)}" alt="${esc(p.label || "Mount Rushmore")}" loading="lazy">` : ""}
+      <span class="it-sub">Mount Rushmore · ${esc(p.label || "")}</span><ol class="it-rush-names">${(p.lines || []).slice(0, 4).map((l) => `<li>${esc(String(l).replace(/^[IV]+\.\s*/, "").replace(/\s*\(.*\)$/, ""))}</li>`).join("")}</ol></div>`;
+  }
   if (it.type === "arcade") {
     const G = { grid: "HoopGrids", "grid-reverse": "HoopGrids · Reverse" };
     return `<div class="it-arcade"><span class="it-sub">${esc(G[p.game] || "Arcade")} · ${esc(p.label || "")}</span><b class="it-score num">${esc(String(p.scoreText || p.score))}</b>
@@ -80,8 +84,8 @@ export function itemBody(it, { full = false } = {}) {
 /** Counter Trade / Remix Draft: open the post's deal in the GM Lab, marked as a counter to this post. */
 export const counterHref = (it) => (it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}&counter=${encodeURIComponent(it.id)}`
   : it.type === "draft" ? `draft.html?item=${encodeURIComponent(it.id)}&counter=${encodeURIComponent(it.id)}` : null);
-export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "zoom" ? "arcade.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
-export const openLabel = (it) => (it.type === "arcade" ? "Play" : it.type === "trade" ? "Open in Trade Machine" : it.type === "tierlist" ? "Open Tier List" : "Open in Mock Draft");
+export const openHref = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "rushmore" ? (/^rushmore\.html\?[\w=,&%.-]+$/.test(it.payloadJson?.link || "") ? it.payloadJson.link : "rushmore.html") : it.payloadJson?.game === "zoom" ? "arcade.html" : "grids.html") : it.type === "trade" ? `index.html?trade=${encodeURIComponent(it.payloadJson?.trade || "")}` : it.type === "tierlist" ? `tierlist.html?item=${encodeURIComponent(it.id)}` : `draft.html?item=${encodeURIComponent(it.id)}`);
+export const openLabel = (it) => (it.type === "arcade" ? (it.payloadJson?.game === "rushmore" ? "Open Monument" : "Play") : it.type === "trade" ? "Open in Trade Machine" : it.type === "tierlist" ? "Open Tier List" : "Open in Mock Draft");
 
 /* ---------- module state ---------- */
 let me = null, counts = null, loaded = false;
@@ -191,7 +195,7 @@ async function save({ type, title, payload, visibility }) {
  * The two buttons: 🔒 Save Privately saves at once; 🌎 Save & Post asks for an optional headline first.
  * `build()` returns { title, payload } from the tool's current state (called after sign-in, so guest work survives).
  */
-export function saveFlow({ type, visibility, build }) {
+export function saveFlow({ type, visibility, build, onDone = null }) {
   account.requireAuth(() => {
     const got = build(); if (!got) return;
     if (visibility === "private") {
@@ -206,7 +210,7 @@ export function saveFlow({ type, visibility, build }) {
       render(body) {
         if (mounted) return; mounted = true;
         body.innerHTML = `<form class="auth-form post-form">
-            <label>Headline (optional)<input name="title" type="text" maxlength="140" value="${esc(got.title || "")}" placeholder="${type === "tierlist" ? "e.g. My point guard tiers" : type === "trade" ? "e.g. Lakers go all in" : "e.g. My 2027 mock: Wizards land the #1 pick"}" /></label>
+            <label>Headline (optional)<input name="title" type="text" maxlength="140" value="${esc(got.title || "")}" placeholder="${got.payload?.game === "rushmore" ? "e.g. No debate: this is the Lakers' Rushmore" : type === "tierlist" ? "e.g. My point guard tiers" : type === "trade" ? "e.g. Lakers go all in" : "e.g. My 2027 mock: Wizards land the #1 pick"}" /></label>
             <div class="post-preview">${itemBody({ type, payloadJson: got.payload })}</div>
             <p class="auth-err" role="alert" hidden></p>
             <button class="btn primary auth-go press" type="submit">🌎 Save &amp; Post</button>
@@ -217,7 +221,7 @@ export function saveFlow({ type, visibility, build }) {
           go.disabled = true; go.textContent = "Posting…";
           try {
             await save({ type, title: new FormData(e.target).get("title") || got.title, payload: got.payload, visibility: "public" });
-            S().close(); T("🌎 Posted to the Community Feed", { label: "Open Feed", run: () => { location.href = "live.html#feed"; } });
+            S().close(); T("🌎 Posted to the Community Feed", { label: "Open Feed", run: () => { location.href = "live.html#feed"; } }); onDone?.();
           } catch (x) { err.textContent = x.message; err.hidden = false; go.disabled = false; go.textContent = "🌎 Save & Post"; }
         };
       },

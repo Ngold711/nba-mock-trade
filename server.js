@@ -1389,21 +1389,37 @@ const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "u
 const head = (p) => ({ nba: p.nba || null, espn: p.espn || null });
 const card = (p) => ({ id: p.id, name: p.n, years: `${p.f}–${p.t}`, teams: Object.entries(p.tm || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t), ...head(p) });
 /* ---------------- NBA Mount Rushmore: franchise rosters with team-only stats and accolades ---------------- */
-import { franchiseRoster, historyIndex, TEAMS as RUSH_TEAMS } from "./service/rushmore.js";
+import { franchiseRoster, historyIndex, positionRoster, POSITIONS as RUSH_POS, TEAMS as RUSH_TEAMS } from "./service/rushmore.js";
 let rushBase = null;
 const rushRosters = new Map();
 async function rushmoreRoute(req, res, m) {
   const team = String(m[1] || "").toUpperCase();
   if (!RUSH_TEAMS[team]) return json(res, 404, { error: "Unknown team" });
   if (!rushRosters.has(team)) {
-    rushBase ||= Promise.all([loadFacts(), loadAllPlayers(), readFile(join(ROOT, "nba_history.json"), "utf8").then(JSON.parse)]).then(([F, A, H]) => ({
-      F, pos: new Map((A?.players || []).map((p) => [p[0], p[2]])), hx: historyIndex(H) }));
+    rushBase ||= rushLoad();
     const { F, pos, hx } = await rushBase;
     rushRosters.set(team, franchiseRoster(F.players, pos, hx, team));
   }
   const [name, color, alt] = RUSH_TEAMS[team];
   res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" });
   res.end(JSON.stringify({ data: { team, name, color, alt, players: rushRosters.get(team) } }));
+}
+/** By Position: the whole league's PGs / SGs / SFs / PFs / Cs, careers across every team. */
+async function rushPosRoute(req, res, m) {
+  const p = String(m[1] || "").toUpperCase();
+  if (!RUSH_POS[p]) return json(res, 404, { error: "Unknown position" });
+  const key = `pos:${p}`;
+  if (!rushRosters.has(key)) {
+    rushBase ||= rushLoad();
+    const { F, pos, detail } = await rushBase;
+    rushRosters.set(key, positionRoster(F.players, pos, detail, p));
+  }
+  res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" });
+  res.end(JSON.stringify({ data: { pos: p, name: RUSH_POS[p], players: rushRosters.get(key) } }));
+}
+function rushLoad() {
+  return Promise.all([loadFacts(), loadAllPlayers(), readFile(join(ROOT, "nba_history.json"), "utf8").then(JSON.parse), readFile(join(ROOT, "positions.json"), "utf8").then(JSON.parse).catch(() => ({ pos: {} }))])
+    .then(([F, A, H, D]) => ({ F, pos: new Map((A?.players || []).map((p) => [p[0], p[2]])), hx: historyIndex(H), detail: D.pos || {} }));
 }
 /* Player photo when ESPN / NBA.com have none: Wikipedia / Wikidata / other-language Wikipedias / Commons (service/photos.js).
    One lookup at a time, cached (hits for 30 days, misses for 30 min, also on disk), and a 90 s pause after a 429. */
@@ -1590,6 +1606,7 @@ const routes = [
   [/^\/api\/trade-adds$/, tradeAddsRoute],
   [/^\/api\/polls$/, pollsRoute],
   [/^\/api\/proxy-image$/, proxyImage],
+  [/^\/api\/rushmore\/pos\/([A-Za-z]{1,2})$/, rushPosRoute],
   [/^\/api\/rushmore\/([A-Za-z]{3})$/, rushmoreRoute],
   [/^\/api\/rushmore\/photo\/([a-z0-9.'-]{3,16})$/, rushPhotoRoute],
   [/^\/api\/health$/, async (req, res, m, q) => {

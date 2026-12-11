@@ -114,7 +114,8 @@ test("hub pages inline first-paint data; health pings the store", async () => {
   assert.equal(h.status, 200); assert.ok(h.body.db); assert.ok(typeof h.body.dbMs === "number");
 });
 
-import { franchiseRoster, historyIndex, yearRuns, posGroups } from "../service/rushmore.js";
+import { franchiseRoster, historyIndex, yearRuns, posGroups, positionRoster, detailedPos } from "../service/rushmore.js";
+import { validateItem } from "../service/auth.js";
 test("Mount Rushmore: franchise-only years, stats and accolades", async () => {
   const { readFile } = await import("node:fs/promises");
   const F = JSON.parse(await readFile(new URL("../player_facts.json", import.meta.url), "utf8")).players;
@@ -130,4 +131,26 @@ test("Mount Rushmore: franchise-only years, stats and accolades", async () => {
   assert.ok(!okc.find((p) => p.name === "Kevin Durant").acc.some((a) => /Champion/.test(a)), "Durant's titles were with Golden State");
   assert.equal(yearRuns([2001, 2002, 2005]), "2000–2002, 2004–2005");
   assert.deepEqual(posGroups("F-C"), ["F", "C"]);
+});
+test("Mount Rushmore By Position: league-wide, main position first", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const F = JSON.parse(await readFile(new URL("../player_facts.json", import.meta.url), "utf8")).players;
+  const A = JSON.parse(await readFile(new URL("../all_players.json", import.meta.url), "utf8")).players;
+  const D = JSON.parse(await readFile(new URL("../positions.json", import.meta.url), "utf8")).pos;
+  const broad = new Map(A.map((p) => [p[0], p[2]]));
+  const pg = positionRoster(F, broad, D, "PG"), top = pg.slice(0, 12).map((p) => p.name);
+  for (const n of ["Magic Johnson", "Stephen Curry"]) assert.ok(top.includes(n), `${n} is a top point guard`);
+  const lebron = pg.find((p) => p.name === "LeBron James");
+  assert.ok(lebron && !lebron.main && pg.indexOf(lebron) > pg.findIndex((p) => !p.main) - 1, "LeBron is listed at PG but ranked with the 'also played' players");
+  const c = positionRoster(F, broad, D, "C");
+  assert.ok(c.slice(0, 6).some((p) => p.name === "Kareem Abdul-Jabbar") && c.slice(0, 6).some((p) => p.name === "Bill Russell"));
+  assert.ok(c.find((p) => p.name === "Kareem Abdul-Jabbar").acc.includes("6× MVP"), "career accolades across teams");
+  assert.deepEqual(detailedPos("nobody01", "G-F", {}), { list: ["PG", "SG", "SF", "PF"], exact: false });
+});
+test("Mount Rushmore feed posts: four players, a share link and an optional JPEG", () => {
+  const base = { type: "arcade", visibility: "public", payload: { game: "rushmore", label: "PG Mount Rushmore", score: 0, lines: ["I. A", "II. B", "III. C", "IV. D"], ids: ["curryst01", "johnsma02", "stockjo01", "paulch01"], link: "rushmore.html?pos=PG&p=curryst01%2Cjohnsma02%2Cstockjo01%2Cpaulch01", thumb: "data:image/jpeg;base64,/9j/4AAQ" } };
+  assert.ok(validateItem(base).value);
+  assert.match(validateItem({ ...base, payload: { ...base.payload, ids: ["a"] } }).error, /players/);
+  assert.match(validateItem({ ...base, payload: { ...base.payload, link: "https://evil.example/x" } }).error, /link/);
+  assert.match(validateItem({ ...base, payload: { ...base.payload, thumb: "javascript:alert(1)" } }).error, /image/);
 });

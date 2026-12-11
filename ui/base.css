@@ -1143,6 +1143,10 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: 0; }
 .kx-tagart b { font: 900 1.05rem/1 var(--font-mono); } .kx-tagart small { font: 800 0.42rem/1 var(--font-mono); letter-spacing: 0.12em; color: #16A34A; margin-top: -0.35rem; }
 .kx-tagart .hole { position: absolute; top: 0.22rem; left: 0.22rem; width: 0.32rem; height: 0.32rem; border-radius: 50%; background: #15803D; }
 .it-arcade { display: grid; gap: 0.3rem; }
+.it-rush { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; min-width: 0; max-width: 100%; }
+.it-rush-img { width: 100%; max-width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.8rem; display: block; background: #1b1d22; }
+.it-rush-names { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.1rem 0.75rem; font-size: 0.8125rem; font-weight: 650; }
+.it-rush-names li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .it-score { font-size: 1.5rem; color: var(--accent); }
 .it-lines { margin: 0; font: 600 0.95rem/1.25 var(--font-mono); white-space: pre-wrap; letter-spacing: 0.04em; }
 .game-card .ga.grid3 { background: linear-gradient(135deg, #1E293B, #334155); }

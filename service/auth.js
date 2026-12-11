@@ -97,6 +97,11 @@ export function validateItem(body) {
     if (typeof p.trade !== "string" || !/^[A-Za-z0-9._~-]{4,2000}$/.test(p.trade)) return { error: "trade link code missing" };
     if (!Array.isArray(p.teams) || p.teams.length < 2 || p.teams.length > 5 || !p.teams.every((t) => TEAM_CODES.has(t))) return { error: "2–5 teams" };
     if (!Array.isArray(p.assets) || p.assets.length < 1 || p.assets.length > 50) return { error: "1–50 assets" };
+  } else if (type === "arcade" && p.game === "rushmore") {
+    if (!Array.isArray(p.lines) || p.lines.length !== 4 || p.lines.some((l) => typeof l !== "string" || l.length > 120)) return { error: "Mount Rushmore needs four players" };
+    if (!Array.isArray(p.ids) || p.ids.length !== 4 || p.ids.some((x) => typeof x !== "string" || !/^[a-z0-9.'-]{3,16}$/.test(x))) return { error: "Mount Rushmore players" };
+    if (typeof p.link !== "string" || !/^rushmore\.html\?[\w=,&%.-]{1,300}$/.test(p.link)) return { error: "Mount Rushmore link" };
+    if (p.thumb != null && (typeof p.thumb !== "string" || p.thumb.length > 40000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.thumb))) return { error: "Mount Rushmore image" };
   } else if (type === "arcade") {
     if (!["grid", "grid-reverse"].includes(p.game)) return { error: "arcade game" };
     if (!Number.isFinite(+p.score)) return { error: "arcade score" };

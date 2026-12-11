@@ -89,3 +89,35 @@ export function posGroups(pos) {
   if (/C/.test(s)) set.add("C");
   return [...set];
 }
+
+/* ---------- By Position: the whole league, careers across every team ---------- */
+export const POSITIONS = { PG: "Point Guards", SG: "Shooting Guards", SF: "Small Forwards", PF: "Power Forwards", C: "Centers" };
+const BROAD = { G: ["PG", "SG"], F: ["SF", "PF"], C: ["C"] };
+/** Detailed positions for a player: Wikidata's (positions.json) when known, else expanded from the G / F / C bucket. */
+export function detailedPos(id, broad, detail) {
+  if (detail?.[id]?.length) return { list: detail[id], exact: true };
+  const set = new Set(); for (const g of posGroups(broad)) for (const x of BROAD[g]) set.add(x);
+  return { list: ["PG", "SG", "SF", "PF", "C"].filter((x) => set.has(x)), exact: false };
+}
+const times = (n, label) => (n ? `${n > 1 ? `${n}× ` : ""}${label}` : null);
+/** Every player who played `pos` (PG / SG / SF / PF / C), with career stats and career accolades. */
+export function positionRoster(players, posById, detail, pos) {
+  const out = [];
+  for (const p of players) {
+    const broad = posById.get(p.id) || "", dp = detailedPos(p.id, broad, detail);
+    if (!dp.list.includes(pos) || !(p.g >= 1)) continue;
+    // main position: Wikidata lists every position a player was credited with (LeBron: PG/SF/PF), so the ones that
+    // match his first Basketball-Reference listing (F-G → forward) rank first; the rest are "also played"
+    const main = BROAD[String(broad)[0]] || [], prim = dp.list.filter((x) => main.includes(x)), primary = (prim.length ? prim : dp.list).includes(pos);
+    const a = p.aw || {};
+    const acc = [times(a.mvp, "MVP"), times(a.champ, "Champion"), times(a.fmvp, "Finals MVP"), times(a.dpoy, "DPOY"), times(a.as, "All-Star"), times(a.anba, "All-NBA"),
+      times(a.adef, "All-Defensive"), times(a.roy, "ROY"), times(a.smoy, "6MOY"), times(a.mip, "MIP")].filter(Boolean);
+    const score = (a.mvp || 0) * 10 + (a.fmvp || 0) * 6 + (a.champ || 0) * 3 + (a.dpoy || 0) * 4 + (a.as || 0) * 1.5 + (a.anba || 0) * 2 + (a.adef || 0) * 0.5 + (a.roy || 0) + (a.smoy || 0) + (a.mip || 0) + (p.pts || 0) / 4000;
+    out.push({
+      id: p.id, name: p.n, pos: dp.exact ? dp.list.join("/") : broad, main: primary ? 1 : 0, years: `${p.f}–${p.t}`, seasons: Math.max(1, (p.t || 0) - (p.f || 0)),
+      teams: Object.entries(p.tm || {}).sort((x, y) => y[1] - x[1]).map(([t]) => t).slice(0, 4),
+      g: p.g, ppg: p.ppg || 0, rpg: p.rpg || 0, apg: p.apg || 0, pts: p.pts || 0, acc, score: Math.round(score * 10) / 10, nba: p.nba || null, espn: p.espn || null, act: p.act ? 1 : 0,
+    });
+  }
+  return out.sort((x, y) => y.main - x.main || y.score - x.score || y.pts - x.pts);
+}

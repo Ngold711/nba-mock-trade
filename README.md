@@ -1257,3 +1257,25 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   them in `rushmore_photos.json`, which the server serves before any live lookup. It runs daily from
   `.github/workflows/build-rushmore-photos.yml` (also on demand, and when the script changes) and only fills gaps.
 - Live lookups still cover anyone else; misses are cached for 30 minutes (was 12 hours) so "Try again" really looks again.
+
+## Round 55 — Mount Rushmore: 3D carving, league-wide positions, post to the Feed
+
+- **Sculpted, not embossed.** Each head is now built as a real 3D form: the photo's silhouette is inflated into a rounded
+  head, then 68 face landmarks (face-api tiny landmark net, MIT, vendored in `public/vendor/face-api`) place carved anatomy
+  on it: brow ridge, eye sockets with the granite pupil peg the real monument uses, nose, cheekbones, lips, chin and jaw.
+  The photo adds only fine detail (hairline, beard, braids), normalised for skin tone; open mouths are carved closed and the
+  jersey never enters the stone. Lighting uses true heights: soft cast shadows marched toward the sun, sky fill and two
+  scales of ambient occlusion, paler dressed stone on the faces and a rubble talus under them. Faces with no landmarks fall
+  back to a template face aligned on the eyes.
+- **By Position is league-wide.** Pick PG, SG, SF, PF or C and choose the four greatest at that position in NBA history,
+  with career stats, every team (logos) and career accolades (MVP, titles, Finals MVP, All-Star, All-NBA, DPOY…).
+  Positions come from Wikidata (`positions.json`, P413 matched by Basketball-Reference ID, 4,804 of 5,163 players), built
+  by `scripts/build-positions.mjs` from `.github/workflows/build-positions.yml` (weekly). Wikidata lists every position a
+  player was credited with, so the ones matching his first Basketball-Reference listing rank first (LeBron leads SF, and
+  appears lower in PG as "mainly SF"). Players Wikidata has nothing for use their guard / forward / center listing.
+  `GET /api/rushmore/pos/:PG|SG|SF|PF|C`.
+- **Post to Feed.** Step 3 has 🌎 Post to Feed (guests are asked to sign in). The post carries the four players, the share
+  link and a small JPEG of the carved monument, shown on the Community Feed card with Open Monument. Leaving with an
+  unposted monument (Back, the tab bar, Start Over) asks Post to Feed / Leave without posting / Stay.
+- **Fresh every visit.** The page no longer restores the last monument; only a share link opens a saved one, and the
+  address bar drops it once you move on, so going back or reopening starts a new Mount Rushmore.

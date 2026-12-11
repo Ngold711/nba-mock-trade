@@ -90,105 +90,204 @@ export async function loadHeadshot(p) {
   return null;
 }
 
-/* ---------- ordinary photos: find the face, mask out the background ---------- */
-// Face detection model (face-api tiny face detector, MIT; vendored in public/vendor/face-api), loaded only when a
-// Wikipedia photo has to be carved.
+/* ---------- face landmarks ---------- */
+// face-api (MIT, vendored in public/vendor/face-api): tiny face detector + 68-point tiny landmark net (~270 KB of
+// weights), loaded once per visit. Landmarks drive the sculpting: every head gets the same carved anatomy
+// (brow ridge, eye sockets with a granite pupil peg, nose, cheekbones, lips, chin), placed on that player's face.
 let faceApiP = null;
 const faceApi = () => (faceApiP ||= import("/public/vendor/face-api/face-api.esm.js").then(async (fa) => {
-  await fa.nets.tinyFaceDetector.loadFromUri("/public/vendor/face-api");
+  await Promise.all([fa.nets.tinyFaceDetector.loadFromUri("/public/vendor/face-api"), fa.nets.faceLandmark68TinyNet.loadFromUri("/public/vendor/face-api")]);
   return fa;
 }));
-async function findFace(img) {
+export const warmFaceModel = () => faceApi().catch(() => null);
+/** 68 landmarks [[x,y]…] in image pixels, or null. Cut-outs are flattened onto mid-gray first. */
+async function landmarks(img) {
+  const k = Math.min(1, 640 / img.naturalWidth), c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const g = c.getContext("2d"); g.fillStyle = "#808080"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
   try {
     const fa = await faceApi();
-    const hit = await fa.detectSingleFace(img, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }));
-    if (hit?.box?.width > 8) { const b = hit.box; return { x: b.x, y: b.y - b.height * 0.08, width: b.width, height: b.height * 1.08 }; }
+    for (const inputSize of [416, 320, 512]) {
+      const r = await fa.detectSingleFace(c, new fa.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.25 })).withFaceLandmarks(true);
+      if (r?.landmarks?.positions?.length === 68) return r.landmarks.positions.map((p) => [p.x / k, p.y / k]);
+    }
   } catch (e) { console.warn("[rushmore] face model unavailable", e); }
-  if ("FaceDetector" in window) {
-    try { const f = (await new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 }).detect(img))[0]; if (f) return f.boundingBox; } catch {}
-  }
-  // skin-tone map (YCbCr), weighted toward the upper middle of the frame, on a 96 px copy
-  const w = 96, h = Math.round((96 * img.naturalHeight) / img.naturalWidth), c = document.createElement("canvas"); c.width = w; c.height = h;
-  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
-  const d = g.getImageData(0, 0, w, h).data, xs = [], ys = [];
-  for (let y = 0; y < h * 0.8; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4, R = d[i], G = d[i + 1], B = d[i + 2];
-    const cb = 128 - 0.168736 * R - 0.331264 * G + 0.5 * B, cr = 128 + 0.5 * R - 0.418688 * G - 0.081312 * B, Y = 0.299 * R + 0.587 * G + 0.114 * B;
-    if (Y > 35 && cb > 77 && cb < 130 && cr > 132 && cr < 175 && Math.abs(x - w / 2) < w * 0.42) { xs.push(x); ys.push(y); }
-  }
-  const k = img.naturalWidth / w;
-  if (xs.length < 30) return { x: img.naturalWidth * 0.3, y: img.naturalHeight * 0.12, width: img.naturalWidth * 0.4, height: img.naturalHeight * 0.32 };
-  xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
-  const q = (a, f) => a[Math.floor(a.length * f)];
-  const x0 = q(xs, 0.15), x1 = q(xs, 0.85), y0 = q(ys, 0.05), fw = Math.max(8, x1 - x0), fh = fw * 1.3;   // the face: the upper skin cluster
-  return { x: x0 * k, y: y0 * k, width: fw * k, height: fh * k };
+  return null;
 }
-/** Draw an ordinary photo into the bust canvas: face-centred crop, background replaced by a soft head-and-shoulders mask. */
-async function drawPhotoBust(g, img) {
-  const f = await findFace(img);
-  const cx = f.x + f.width / 2, cropH = f.height * 2.15, cropW = cropH * (BW / BH), sy = f.y - f.height * 0.42;   // same scale as the cut-outs
-  g.drawImage(img, cx - cropW / 2, sy, cropW, cropH, 0, 0, BW, BH);
-  const s = BH / cropH, hx = BW / 2, hy = (f.height * 0.42 + f.height * 0.42) * s, hr = f.width * 0.58 * s, vr = f.height * 0.78 * s;
-  const m = document.createElement("canvas"); m.width = BW / 4; m.height = BH / 4;                   // soft mask: drawn small, scaled up
-  const mg = m.getContext("2d"); mg.scale(0.25, 0.25); mg.fillStyle = "#fff";
-  mg.beginPath(); mg.ellipse(hx, hy, hr, vr, 0, 0, Math.PI * 2); mg.fill();                          // head and hair
-  mg.fillRect(hx - hr * 0.55, hy + vr * 0.6, hr * 1.1, vr * 0.8);                                    // neck
-  mg.beginPath(); mg.ellipse(hx, hy + vr * 1.95, hr * 2.3, vr * 0.75, 0, Math.PI, Math.PI * 2); mg.fill();   // shoulders
-  g.globalCompositeOperation = "destination-in"; g.imageSmoothingQuality = "high"; g.drawImage(m, 0, 0, BW, BH);
-  g.globalCompositeOperation = "source-over";
+/** Without landmarks: estimate the eyes from the cut-out's alpha (head = top 42% of the figure), or the photo's centre. */
+function guessEyes(img) {
+  const sw = 160, sh = Math.round((160 * img.naturalHeight) / img.naturalWidth), s = document.createElement("canvas"); s.width = sw; s.height = sh;
+  const g = s.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, sw, sh);
+  const d = g.getImageData(0, 0, sw, sh).data, k = img.naturalWidth / sw;
+  let top = sh, bottom = 0, cx = 0, n = 0;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (d[(y * sw + x) * 4 + 3] > 40) { if (y < top) top = y; bottom = y; }
+  if (img.photo || top >= bottom) return { l: [img.naturalWidth * 0.43, img.naturalHeight * 0.33], r: [img.naturalWidth * 0.57, img.naturalHeight * 0.33] };
+  for (let y = top; y < top + (bottom - top) * 0.42; y++) for (let x = 0; x < sw; x++) { const a = d[(y * sw + x) * 4 + 3]; if (a > 40) { cx += x * a; n += a; } }
+  cx = n ? cx / n : sw / 2;
+  const hh = (bottom - top) * 0.42, ey = top + hh * 0.5, e = hh * 0.3;
+  return { l: [(cx - e / 2) * k, ey * k], r: [(cx + e / 2) * k, ey * k] };
+}
+const avg = (pts, a, b) => { let x = 0, y = 0; for (let i = a; i <= b; i++) { x += pts[i][0]; y += pts[i][1]; } return [x / (b - a + 1), y / (b - a + 1)]; };
+/** Template landmarks (eye midpoint at 0,0, eye distance 1) for faces the model can't read. */
+function templateFace() {
+  const P = [];
+  for (let i = 0; i <= 16; i++) { const a = Math.PI * (0.98 - (0.96 * i) / 16); P.push([Math.cos(a) * 1.02, 0.05 + Math.sin(a) * 1.95 * (i > 2 && i < 14 ? 1 : 0.6)]); }
+  for (let i = 0; i < 5; i++) P.push([-0.95 + i * 0.18, -0.38 - Math.sin((i / 4) * Math.PI) * 0.1]);
+  for (let i = 0; i < 5; i++) P.push([0.23 + i * 0.18, -0.38 - Math.sin((i / 4) * Math.PI) * 0.1]);
+  for (let i = 0; i < 4; i++) P.push([0, 0.05 + i * 0.22]);
+  for (let i = 0; i < 5; i++) P.push([-0.3 + i * 0.15, 0.85 + (i === 2 ? 0.04 : 0)]);
+  for (const s of [-1, 1]) { const c = s * 0.5; P.push([c - 0.2, 0], [c - 0.1, -0.07], [c + 0.1, -0.07], [c + 0.2, 0], [c + 0.1, 0.06], [c - 0.1, 0.06]); }
+  const m = [[-0.45, 1.3], [-0.28, 1.2], [-0.1, 1.16], [0, 1.18], [0.1, 1.16], [0.28, 1.2], [0.45, 1.3], [0.28, 1.42], [0.1, 1.47], [0, 1.48], [-0.1, 1.47], [-0.28, 1.42]];
+  P.push(...m, [-0.38, 1.3], [-0.1, 1.28], [0, 1.29], [0.1, 1.28], [0.38, 1.3], [0.1, 1.31], [0, 1.31], [-0.1, 1.31]);
+  return P;
 }
 
-/* ---------- bust relief ---------- */
-const BW = 330, BH = 380;
-/** Height (0..~1.6) and mask (0..1) arrays for one bust, BW×BH. */
+/* ---------- 3D bust sculpting ---------- */
+const BW = 360, BH = 440, E = 86, EYE_Y = 178;            // bust canvas; every face is scaled to the same eye distance E
+/** Two-pass chamfer distance (px) to the outside of mask > 0.5. */
+function distance(mask, w, h) {
+  const INF = 1e6, d = new Float32Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = mask[i] > 0.5 ? INF : 0;
+  const A = 1, B = 1.4142;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (!d[i]) continue;
+    let v = d[i];
+    if (x > 0) v = Math.min(v, d[i - 1] + A); else v = Math.min(v, A);
+    if (y > 0) { v = Math.min(v, d[i - w] + A); if (x > 0) v = Math.min(v, d[i - w - 1] + B); if (x < w - 1) v = Math.min(v, d[i - w + 1] + B); } else v = Math.min(v, A);
+    d[i] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const i = y * w + x; if (!d[i]) continue;
+    let v = d[i];
+    if (x < w - 1) v = Math.min(v, d[i + 1] + A); else v = Math.min(v, A);
+    if (y < h - 1) { v = Math.min(v, d[i + w] + A); if (x < w - 1) v = Math.min(v, d[i + w + 1] + B); if (x > 0) v = Math.min(v, d[i + w - 1] + B); } else v = Math.min(v, A);
+    d[i] = v;
+  }
+  return d;
+}
+/** Add amp·exp(-dist²/2r²) around a point or along a segment (r and amp may taper from a to b). */
+function stroke(h, a, b, r0, r1, amp0, amp1, sx = 1, sy = 1) {
+  const R = Math.max(r0, r1) * 3, x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R * sx)), x1 = Math.min(BW - 1, Math.ceil(Math.max(a[0], b[0]) + R * sx));
+  const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R * sy)), y1 = Math.min(BH - 1, Math.ceil(Math.max(a[1], b[1]) + R * sy));
+  const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1e-6;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const t = Math.min(1, Math.max(0, ((x - a[0]) * vx + (y - a[1]) * vy) / L2));
+    const dx = (x - (a[0] + vx * t)) / sx, dy = (y - (a[1] + vy * t)) / sy, r = r0 + (r1 - r0) * t;
+    h[y * BW + x] += (amp0 + (amp1 - amp0) * t) * Math.exp(-(dx * dx + dy * dy) / (2 * r * r));
+  }
+}
+const blob = (h, p, r, amp, sx = 1, sy = 1) => stroke(h, p, p, r, r, amp, amp, sx, sy);
+const polyline = (h, pts, r, amp) => { for (let i = 0; i < pts.length - 1; i++) stroke(h, pts[i], pts[i + 1], r, r, amp, amp); };
+function fillPoly(g, pts) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); }
+
+/** Height (px, true 3D scale) and mask (0..1) for one bust, BW×BH. */
 async function bustRelief(img) {
+  if (!img) throw new Error("no photo");               // never a generic head: the page asks for a swap instead
+  // 1. landmarks → align: eyes level, eye distance E, eye midpoint at (BW/2, EYE_Y)
+  let P = await landmarks(img), eyeL, eyeR;
+  if (P) { eyeL = avg(P, 36, 41); eyeR = avg(P, 42, 47); }
+  else { const g0 = guessEyes(img); eyeL = g0.l; eyeR = g0.r; }
+  const ex = eyeR[0] - eyeL[0], ey = eyeR[1] - eyeL[1], e0 = Math.hypot(ex, ey) || 1, roll = Math.atan2(ey, ex), sc = E / e0;
+  const mx = (eyeL[0] + eyeR[0]) / 2, my = (eyeL[1] + eyeR[1]) / 2, cr = Math.cos(-roll), sr = Math.sin(-roll);
+  const toBust = ([x, y]) => { const dx = (x - mx) * sc, dy = (y - my) * sc; return [BW / 2 + dx * cr - dy * sr, EYE_Y + dx * sr + dy * cr]; };
+  P = P ? P.map(toBust) : templateFace().map(([x, y]) => [BW / 2 + x * E, EYE_Y + y * E]);
   const c = document.createElement("canvas"); c.width = BW; c.height = BH;
   const g = c.getContext("2d", { willReadFrequently: true });
-  if (!img) throw new Error("no photo");               // never a generic head: the page asks for a swap instead
-  if (img.photo) await drawPhotoBust(g, img);
-  else {
-    // find the head: alpha bounding box, centroid of the top part
-    const s = document.createElement("canvas"); const sw = 160, sh = Math.round((160 * img.naturalHeight) / img.naturalWidth);
-    s.width = sw; s.height = sh; const sg = s.getContext("2d", { willReadFrequently: true }); sg.drawImage(img, 0, 0, sw, sh);
-    const d = sg.getImageData(0, 0, sw, sh).data;
-    let top = sh, bottom = 0;
-    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (d[(y * sw + x) * 4 + 3] > 40) { if (y < top) top = y; bottom = y; }
-    if (top >= bottom) { top = 0; bottom = sh; }
-    const headBand = top + (bottom - top) * 0.42;
-    let cx = 0, n = 0;
-    for (let y = top; y < headBand; y++) for (let x = 0; x < sw; x++) { const a = d[(y * sw + x) * 4 + 3]; if (a > 40) { cx += x * a; n += a; } }
-    cx = n ? cx / n : sw / 2;
-    const k = img.naturalWidth / sw;
-    const cropH = (bottom - top) * 0.84 * k, cropW = cropH * (BW / BH);     // head, neck and the top of the shoulders
-    const sx = cx * k - cropW / 2, sy = Math.max(0, (top - 3) * k);
-    g.drawImage(img, sx, sy, cropW, cropH, 0, 0, BW, BH);
-  }
+  g.translate(BW / 2, EYE_Y); g.rotate(-roll); g.scale(sc, sc); g.translate(-mx, -my); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
   const d = g.getImageData(0, 0, BW, BH).data, N = BW * BH;
-  const alpha = new Float32Array(N), lum = new Float32Array(N);
+
+  // 2. head mask: the figure's own silhouette (hair, ears) above the jaw, a carved neck below it; never the jersey
+  const chin = P[8], jawW = Math.abs(P[16][0] - P[0][0]), cx = (P[0][0] + P[16][0]) / 2;
+  const m0 = document.createElement("canvas"); m0.width = BW; m0.height = BH; const mg = m0.getContext("2d"); mg.fillStyle = "#fff";
+  // one outline: jaw from ear to ear, then the cranium arc over the top (no seam between them)
+  const crx = Math.max(jawW * 0.53, Math.abs(P[16][0] - cx) + 2), cry = 1.5 * E, cyy = Math.min(P[0][1], P[16][1]);
+  mg.beginPath(); P.slice(0, 17).forEach(([x, y], i) => (i ? mg.lineTo(x, y) : mg.moveTo(x, y)));
+  mg.lineTo(cx + crx, cyy); mg.ellipse(cx, cyy, crx, cry, 0, 0, Math.PI, true); mg.closePath(); mg.fill();
+  // neck: a column under the jaw that flares into the mountain
+  const neckW = jawW * 0.54, ny0 = chin[1] - 0.7 * E;
+  mg.beginPath(); mg.moveTo(cx - neckW / 2, ny0); mg.lineTo(cx + neckW / 2, ny0);
+  mg.quadraticCurveTo(cx + neckW * 0.48, chin[1] + 0.6 * E, cx + neckW * 0.95, BH); mg.lineTo(cx - neckW * 0.95, BH);
+  mg.quadraticCurveTo(cx - neckW * 0.48, chin[1] + 0.6 * E, cx - neckW / 2, ny0); mg.fill();
+  const shape = mg.getImageData(0, 0, BW, BH).data;
+  // open mouths are carved closed: no teeth in granite
+  const mouth = document.createElement("canvas"); mouth.width = BW; mouth.height = BH; const og = mouth.getContext("2d"); og.fillStyle = "#fff";
+  fillPoly(og, [P[48], ...P.slice(60, 65), P[54], ...P.slice(65, 68)]);
+  const od = og.getImageData(0, 0, BW, BH).data, mouthIn = new Float32Array(BW * BH);
+  for (let i = 0; i < mouthIn.length; i++) mouthIn[i] = od[i * 4 + 3] / 255;
+  mouthIn.set(blur(mouthIn, BW, BH, 4, 2).map((v) => Math.min(1, v * 1.6)));
+  const cut = !img.photo;
+  const head = new Float32Array(N), lum = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    const y = (i / BW) | 0, x = i % BW;
-    // feather the torso out of the rock and soften the side edges
-    const fade = (1 - smooth(0.7, 1, y / BH)) * smooth(0, 0.1, x / BW) * smooth(0, 0.1, 1 - x / BW);
-    alpha[i] = (d[i * 4 + 3] / 255) * fade;
-    lum[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
+    const y = (i / BW) | 0, a = d[i * 4 + 3] / 255, s = shape[i * 4 + 3] / 255;
+    // cut-outs keep their real hairline and ears (silhouette above the chin), with the synthetic neck below it
+    // cut-outs keep their real hairline and ears down to the jaw, then blend into the carved neck
+    const w = smooth(chin[1] - 0.45 * E, chin[1] + 0.05 * E, y);
+    head[i] = cut ? (a > 0.5 ? 1 : 0) * (1 - w) + s * w : s;
+    lum[i] = a > 0.05 ? (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255 : 0.5;
   }
-  // high-contrast grayscale, normalised over the figure
-  let lo = 1, hi = 0;
-  for (let i = 0; i < N; i++) if (alpha[i] > 0.5) { if (lum[i] < lo) lo = lum[i]; if (lum[i] > hi) hi = lum[i]; }
-  const span = Math.max(0.15, hi - lo);
-  for (let i = 0; i < N; i++) lum[i] = Math.min(1, Math.max(0, (lum[i] - lo) / span)) ** 0.85;
-  const mass = blur(alpha, BW, BH, 9, 3), detail = blur(lum, BW, BH, 2, 1), body = blur(lum, BW, BH, 7, 2);
-  const h = new Float32Array(N), m = new Float32Array(N);
+  if (cut) {   // the silhouette can be wide at the shoulders: keep only what's within reach of the face
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const i = y * BW + x; if (Math.abs(x - cx) > jawW * 0.85 + E * 0.1) head[i] = 0; }
+  }
+  const soft = blur(head, BW, BH, 3, 2);
+
+  // 3. volume: inflate the silhouette into a rounded head (circular profile), the face pushed forward
+  const dist = distance(soft, BW, BH), R = 0.95 * E, h = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const t = Math.min(dist[i], R) / R; h[i] = R * Math.sqrt(1 - (1 - t) * (1 - t)); }
+  const hs = blur(h, BW, BH, 5, 2); h.set(hs);
+  blob(h, [BW / 2, EYE_Y + 0.55 * E], 0.95 * E, 0.38 * E, 0.9, 1.25);                 // the face plane ahead of the skull
+  blob(h, [BW / 2, EYE_Y - 0.85 * E], 0.7 * E, 0.08 * E, 1.4, 0.8);                    // brow of the forehead
+
+  // 4. carved anatomy from the landmarks
+  const eL = avg(P, 36, 41), eR = avg(P, 42, 47), nasion = P[27], tip = P[30], nL = P[31], nR = P[35], base = P[33];
+  for (const [b0, b1] of [[17, 21], [22, 26]]) polyline(h, P.slice(b0, b1 + 1).map(([x, y]) => [x, y + 0.04 * E]), 0.13 * E, 0.13 * E);   // brow ridge
+  for (const [e, o] of [[eL, -1], [eR, 1]]) {
+    blob(h, [e[0], e[1] - 0.03 * E], 0.2 * E, -0.24 * E, 1.45, 1);                    // eye socket
+    blob(h, e, 0.13 * E, 0.11 * E, 1.25, 1);                                           // eyeball
+    blob(h, [e[0], e[1] - 0.02 * E], 0.032 * E, 0.07 * E);                             // the granite pupil peg that catches the light
+    stroke(h, [e[0] - 0.2 * E, e[1] - 0.1 * E], [e[0] + 0.2 * E, e[1] - 0.1 * E], 0.025 * E, 0.025 * E, -0.05 * E, -0.05 * E);   // upper lid crease
+    blob(h, [e[0] + o * 0.1 * E, e[1] + 0.45 * E], 0.27 * E, 0.12 * E, 1.3, 0.9);      // cheekbone
+    blob(h, [e[0] + o * 0.12 * E, e[1] + 1.0 * E], 0.25 * E, -0.06 * E);               // hollow under the cheek
+    blob(h, [e[0] + o * 0.05 * E, e[1] + 0.22 * E], 0.12 * E, -0.04 * E, 1.6, 0.8);    // lower lid / tear trough
+  }
+  stroke(h, nasion, tip, 0.1 * E, 0.15 * E, 0.08 * E, 0.4 * E);                         // nose bridge to tip
+  blob(h, tip, 0.12 * E, 0.08 * E);
+  for (const n of [nL, nR]) blob(h, [n[0], n[1] - 0.04 * E], 0.11 * E, 0.2 * E);       // nostril wings
+  for (const n of [nL, nR]) blob(h, [(n[0] + base[0]) / 2, n[1] + 0.01 * E], 0.045 * E, -0.1 * E);   // nostrils
+  const mL = P[48], mR = P[54], up = P[51], lo = P[57];
+  blob(h, [BW / 2, (up[1] + lo[1]) / 2], 0.45 * E, 0.18 * E, 1.25, 0.9);               // muzzle
+  stroke(h, base, up, 0.05 * E, 0.05 * E, -0.03 * E, -0.02 * E);                        // philtrum
+  polyline(h, P.slice(48, 55), 0.06 * E, 0.06 * E);                                     // upper lip
+  polyline(h, [...P.slice(54, 60), P[48]], 0.075 * E, 0.07 * E);                        // lower lip
+  polyline(h, [P[48], ...P.slice(60, 65), P[54]], 0.03 * E, -0.1 * E);                  // the line of the mouth
+  for (const [n, m, o] of [[nL, mL, -1], [nR, mR, 1]]) stroke(h, [n[0] + o * 0.08 * E, n[1] - 0.05 * E], [m[0] + o * 0.08 * E, m[1] + 0.05 * E], 0.04 * E, 0.05 * E, -0.05 * E, -0.04 * E);   // smile lines
+  blob(h, [chin[0], chin[1] - 0.25 * E], 0.24 * E, 0.13 * E, 1.2, 0.9);                 // chin
+  blob(h, [chin[0], lo[1] + 0.2 * E], 0.12 * E, -0.05 * E, 1.6, 0.7);                   // groove under the lip
+  polyline(h, P.slice(2, 15).map(([x, y]) => [x + (cx - x) * 0.1, y - 0.02 * E]), 0.09 * E, 0.04 * E);   // jawline
+
+  // 5. likeness: the photo's own detail (hairline, beard, brows, braids) as fine relief, normalised for skin tone
+  const lo1 = blur(lum, BW, BH, 1, 1), lo2 = blur(lum, BW, BH, 9, 2), var2 = new Float32Array(N);
+  for (let i = 0; i < N; i++) var2[i] = (lo1[i] - lo2[i]) ** 2;
+  const sd = blur(var2, BW, BH, 9, 2);
+  const skin = [eL, eR].map((e) => lum[Math.round(e[1] + 0.55 * E) * BW + Math.round(e[0])] || 0.5).reduce((a, b) => a + b) / 2;
   for (let i = 0; i < N; i++) {
-    const a = alpha[i], head = 1 - smooth(0.66, 0.9, ((i / BW) | 0) / BH);   // features on the head only, plain stone below the chin
-    // mass of the head + mid-frequency form + fine features (emboss relief), all inside the figure
-    h[i] = Math.pow(mass[i], 0.75) * 1.0 + a * (body[i] * (0.25 + 0.45 * head) + (detail[i] - body[i]) * 0.6 * head);
-    const yy = ((i / BW) | 0) / BH, xx = (i % BW) / BW;
-    const win = smooth(0, 0.05, xx) * smooth(0, 0.05, 1 - xx) * smooth(0, 0.03, yy) * (1 - smooth(0.86, 1, yy));
-    h[i] *= win;
-    m[i] = Math.min(1, mass[i] * 1.4) * win;
+    if (soft[i] < 0.05) continue;
+    const y = (i / BW) | 0, hp = Math.max(-2.2, Math.min(2.2, (lo1[i] - lo2[i]) / Math.sqrt(sd[i] + 0.004)));
+    const dark = Math.max(0, skin * 0.8 - lo2[i]) / Math.max(0.12, skin);              // hair or beard, relative to this player's skin
+    // soft zones (hard thresholds would leave ledges in the stone)
+    const hairZone = 1 - smooth(P[19][1] - 0.45 * E, P[19][1] - 0.05 * E, y), beardZone = smooth(tip[1] - 0.1 * E, tip[1] + 0.25 * E, y) * (1 - smooth(chin[1], chin[1] + 0.4 * E, y));
+    const quiet = 1 - mouthIn[i];
+    const top = cut ? 1 : 1 - 0.8 * hairZone;                                          // a photo's "hair" may be background
+    h[i] += quiet * top * (hp * 0.012 * E * (1 + Math.max(hairZone, beardZone)) + dark * E * (0.12 * hairZone * (cut ? 1 : 0) + 0.06 * beardZone)) - mouthIn[i] * 0.05 * E;
   }
-  return { h, m };
+
+  // 6. the neck sinks back into the mountain; everything is masked by the soft silhouette
+  const m = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const y = (i / BW) | 0, sink = smooth(chin[1] - 0.1 * E, Math.min(BH - 2, chin[1] + 0.95 * E), y), edge = smooth(0, 0.5, soft[i]);
+    h[i] = Math.max(0, h[i]) * edge * (1 - sink);
+    m[i] = edge * (1 - sink * 0.85);
+  }
+  return { h, m, chinY: chin[1] };
 }
 
 /* ---------- monument ---------- */
@@ -211,8 +310,8 @@ function rockField(seed) {
   return rockCache;
 }
 
-const SLOTS = [   // centre x, top y, scale, angle (deg): staggered like the real monument
-  [0.2, 0.17, 1.22, -5], [0.4, 0.2, 1.16, 3], [0.605, 0.235, 1.12, -3], [0.805, 0.27, 1.08, 6]];
+const SLOTS = [   // centre x, top y, scale, angle (deg), depth offset: staggered like the real monument (the second head set back)
+  [0.19, 0.12, 1.32, -4, 18], [0.4, 0.16, 1.2, 3, -10], [0.605, 0.2, 1.16, -2, 0], [0.81, 0.215, 1.2, 5, 12]];
 
 /**
  * Render the monument. opts: { players: [{ name, years, img }], team: { name, color, alt, logoImg }, title, subtitle }.
@@ -227,38 +326,45 @@ export async function carveMonument(canvas, opts, onProgress = () => {}) {
   const N = W * H;
   const face = new Float32Array(N), mask = new Float32Array(N);
 
-  onProgress("Carving faces…"); await tick();
+  onProgress("Sculpting faces…"); await tick();
+  const busts = await Promise.all(opts.players.map((p) => bustRelief(p.img)));
   for (let k = 0; k < 4; k++) {
-    const p = opts.players[k]; if (!p) continue;
-    const { h, m } = await bustRelief(p.img);
-    const [fx, fy, sc, deg] = SLOTS[k];
-    const s = sc * 1.0, ang = (deg * Math.PI) / 180, cos = Math.cos(ang), sin = Math.sin(ang);
-    const cx = fx * W, cy = fy * H + (BH * s) / 2;           // bust centre on the cliff
-    const rx = (BW * s) / 2 + 40, ry = (BH * s) / 2 + 40;
-    const relief = 62;                                        // carving depth in height units
+    if (!busts[k]) continue;
+    const { h, m } = busts[k];
+    const [fx, fy, s, deg, dz] = SLOTS[k];
+    const ang = (deg * Math.PI) / 180, cos = Math.cos(ang), sin = Math.sin(ang);
+    const cx = fx * W, cy = fy * H + (BH * s) / 2;
+    const rx = (BW * s) / 2 + 4, ry = (BH * s) / 2 + 4;
     for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(H, cy + ry); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(W, cx + rx); x++) {
       const dx = x - cx, dy = y - cy;
-      const u = (cos * dx + sin * dy) / s + BW / 2, v = (-sin * dx + cos * dy) / s + BH / 2;   // inverse rotate into bust space
+      const u = (cos * dx + sin * dy) / s + BW / 2, v = (-sin * dx + cos * dy) / s + BH / 2;
       if (u < 0 || v < 0 || u >= BW - 1 || v >= BH - 1) continue;
       const u0 = u | 0, v0 = v | 0, fu = u - u0, fv = v - v0, j = v0 * BW + u0;
       const bil = (A) => (A[j] * (1 - fu) + A[j + 1] * fu) * (1 - fv) + (A[j + BW] * (1 - fu) + A[j + BW + 1] * fu) * fv;
-      const i = y * W + x, hv = bil(h) * relief, mv = bil(m);
-      if (hv > face[i]) face[i] = hv;
+      const i = y * W + x, mv = bil(m); if (mv < 0.003) continue;
+      const hv = (bil(h) * s + dz * mv) * 1.05;
+      if (hv > face[i]) face[i] = hv;                 // nearer head wins where two overlap
       if (mv > mask[i]) mask[i] = mv;
     }
     await tick();
   }
 
-  for (let x = 0; x < W; x++) for (let y = 0; y < H * 0.5; y++) if (mask[y * W + x] > 0.02) { sky[x] = Math.min(sky[x], y - 40); break; }
+  for (let x = 0; x < W; x++) for (let y = 0; y < H * 0.5; y++) if (mask[y * W + x] > 0.05) { sky[x] = Math.min(sky[x], y - 46); break; }
   onProgress("Weathering stone…"); await tick();
-  // combined height: the rock is planed back where a face is carved, the face stands out of it
-  const ht = new Float32Array(N);
-  for (let i = 0; i < N; i++) ht[i] = rock[i] * (1 - 0.9 * mask[i]) + face[i] + mask[i] * 14;
-  const hb = blur(ht, W, H, 10, 2);
+  // the heads rise out of the mountain: on the carved area the rough rock is dressed down to its own smoothed surface
+  const rockSm = blur(rock, W, H, 24, 2), ht = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const mk = mask[i]; ht[i] = rock[i] * (1 - mk) + (rockSm[i] - 10) * mk + face[i]; }
+  // talus: the pile of blasted rubble under the faces
+  for (let y = Math.floor(H * 0.55); y < H; y++) {
+    const t = smooth(H * 0.58, H * 0.78, y);
+    for (let x = 0; x < W; x++) { const i = y * W + x; const rub = (ridged(x / 38, y / 30, seed + 71, 3) * 28 + fbm(x / 90, y / 60, seed + 73, 3) * 30) * t; ht[i] = ht[i] * (1 - t * 0.5) + rub + t * 30; }
+  }
+  const hb = blur(ht, W, H, 8, 2), hbig = blur(ht, W, H, 34, 2);
 
   const img = ctx.createImageData(W, H), o = img.data;
-  const L = [-0.55, -0.62, 0.56], Ll = Math.hypot(...L); L[0] /= Ll; L[1] /= Ll; L[2] /= Ll;
-  const sdx = -0.66, sdy = -0.75, STEPS = [3, 6, 10, 16, 24, 34];
+  const L = [-0.58, -0.6, 0.55], Ll = Math.hypot(...L); L[0] /= Ll; L[1] /= Ll; L[2] /= Ll;
+  const horiz = Math.hypot(L[0], L[1]), sdx = L[0] / horiz, sdy = L[1] / horiz, rise = L[2] / horiz;   // shadow ray: rises `rise` per pixel toward the light
+  const STEPS = [2, 4, 7, 11, 16, 22, 30, 40, 52, 66, 82, 100, 124];
   for (let y = 0; y < H; y++) {
     const fadeSky = y / H;
     for (let x = 0; x < W; x++) {
@@ -275,33 +381,36 @@ export async function carveMonument(canvas, opts, onProgress = () => {}) {
       }
       const xm = Math.max(1, Math.min(W - 2, x)), ym = Math.max(1, Math.min(H - 2, y)), c = ym * W + xm;
       const gx = (ht[c + 1] - ht[c - 1]) * 0.5, gy = (ht[c + W] - ht[c - W]) * 0.5;
-      let nx = -gx * 1.15, ny = -gy * 1.15, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-      let dif = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
-      // short cast shadows toward the light
-      let occ = 0; const h0 = ht[i];
+      let nx = -gx, ny = -gy, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      const dif = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+      // soft cast shadows: march toward the light; anything above the ray blocks it
+      let block = 0; const h0 = ht[i];
       for (const t of STEPS) {
         const sx = Math.round(x + sdx * t), sy = Math.round(y + sdy * t);
         if (sx < 0 || sy < 0 || sx >= W || sy >= H) break;
-        const d = ht[sy * W + sx] - h0 - t * 0.85; if (d > occ) occ = d;
+        const over = ht[sy * W + sx] - (h0 + t * rise); if (over > 0) block = Math.max(block, Math.min(1, over / (2 + t * 0.12)));
       }
-      const shadow = 1 - Math.min(0.62, occ * 0.045);
-      const cav = Math.min(1.18, Math.max(0.55, 1 + (ht[i] - hb[i]) * 0.022));          // crevices dark, ridges bright
+      const sun = dif * (1 - 0.88 * block);
+      // ambient: sky from above, occluded in hollows (two scales of cavity)
+      const up = Math.max(0, -ny * 0.6 + nz * 0.8);
+      const ao = Math.min(1.12, Math.max(0.35, 1 + (ht[i] - hb[i]) * 0.03)) * Math.min(1.08, Math.max(0.55, 1 + (ht[i] - hbig[i]) * 0.006));
       const mk = mask[i];
-      // granite albedo: warm/cool blotches, grain, mineral flecks, rain streaks (less on the dressed faces)
+      // granite albedo: the dressed faces are paler and smoother; the cliff has blotches, grain, flecks and rain streaks
       const blot = fbm(x / 210, y / 160, seed + 51, 3);
       const grainN = hash(x, y, seed) - 0.5, fleck = hash(x * 7 + 3, y * 5 + 1, seed + 1) > 0.985 ? -38 : 0;
-      const streak = smooth(0.62, 0.9, vnoise(x / 18, y / 420, seed + 61)) * 26;
-      const base = 158 + (blot - 0.5) * 46 + grainN * (24 - mk * 12) + fleck * (1 - mk * 0.6) - streak * (1 - mk * 0.5);
-      const lit = (0.2 + 0.95 * dif * shadow) * cav;
-      let r = base * lit * 1.04 + 8, g = base * lit * 0.99 + 6, b = base * lit * 0.93 + 4;
-      // atmospheric haze near the skyline and a warm sun tint on lit faces
+      const streak = smooth(0.62, 0.9, vnoise(x / 16, y / 380, seed + 61)) * 24, pit = fbm(x / 3, y / 3, seed + 81, 2) - 0.5;
+      const base = 156 + mk * 22 + (blot - 0.5) * 40 + grainN * (22 - mk * 10) + pit * 14 * mk + fleck * (1 - mk * 0.7) - streak * (1 - mk * 0.4);
+      const lit = (0.16 + 0.22 * up) * ao + 0.98 * sun * Math.min(1.05, 0.55 + 0.5 * ao);
+      let r = base * lit * 1.05 + 6, g = base * lit * 1.0 + 5, b = base * lit * 0.93 + 6;
+      // shadowed stone picks up the blue sky; atmospheric haze near the skyline; warm sun on lit faces
+      const shade = 1 - Math.min(1, sun * 1.4);
+      b += shade * 10; r -= shade * 4;
       const haze = 1 - smooth(ridge, ridge + 160, y);
-      r = r * (1 - haze * 0.25) + 180 * haze * 0.25 + dif * 10; g = g * (1 - haze * 0.25) + 196 * haze * 0.25 + dif * 6; b = b * (1 - haze * 0.25) + 214 * haze * 0.25;
-      // edge of the skyline: anti-alias against the sky
+      r = r * (1 - haze * 0.25) + 180 * haze * 0.25 + sun * 12; g = g * (1 - haze * 0.25) + 196 * haze * 0.25 + sun * 7; b = b * (1 - haze * 0.25) + 214 * haze * 0.25;
       if (y < ridge + 1.5) { const a = (y - (ridge - 1.5)) / 3; r = r * a + 200 * (1 - a); g = g * a + 214 * (1 - a); b = b * a + 228 * (1 - a); }
       o[q] = Math.max(0, Math.min(255, r)); o[q + 1] = Math.max(0, Math.min(255, g)); o[q + 2] = Math.max(0, Math.min(255, b)); o[q + 3] = 255;
     }
-    if (y % 200 === 0) await tick();
+    if (y % 150 === 0) await tick();
   }
   ctx.putImageData(img, 0, 0);
   drawPines(ctx, seed);

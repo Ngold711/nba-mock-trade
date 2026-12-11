@@ -49,8 +49,8 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 .feed-filters::-webkit-scrollbar { display: none; }
 .feed-filters button { flex: none; border: 0; border-radius: 999px; min-height: 36px; padding: 0 0.85rem; background: var(--fill); color: var(--label-2); font-weight: 650; font-size: 0.8125rem; cursor: pointer; }
 .feed-filters button[aria-selected="true"] { background: #D95D24; color: #0D1622; }
-.feed-list { display: grid; gap: 0.7rem; }
-.post { border-radius: var(--r-lg, 1rem); padding: 0.85rem 0.9rem 0.75rem; background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--sep); display: grid; gap: 0.5rem; }
+.feed-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
+.post { border-radius: var(--r-lg, 1rem); padding: 0.85rem 0.9rem 0.75rem; background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--sep); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
 .post-head { display: flex; align-items: center; gap: 0.55rem; }
 .post-by { flex: 1; min-width: 0; display: grid; } .post-by b { font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; } .post-by small { color: var(--label-3); font-size: 0.75rem; }
 .post-title { margin: 0; font-size: 1rem; letter-spacing: -0.01em; }
