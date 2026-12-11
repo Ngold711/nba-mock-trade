@@ -31,6 +31,7 @@ jobs:
       - name: Look up photos
         run: node --no-warnings scripts/build-rushmore-photos.mjs
       - name: Commit new photos
+        if: always()
         run: |
           if git diff --quiet -- rushmore_photos.json && ! git ls-files --others --exclude-standard | grep -q rushmore_photos.json; then
             echo "No new photos."; exit 0

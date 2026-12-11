@@ -6,13 +6,16 @@
 // (run daily by .github/workflows/build-rushmore-photos.yml, or by hand) resolves each franchise's top players in advance.
 // The server serves these entries before any live lookup. Existing entries are kept; the file is only rewritten when it grows.
 //
-// Usage: node scripts/build-rushmore-photos.mjs [--per-team 60] [--limit N]
+// Two passes: a bulk pass (50 Wikipedia articles per request) resolves most players in a few dozen requests, then the full
+// one-by-one search (service/photos.js) covers the rest until --minutes runs out. Progress is saved as it goes.
+//
+// Usage: node scripts/build-rushmore-photos.mjs [--per-team 60] [--limit N] [--minutes 95]
 import { readFile, writeFile } from "node:fs/promises";
 import { franchiseRoster, historyIndex, TEAMS } from "../service/rushmore.js";
-import { findPlayerPhoto } from "../service/photos.js";
+import { findPlayerPhoto, batchArticlePhotos } from "../service/photos.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? Number(process.argv[i + 1]) : d; };
-const PER_TEAM = arg("--per-team", 60), LIMIT = arg("--limit", Infinity);
+const PER_TEAM = arg("--per-team", 60), LIMIT = arg("--limit", Infinity), DEADLINE = Date.now() + arg("--minutes", 95) * 60e3;
 const root = new URL("../", import.meta.url), FILE = new URL("rushmore_photos.json", root);
 const read = async (f) => JSON.parse(await readFile(new URL(f, root), "utf8"));
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -26,8 +29,8 @@ const pos = new Map(all.players.map((p) => [p[0], p[2]])), hx = historyIndex(his
 const want = new Map();
 for (const team of Object.keys(TEAMS))
   for (const p of franchiseRoster(facts.players, pos, hx, team).slice(0, PER_TEAM)) want.set(p.id, p.name);
-const open_ = [...want].filter(([id]) => !out.photos[id]?.src), todo = open_.slice(0, LIMIT);
-console.log(`${want.size} players wanted, ${want.size - open_.length} already resolved, ${todo.length} to look up now`);
+let open_ = [...want].filter(([id]) => !out.photos[id]?.src);
+console.log(`${want.size} players wanted, ${want.size - open_.length} already resolved, ${open_.length} open`);
 
 async function save() {
   out.photos = Object.fromEntries(Object.entries(out.photos).sort(([a], [b]) => a.localeCompare(b)));
@@ -35,7 +38,20 @@ async function save() {
   await writeFile(FILE, JSON.stringify(out, null, 0) + "\n");
 }
 let added = 0, misses = [], pause = 1000;
+// pass 1: bulk
+for (let attempt = 0; attempt < 5; attempt++) {
+  try {
+    const byName = await batchArticlePhotos(open_.map(([, n]) => n));
+    for (const [id, name] of open_) if (byName.has(name)) { out.photos[id] = { ...byName.get(name), name }; added++; }
+    break;
+  } catch (e) { console.log(`bulk pass: ${e.message}; waiting 60s`); await sleep(60e3); }
+}
+if (added) await save();
+open_ = open_.filter(([id]) => !out.photos[id]?.src);
+const todo = open_.slice(0, LIMIT);
+console.log(`bulk pass: +${added}; ${todo.length} left for the one-by-one search`);
 for (const [i, [id, name]] of todo.entries()) {
+  if (Date.now() > DEADLINE) { console.log(`time budget used; ${todo.length - i} left for the next run`); break; }
   for (let attempt = 0; ; attempt++) {
     try {
       const v = await findPlayerPhoto(name, { ms: 15000 });

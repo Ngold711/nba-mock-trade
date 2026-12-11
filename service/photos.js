@@ -71,3 +71,30 @@ export async function findPlayerPhoto(name, { ms = 3500 } = {}) {
   if (hit) return { src: hit.imageinfo[0].thumburl, source: "Wikimedia Commons", title: hit.title };
   return null;
 }
+
+/**
+ * Bulk pass: lead photos for many players at once (50 article titles per request), trying "<name>" and then
+ * "<name> (basketball)" for namesakes. Returns Map(name → { src, source, title }) for the players it resolved.
+ */
+export async function batchArticlePhotos(names, { ms = 15000, pause = 1500 } = {}) {
+  const found = new Map();
+  for (const suffix of ["", " (basketball)"]) {
+    const todo = names.filter((n) => !found.has(n));
+    for (let i = 0; i < todo.length; i += 50) {
+      const chunk = todo.slice(i, i + 50), titleOf = new Map(chunk.map((n) => [n + suffix, n]));
+      const j = await api("en.wikipedia.org", { action: "query", titles: [...titleOf.keys()].join("|"), redirects: "1",
+        prop: "pageimages|description", piprop: "thumbnail", pithumbsize: "800", pilicense: "any" }, ms);
+      // follow normalization and redirects back to the name we asked for
+      const back = new Map(titleOf);
+      for (const step of [...(j?.query?.normalized || []), ...(j?.query?.redirects || [])]) if (back.has(step.from)) back.set(step.to, back.get(step.from));
+      for (const p of j?.query?.pages || []) {
+        const name = back.get(p.title), src = p.thumbnail?.source;
+        if (!name || p.missing || !src || /\.svg/i.test(src) || !/basketball/i.test(p.description || "")) continue;
+        if (fold(p.title.replace(/\s*\(.*\)$/, "")).split(" ").pop() !== fold(name).split(" ").pop()) continue;   // redirected to someone else
+        found.set(name, { src, source: "Wikipedia", title: p.title });
+      }
+      await new Promise((ok) => setTimeout(ok, pause));
+    }
+  }
+  return found;
+}
