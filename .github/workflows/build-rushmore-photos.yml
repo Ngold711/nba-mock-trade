@@ -1,0 +1,42 @@
+name: Resolve Mount Rushmore photos
+
+# NBA.com and ESPN have no headshot for many older players. This job finds each franchise's top players' photos on
+# Wikipedia / Wikidata / Wikimedia Commons ahead of time and commits them to rushmore_photos.json, which the app serves
+# before trying any live lookup. Already-resolved players are skipped, so later runs only fill gaps.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # daily, 09:17 UTC
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: [scripts/build-rushmore-photos.mjs, service/photos.js]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-rushmore-photos
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Look up photos
+        run: node --no-warnings scripts/build-rushmore-photos.mjs
+      - name: Commit new photos
+        run: |
+          if git diff --quiet -- rushmore_photos.json && ! git ls-files --others --exclude-standard | grep -q rushmore_photos.json; then
+            echo "No new photos."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rushmore_photos.json
+          git commit -m "Update Mount Rushmore photos ($(date -u +%Y-%m-%d))"
+          git pull --rebase -q && git push

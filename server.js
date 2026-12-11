@@ -1405,38 +1405,29 @@ async function rushmoreRoute(req, res, m) {
   res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" });
   res.end(JSON.stringify({ data: { team, name, color, alt, players: rushRosters.get(team) } }));
 }
-/* Player photo of last resort (no ESPN / NBA.com headshot): the lead image of the player's Wikipedia article.
-   One lookup at a time, cached (hits for 30 days, misses for 12 h, also on disk), and a 90 s pause after a 429. */
+/* Player photo when ESPN / NBA.com have none: Wikipedia / Wikidata / other-language Wikipedias / Commons (service/photos.js).
+   One lookup at a time, cached (hits for 30 days, misses for 30 min, also on disk), and a 90 s pause after a 429. */
 const PHOTO_FILE = join(ROOT, "data", "rushmore-photos.json");
 const rushPhotos = new Map();
 try { for (const [k, v] of Object.entries(JSON.parse(await readFile(PHOTO_FILE, "utf8")))) rushPhotos.set(k, v); } catch {}
 let photoChain = Promise.resolve(), photoPauseUntil = 0, photoSave = null;
 const savePhotos = () => { clearTimeout(photoSave); photoSave = setTimeout(() => writeFile(PHOTO_FILE, JSON.stringify(Object.fromEntries(rushPhotos))).catch(() => {}), 2000); };
-const foldName = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-async function wikiPhoto(name) {
-  const u = new URL("https://en.wikipedia.org/w/api.php");
-  Object.entries({ action: "query", format: "json", formatversion: "2", generator: "search", gsrsearch: `${name} basketball`, gsrlimit: "4",
-    prop: "pageimages|description", piprop: "thumbnail", pithumbsize: "800", origin: "*" }).forEach(([k, v]) => u.searchParams.set(k, v));
-  const r = await fetch(u, { headers: { "user-agent": "Hooptrax/1.0 (NBA fan app; player photo lookup)" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
-  if (r.status === 429) { const e = new Error("rate limited"); e.rate = true; throw e; }
-  if (!r.ok) throw new Error(`wikipedia ${r.status}`);
-  const pages = ((await r.json())?.query?.pages || []).sort((a, b) => (a.index || 0) - (b.index || 0));
-  const want = foldName(name);
-  // the article must be about this basketball player: title is the name (optionally "(basketball)") and the description says basketball
-  const hit = pages.find((p) => p.thumbnail?.source && foldName(p.title.replace(/\s*\(.*\)$/, "")) === want && /basketball/i.test(p.description || ""));
-  return hit ? { src: hit.thumbnail.source, title: hit.title } : null;
-}
+import { findPlayerPhoto } from "./service/photos.js";
+// photos resolved ahead of time by scripts/build-rushmore-photos.mjs (GitHub Action), so most lookups never hit Wikimedia live
+let bundledPhotos = {};
+try { bundledPhotos = JSON.parse(await readFile(join(ROOT, "rushmore_photos.json"), "utf8")).photos || {}; } catch {}
 async function rushPhotoRoute(req, res, m) {
   const id = m[1], now = Date.now();
   const send = (code, body) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": code === 200 ? "public, max-age=86400" : "no-store" }); res.end(JSON.stringify(body)); };
+  if (bundledPhotos[id]?.src) return send(200, { data: bundledPhotos[id] });
   const c = rushPhotos.get(id);
-  if (c && now - c.at < (c.src ? 30 * 86400e3 : 12 * 3600e3)) return send(200, { data: c });
+  if (c && now - c.at < (c.src ? 30 * 86400e3 : 30 * 60e3)) return send(200, { data: c });
   const F = await loadFacts(); const p = F.byId.get(id);
   if (!p) return send(404, { error: "Unknown player" });
   if (now < photoPauseUntil) return send(503, { error: "busy", retryAfter: Math.ceil((photoPauseUntil - now) / 1000) });
   const job = photoChain.then(async () => {
     const hit = rushPhotos.get(id); if (hit && Date.now() - hit.at < 60e3) return hit;
-    const v = { ...(await wikiPhoto(p.n)), at: Date.now(), source: "Wikipedia" };
+    const v = { ...(await findPlayerPhoto(p.n)), at: Date.now() };
     rushPhotos.set(id, v); savePhotos(); return v;
   });
   photoChain = job.catch(() => {}).then(() => new Promise((ok) => setTimeout(ok, 300)));   // ≥ 300 ms between lookups

@@ -1244,3 +1244,16 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Wikipedia photos have backgrounds, so they're carved differently: a face-detection model (`@vladmandic/face-api` tiny face detector, MIT, vendored in `public/vendor/face-api/`, ~1.5 MB, loaded only when needed) finds the face, the crop matches the cut-out headshots' scale, and a soft head-and-shoulders mask removes the background.
 - The picker also fills faces with no ESPN/NBA.com photo from the same lookup (only rows on screen, one at a time).
 - If no photo exists anywhere, the generic carved head is still used, and the page names the player.
+
+## Round 54 — Mount Rushmore: no generic heads
+
+- **Never a generic face.** The dressed-stone placeholder head is gone. Every face on a monument is the real player; if no photo
+  can be found anywhere, the page says so by name and offers **Change picks** or **Try again** instead of carving (Download and
+  Share are disabled until the monument is carved).
+- **More places to look** (`service/photos.js`): the player's English Wikipedia article (lead photo, fair-use infobox photos
+  included), other photos on that article, the Wikidata portrait (P18), the player's article in 12 other-language Wikipedias,
+  then a Wikimedia Commons search. Namesakes are filtered out (the article must be the player, described as a basketball player).
+- **Resolved ahead of time.** `scripts/build-rushmore-photos.mjs` looks up each franchise's top 60 players (about 1,340) and stores
+  them in `rushmore_photos.json`, which the server serves before any live lookup. It runs daily from
+  `.github/workflows/build-rushmore-photos.yml` (also on demand, and when the script changes) and only fills gaps.
+- Live lookups still cover anyone else; misses are cached for 30 minutes (was 12 hours) so "Try again" really looks again.

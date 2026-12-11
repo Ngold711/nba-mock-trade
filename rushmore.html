@@ -107,6 +107,13 @@
 .rush .rm-stage { position: relative; border-radius: 1.1rem; overflow: hidden; background: #1b1d22; aspect-ratio: 4 / 3; box-shadow: var(--shadow-lg); }
 .rush .rm-stage canvas { display: block; width: 100%; height: 100%; }
 .rush .rm-busy { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 0.6rem; color: #eee; font-weight: 650; background: radial-gradient(circle at 50% 40%, #3a3d44, #15171b); }
+.rush .rm-busy.stuck i { display: none; }
+.rush .rm-busy.stuck #busyTxt { max-width: 30ch; text-align: center; font-weight: 600; font-size: 0.92rem; line-height: 1.35; padding: 0 1rem; }
+.rush .rm-fix { display: flex; gap: 0.5rem; justify-content: center; }
+.rush .rm-fix[hidden] { display: none; }
+.rush .rm-fix .btn { min-height: 2.6rem; padding: 0 1.1rem; border-radius: 999px; font-weight: 700; }
+.rush .rm-fix #swapBtn { background: #d2602a; color: #fff; box-shadow: none; }
+.rush .rm-fix #retryBtn { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
 .rush .rm-busy i { width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: #fff; animation: rmspin 0.9s linear infinite; }
 @keyframes rmspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rush .rm-busy i { animation-duration: 3s; } }
@@ -148,7 +155,7 @@
 
   <section id="s3" hidden>
     <h1 class="large-title" id="mTitle">Mount Rushmore</h1>
-    <div class="rm-stage"><canvas id="monument" width="1600" height="1200" aria-label="Carved Mount Rushmore"></canvas><div class="rm-busy" id="busy"><i></i><span id="busyTxt">Carving…</span></div></div>
+    <div class="rm-stage"><canvas id="monument" width="1600" height="1200" aria-label="Carved Mount Rushmore"></canvas><div class="rm-busy" id="busy"><i></i><span id="busyTxt">Carving…</span><span class="rm-fix" id="busyFix" hidden><button class="btn" type="button" id="swapBtn">Change picks</button><button class="btn ghost" type="button" id="retryBtn">Try again</button></span></div></div>
     <div class="rm-actions">
       <button class="g-cta press" type="button" id="dl">Download Image</button>
       <button class="g-cta ghost press" type="button" id="share">Copy Share Link</button>
@@ -304,6 +311,8 @@ $("#pq").addEventListener("input", () => { shown = 60; paintList(); });
 $("#sort").addEventListener("change", () => { shown = 60; paintList(); });
 $("#more").addEventListener("click", () => { shown += 80; paintList(); });
 $("#carve").addEventListener("click", () => go(3));
+$("#swapBtn").addEventListener("click", () => go(2));
+$("#retryBtn").addEventListener("click", () => carve());
 
 /* ---------- photos of last resort: faces with no ESPN / NBA.com headshot get the player's Wikipedia photo ---------- */
 let photoBusy = false, photoTimer = 0;
@@ -339,15 +348,20 @@ async function carve() {
   const title = `${name} All-Time Mount Rushmore`;
   const subtitle = st.mode === "pos" ? `${PRESET_TITLE[st.preset] || "By Position"} · ${st.slotPos.map((p) => POS_NAME[p] || "Any").join(" · ")}` : `Four faces of franchise history${FORMER[st.team] ? ` (${FORMER[st.team]})` : ""}`;
   $("#mTitle").textContent = `${name.split(" ").pop()} Mount Rushmore`;
-  $("#busy").hidden = false; $("#busyTxt").textContent = "Fetching headshots…";
+  $("#busy").hidden = false; $("#busy").classList.remove("stuck"); $("#busyFix").hidden = true; $("#dl").disabled = $("#share").disabled = false; $("#busyTxt").textContent = "Fetching headshots…";
   const [imgs, logoImg] = await Promise.all([Promise.all(ps.map(loadHeadshot)), new Promise((res) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => res(null); i.src = logo(st.team); })]);
   try { await document.fonts?.ready; } catch {}
   if (my !== carveSeq) return;
+  const missing = ps.filter((p, i) => !imgs[i]).map((p) => p.name);
+  if (missing.length) {
+    // no generic heads: every face on the monument is the real player, so a player with no photo anywhere is swapped out
+    $("#busyTxt").textContent = `Couldn't find a photo of ${missing.join(" or ")} on NBA.com, ESPN, Wikipedia or Wikimedia Commons, so it can't be carved. Swap ${missing.length > 1 ? "those picks" : "that pick"} for another player, or try again in a minute.`;
+    $("#busy").classList.add("stuck"); $("#busyFix").hidden = false; $("#dl").disabled = $("#share").disabled = true;
+    return;
+  }
   await carveMonument($("#monument"), { players: ps.map((p, i) => ({ name: p.name, years: p.years, img: imgs[i] })), team: { code: st.team, name, color, alt, logoImg }, title, subtitle },
     (t) => { if (my === carveSeq) $("#busyTxt").textContent = t; });
   if (my === carveSeq) $("#busy").hidden = true;
-  const missing = ps.filter((p, i) => !imgs[i]).map((p) => p.name);
-  if (missing.length && my === carveSeq) toast?.(`No photo found anywhere for ${missing.join(" and ")}. Carved a generic head; try again later.`);
 }
 $("#dl").addEventListener("click", () => {
   const c = $("#monument");

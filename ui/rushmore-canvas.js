@@ -64,7 +64,7 @@ export async function wikiPhotoUrl(id, { tries = 3 } = {}) {
     const r = await fetch(`/api/rushmore/photo/${encodeURIComponent(id)}`).catch(() => null);
     if (r?.ok) {
       const src = (await r.json())?.data?.src || null;
-      wikiCache.set(id, src); try { sessionStorage.setItem(`rush:wp:${id}`, src || ""); } catch {}
+      if (src) { wikiCache.set(id, src); try { sessionStorage.setItem(`rush:wp:${id}`, src); } catch {} }   // misses are not cached: "Try again" looks again
       return src;
     }
     if (r && r.status !== 503) break;
@@ -81,7 +81,7 @@ export async function loadHeadshot(p) {
     const img = await loadImg(src);
     if (img) return img;
   }
-  const wiki = p.id && (await wikiPhotoUrl(p.id));
+  const wiki = p.id && (await wikiPhotoUrl(p.id, { tries: 6 }));
   for (const src of [wiki, wiki && `/api/proxy-image?url=${encodeURIComponent(wiki)}`]) {
     if (!src) continue;
     const img = await loadImg(src, 8000);
@@ -144,8 +144,9 @@ const BW = 330, BH = 380;
 async function bustRelief(img) {
   const c = document.createElement("canvas"); c.width = BW; c.height = BH;
   const g = c.getContext("2d", { willReadFrequently: true });
-  if (img?.photo) await drawPhotoBust(g, img);
-  else if (img) {
+  if (!img) throw new Error("no photo");               // never a generic head: the page asks for a swap instead
+  if (img.photo) await drawPhotoBust(g, img);
+  else {
     // find the head: alpha bounding box, centroid of the top part
     const s = document.createElement("canvas"); const sw = 160, sh = Math.round((160 * img.naturalHeight) / img.naturalWidth);
     s.width = sw; s.height = sh; const sg = s.getContext("2d", { willReadFrequently: true }); sg.drawImage(img, 0, 0, sw, sh);
@@ -161,20 +162,6 @@ async function bustRelief(img) {
     const cropH = (bottom - top) * 0.84 * k, cropW = cropH * (BW / BH);     // head, neck and the top of the shoulders
     const sx = cx * k - cropW / 2, sy = Math.max(0, (top - 3) * k);
     g.drawImage(img, sx, sy, cropW, cropH, 0, 0, BW, BH);
-  } else {
-    // silhouette (no photo): a generic dressed-stone head (brow, eye sockets, nose, mouth), neck and shoulders
-    const lo = document.createElement("canvas"); lo.width = BW / 5; lo.height = BH / 5;   // drawn small, scaled up: soft weathered forms
-    const lg = lo.getContext("2d"), q = 0.2;
-    const E = (x, y, rx, ry, c) => { lg.fillStyle = c; lg.beginPath(); lg.ellipse(BW * x * q, BH * y * q, BW * rx * q, BH * ry * q, 0, 0, Math.PI * 2); lg.fill(); };
-    E(0.5, 0.95, 0.5, 0.2, "#8c8c8c");                         // shoulders
-    lg.fillStyle = "#8c8c8c"; lg.fillRect(BW * 0.39 * q, BH * 0.55 * q, BW * 0.22 * q, BH * 0.3 * q);   // neck
-    E(0.5, 0.36, 0.205, 0.255, "#a8a8a8");                      // head
-    E(0.29, 0.4, 0.035, 0.06, "#9a9a9a"); E(0.71, 0.4, 0.035, 0.06, "#9a9a9a");   // ears
-    E(0.5, 0.27, 0.16, 0.05, "#b4b4b4");                        // brow
-    E(0.42, 0.34, 0.05, 0.028, "#8a8a8a"); E(0.58, 0.34, 0.05, 0.028, "#8a8a8a");   // eye sockets
-    E(0.5, 0.41, 0.035, 0.07, "#b8b8b8");                       // nose
-    E(0.5, 0.5, 0.06, 0.014, "#939393");                           // mouth
-    g.imageSmoothingQuality = "high"; g.drawImage(lo, 0, 0, BW, BH);
   }
   const d = g.getImageData(0, 0, BW, BH).data, N = BW * BH;
   const alpha = new Float32Array(N), lum = new Float32Array(N);
