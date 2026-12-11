@@ -154,3 +154,35 @@ test("Mount Rushmore feed posts: four players, a share link and an optional JPEG
   assert.match(validateItem({ ...base, payload: { ...base.payload, link: "https://evil.example/x" } }).error, /link/);
   assert.match(validateItem({ ...base, payload: { ...base.payload, thumb: "javascript:alert(1)" } }).error, /image/);
 });
+
+/* ---------------- Round 57: news archive ---------------- */
+test("news archive: blurbs are classified; reported moves give way to the official log; trades merge", async () => {
+  const { classifyBlurb, transactionRows, NewsArchive, injuryStatus } = await import("../service/news-archive.js");
+  const { classifyNews } = await import("../service/transactions.js");
+  assert.equal(classifyBlurb("Wade (hamstring) has been ruled out for Friday's game against Atlanta.").status, "Out");
+  assert.equal(classifyBlurb("Melton isn't available for Thursday's game against Denver due to back spasms.").status, "Out");
+  assert.equal(classifyBlurb("Porter recorded 21 points (8-14 FG, 5-8 3Pt), six rebounds and one assist."), null);
+  assert.equal(classifyBlurb("Wade will start Thursday's game against the Raptors."), null);
+  assert.equal(classifyBlurb("Cisse was assigned to the Texas Legends of the G League on Friday.").tab, "move");
+  assert.equal(classifyBlurb("The Heat are reportedly drawing interest in Herro from several teams in trade talks.").tab, "rumor");
+  assert.equal(injuryStatus("Hachimura (hamstring) is not listed on the injury report for Sunday's game."), "Available");
+  // "Sources:" breaking trade = a reported move (was filed as a rumor before)
+  assert.deepEqual(classifyNews("Nets acquiring Trey Murphy, Jordan Poole from Pelicans for Michael Porter, Terance Mann, sources say", { insider: true }), { category: "move", kind: "agreed" });
+  assert.equal(classifyNews("Sources: NBA slam dunk contest winner to be awarded $1M Topps trading card", { insider: true }).category, "rumor");
+  assert.equal(classifyNews("NBA trade grades: Trey Murphy to Nets, Michael Porter Jr. and picks to Pelicans").category, "rumor");
+  const team = (abbr) => ({ abbr, displayName: abbr });
+  const a = new NewsArchive();
+  a.since = "2026-07-01T00:00:00Z";
+  a.add(transactionRows([{ date: "2026-12-11T06:42Z", description: "Nets acquiring Trey Murphy, Jordan Poole from Pelicans for Michael Porter, Terance Mann, sources say.", category: "move", kind: "agreed", source: "espnNews", team: team("BKN") }], { since: a.since }));
+  let moves = a.view("move");
+  assert.equal(moves.length, 1); assert.equal(moves[0].reported, true); assert.deepEqual(moves[0].teams.map((t) => t.abbr), ["BKN", "NO"]);
+  a.add(transactionRows([
+    { date: "2026-12-12T08:00Z", description: "Acquired G Trey Murphy III and G Jordan Poole from New Orleans for F Michael Porter Jr., G Terance Mann and two first-round picks.", source: "espn", team: team("BKN") },
+    { date: "2026-12-12T08:00Z", description: "Acquired F Michael Porter Jr., G Terance Mann and two first-round picks from Brooklyn for G Trey Murphy III and G Jordan Poole.", source: "espn", team: team("NO") },
+  ], { since: a.since }));
+  moves = a.view("move");
+  assert.equal(moves.length, 1, "official rows replace the report and merge into one trade");
+  assert.equal(moves[0].official, true); assert.deepEqual(moves[0].teams.map((t) => t.abbr).sort(), ["BKN", "NO"]);
+  const page = a.query({ tab: "move", team: "NO" });
+  assert.equal(page.total, 1);
+});

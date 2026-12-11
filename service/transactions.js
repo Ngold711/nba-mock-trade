@@ -30,7 +30,7 @@ export const RUMOR_RE = new RegExp([
 ].join("|"), "i");
 
 /** Headlines that analyse or ask rather than report a completed move. */
-export const ANALYSIS_RE = /\?|^\s*(what|why|how|will|can|could|should|is|are|does|do|who|which|where|when|grading|grades?|ranking|takeaways|lessons|breaking down|inside)\b|\bmock (trade|draft)s?\b|\btrade ideas?\b|\bwhat (it|this) means\b/i;
+export const ANALYSIS_RE = /\?|^\s*(what|why|how|will|can|could|should|is|are|does|do|who|which|where|when|grading|grades?|ranking|takeaways|lessons|breaking down|inside)\b|\bmock (trade|draft)s?\b|\btrade ideas?\b|\b(trade )?grades?\b|\btracker\b|\bwinners and losers\b|\bwho won\b|\bbenefit\b|\bwhat (it|this) means\b/i;
 /** Trade chatter / speculation that never counts as a move, even from a top reporter. */
 export const SPECULATION_RE = /\b(available in trades?|open to trad(es|ing)|working on (a )?trade|tops? rival|signals? no interest|shopping|explor(e|es|ing)|interest(ed)? in|linked to|rumou?rs?|could|expected to|plans? to|would|might|may|likely|in talks|talks with|discuss(es|ed|ing)?|consider(s|ed|ing)?|pursu(e|es|ing)|eye(s|ing)?|target(s|ing)?|monitor(s|ing)?|nearing|close to|deal in place|wants? to|seek(s|ing)?|inquir\w*|intrigued|market for|on the block|frontrunner)\b/i;
 /** A reported agreement from a top insider ("Sources: X is signing…", "agreeing to a deal"). */
@@ -54,7 +54,9 @@ export function classifyNews(text, { insider = false } = {}) {
   if (ANALYSIS_RE.test(t)) return { category: "rumor", kind: TRADE_TALK_RE.test(t) ? "rumor" : "news" };
   const speculative = SPECULATION_RE.test(t);
   if (ROUNDUP_RE.test(t)) return { category: "rumor", kind: TRADE_TALK_RE.test(t) || speculative ? "rumor" : "news" };   // demands, buzz, explainers
-  if (insider && AGREED_RE.test(t) && !speculative) return { category: "move", kind: "agreed" };
+  // "Sources: Nets acquiring X and Y from Pelicans for Z" — a top insider reporting a done deal is a (reported) move
+  if (insider && !speculative && NICK.some(([nick]) => new RegExp(`\\b${nick}\\b`).test(t))
+    && (AGREED_RE.test(t) || TRADE_DONE_RE.test(t) || /\b(acquiring|trading (?!cards?\b)|signing|re-signing|waiving|releasing|hiring|firing)\b/i.test(t))) return { category: "move", kind: "agreed" };
   if (TRADE_DONE_RE.test(t) && !RUMOR_RE.test(t)) return { category: "move", kind: "trade" };
   if (MOVE_RE.test(t) && !RUMOR_RE.test(t)) return { category: "move", kind: transactionKind(t) };
   if (INJURY_RE.test(t) && !TRADE_TALK_RE.test(t)) return { category: "rumor", kind: "news" };     // injury timelines, lineups
@@ -76,7 +78,7 @@ const FLUFF_RE = /\b(fantasy|bets?|betting|odds|parlay|picks to make|best bets|U
  * ESPN NBA news → rows (stories and headline news only: no game recaps, previews or highlight videos; last 3 days).
  * teamsById: ESPN team id → team object.
  */
-export function espnNewsItems(news = [], teamsById = {}, teamsByAbbr = {}, { now = Date.now(), maxAgeH = 72 } = {}) {
+export function espnNewsItems(news = [], teamsById = {}, teamsByAbbr = {}, { now = Date.now(), maxAgeH = 24 * 200 } = {}) {
   const out = [];
   for (const n of news || []) {
     if (n.type && !ESPN_NEWS_TYPES.test(n.type)) continue;
@@ -196,6 +198,7 @@ export function mergeTransactions(espn = [], ...others) {
     else if (!moves.some((x) => same(x, t))) { moves.push(t); for (let i = rumors.length - 1; i >= 0; i--) if (same(rumors[i], t)) rumors.splice(i, 1); }
   }
   const byDate = (a, b) => b.date.localeCompare(a.date);
-  return [...moves.sort(byDate).slice(0, 60), ...rumors.sort(byDate).slice(0, 40)].sort(byDate);
+  // the whole league year's log (ESPN keeps every 2026 move), plus the latest reports and rumors
+  return [...moves.sort(byDate).slice(0, 1200), ...rumors.sort(byDate).slice(0, 200)].sort(byDate);
 }
 export const newest = (list) => list.reduce((m, t) => (t.date > m ? t.date : m), "");

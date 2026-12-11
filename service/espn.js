@@ -24,7 +24,7 @@ export const ENDPOINTS = {
   news: () => `${SITE}/news?limit=50`,
   honors: ({ id }) => `https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/${encodeURIComponent(id)}/overview`,
   players: ({ season } = {}) => `${NBA_STATS}?region=us&lang=en&contentorigin=espn&isqualified=false&page=1&limit=1000&sort=offensive.avgPoints%3Adesc${season ? `&season=${encodeURIComponent(season)}&seasontype=2` : ""}`,
-  transactions: () => `${SITE}/transactions?limit=60`,
+  transactions: () => `${SITE}/transactions?limit=1000`,
   teams: () => `${SITE}/teams`,
   collegeOverview: ({ id }) => `${NCAA_ATHLETE}/${encodeURIComponent(id)}/overview`,
   collegeStats: ({ id }) => `${NCAA_ATHLETE}/${encodeURIComponent(id)}/stats`,

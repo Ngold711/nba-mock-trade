@@ -15,9 +15,9 @@ export const TTL = {
   summaryPre: 2 * MIN,
   final: 60 * MIN,
   idle: 15 * MIN,          // nothing live, nothing soon
-  injuries: 15 * MIN,
+  injuries: 2 * MIN,
   standings: 15 * MIN,
-  transactions: 3 * MIN,   // ESPN + NBA.com moves, ESPN news, Shams, RealGM (breaking news within minutes)
+  transactions: 1 * MIN,   // ESPN + NBA.com moves, ESPN news, Shams, RealGM (breaking news within minutes)
   roster: 60 * MIN,
   teams: 24 * 60 * MIN,
   historical: 10 * MIN,

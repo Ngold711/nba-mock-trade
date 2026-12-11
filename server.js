@@ -1687,6 +1687,7 @@ const routes = [
     return serve(res, "college", team ? { id: m[1], team } : { id: m[1] });
   }],
   [/^\/api\/transactions$/, (req, res) => serve(res, "transactions", {})],
+  [/^\/api\/news-feed$/, newsFeedRoute],
   [/^\/api\/transactions\/status$/, async (req, res) => { await Promise.race([store.get("transactions").catch(() => {}), new Promise((r) => setTimeout(r, 300))]); res.setHeader("cache-control", "no-store"); return json(res, 200, { data: transactionsStatus() }); }],
 ];
 
@@ -1897,8 +1898,86 @@ export async function prewarm(paths = PREWARM, { concurrency = 3 } = {}) {
   log(`[cache] prewarmed ${ok}/${paths.length} core API routes in ${Date.now() - t}ms`);
 }
 
+/* ---------------- News archive: every transaction, rumor and injury update of the season ----------------
+   Built from ESPN's full transaction log, ESPN headlines, every rostered player's ESPN news feed, the injury report
+   and (when reachable) web rumor RSS. Seeded at boot from the bundled news_archive.json and the newest copy in the
+   GitHub repo (a GitHub Action refreshes it hourly), then kept current here:
+     transaction log + headlines every minute · injury report every 2 min · "hot" players' feeds every 3 min
+     (on the injury report, in the last 3 days' news, or recently moved) · every player's feed every 30 min. */
+import { NewsArchive, transactionRows, injuryReportItems, rssRumorItems, sweepPlayers, PLAYER_NEWS_URL } from "./service/news-archive.js";
+import { classifyNews, parseRss } from "./service/transactions.js";
+const newsArchive = new NewsArchive();
+const NEWS_ARCHIVE_URL = process.env.NEWS_ARCHIVE_URL ?? "https://raw.githubusercontent.com/Ngold711/nba-mock-trade/main/news_archive.json";
+const RUMOR_RSS = (process.env.RUMOR_RSS_URLS ?? "https://news.google.com/rss/search?q=NBA+trade+OR+rumors+OR+%22free+agency%22+when:2d&hl=en-US&gl=US&ceid=US:en").split(",").map((x) => x.trim()).filter(Boolean);
+let archiveSeeded = null;
+function seedArchive() {
+  if (archiveSeeded) return archiveSeeded;
+  archiveSeeded = (async () => {
+    try { const n = newsArchive.load(JSON.parse(await readFile(join(ROOT, "news_archive.json"), "utf8"))); log(`[news] bundled archive: ${n} items`); } catch {}
+    if (NEWS_ARCHIVE_URL) try {
+      const r = await fetch(NEWS_ARCHIVE_URL, { signal: AbortSignal.timeout(10000) });
+      if (r.ok) log(`[news] repo archive: ${newsArchive.load(await r.json())} new items`);
+    } catch (e) { log(`[news] repo archive unavailable (${e.message})`); }
+  })();
+  return archiveSeeded;
+}
+const archiveTeams = async () => (await store.get("league").then((r) => r.data).catch(() => null))?.teams || {};
+const archivePlayers = async () => ((await store.get("league").then((r) => r.data).catch(() => null))?.players || []).map((p) => ({ id: String(p.id), name: p.name, teamAbbr: p.teamAbbr })).filter((p) => p.id);
+const fetchPlayerFeed = async (id) => {
+  const r = await fetch(PLAYER_NEWS_URL(id), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return (await r.json()).feed || [];
+};
+let sweeping = null;
+async function sweepNews(kind = "full") {
+  if (sweeping) return sweeping;
+  sweeping = (async () => {
+    await seedArchive();
+    let players = await archivePlayers();
+    if (!players.length) return;
+    if (kind === "hot") {
+      const hot = new Set((await store.get("injuries").then((r) => r.data).catch(() => []) || []).map((i) => String(i.athlete?.id)));
+      const cutoff = new Date(Date.now() - 3 * 86400e3).toISOString();
+      const recent = [...newsArchive.items.values()].filter((x) => x.date >= cutoff);
+      for (const x of recent) if (x.player?.id) hot.add(x.player.id);
+      const text = recent.map((x) => x.title).join(" ").toLowerCase();
+      players = players.filter((p) => hot.has(p.id) || (p.name && text.includes(p.name.toLowerCase())));
+    }
+    const teams = await archiveTeams();
+    const t = Date.now(); let added = 0;
+    const res = await sweepPlayers(players, fetchPlayerFeed, (items) => { added += newsArchive.add(items); }, { concurrency: kind === "hot" ? 3 : 4, teams });
+    newsArchive.sweep = { ...newsArchive.sweep, players: players.length, done: res.done, failed: res.failed, [kind === "hot" ? "lastHot" : "lastFull"]: new Date().toISOString() };
+    log(`[news] ${kind} sweep: ${res.done}/${players.length} player feeds, ${added} new items in ${Math.round((Date.now() - t) / 1000)}s`);
+  })().finally(() => { sweeping = null; });
+  return sweeping;
+}
+async function pollRumorRss() {
+  const got = await Promise.allSettled(RUMOR_RSS.map((u) => fetch(u, { headers: { accept: "application/rss+xml, application/xml, text/xml" }, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) })
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })));
+  let n = 0;
+  for (const g of got) if (g.status === "fulfilled") n += newsArchive.add(rssRumorItems(parseRss(g.value), classifyNews, { source: "web" }));
+  if (n) log(`[news] ${n} new web rumors`);
+}
+function newsFeedRoute(req, res, m, q) {
+  const tab = ["move", "rumor", "injury"].includes(q.get("tab")) ? q.get("tab") : "move";
+  const page = newsArchive.query({ tab, team: (q.get("team") || "").toUpperCase().slice(0, 4), q: (q.get("q") || "").slice(0, 60), before: q.get("before") || "", limit: Number(q.get("limit")) || 40 });
+  const st = transactionsStatus();
+  noStore(res);
+  return json(res, 200, { data: { ...page, since: newsArchive.since, updatedAt: newsArchive.updatedAt, syncedAt: st.syncedAt || null, counts: newsArchive.counts(),
+    sweep: newsArchive.sweep, sources: st.sources || {}, seeded: !!archiveSeeded } });
+}
+
 export function startPolling() {
-  const stops = ["scoreboard", "injuries", "standings", "transactions", "teams", "players", "ratings", "teamstats", "sos", "lineups"].map((r) => store.watch(r, {}, () => {}));
+  const stops = ["scoreboard", "standings", "teams", "players", "ratings", "teamstats", "sos", "lineups"].map((r) => store.watch(r, {}, () => {}));
+  // News archive: the transaction log + headlines and the injury report feed it on every refresh
+  seedArchive();
+  stops.push(store.watch("transactions", {}, (list) => { seedArchive().then(() => { const n = newsArchive.add(transactionRows(list)); if (n) log(`[news] ${n} new transactions/reports`); }); }));
+  stops.push(store.watch("injuries", {}, (list) => { seedArchive().then(() => newsArchive.add(injuryReportItems(list))); }));
+  setTimeout(() => sweepNews("full").catch((e) => log(`[news] sweep failed (${e.message})`)), 20e3).unref?.();
+  const newsHot = setInterval(() => sweepNews("hot").catch(() => {}), 3 * 60e3); newsHot.unref?.();
+  const newsFull = setInterval(() => sweepNews("full").catch(() => {}), 30 * 60e3); newsFull.unref?.();
+  setTimeout(() => pollRumorRss().catch(() => {}), 30e3).unref?.();
+  const newsRss = setInterval(() => pollRumorRss().catch(() => {}), 10 * 60e3); newsRss.unref?.();
   stops.push(store.watch("league", {}, (data) => {
     if (!data?.rosters) return;
     for (const [teamId, roster] of Object.entries(data.rosters)) store.prime("roster", { team: teamId }, roster);
@@ -1927,7 +2006,7 @@ export function startPolling() {
   let daily = null;
   const armDaily = () => { daily = setTimeout(async () => { await dailyRefresh().catch(() => {}); armDaily(); }, msUntilEastern(7)); daily.unref?.(); };
   armDaily();
-  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearInterval(rumorDb); clearInterval(intel); clearTimeout(daily); };
+  return () => { stops.forEach((s) => s()); clearInterval(sweeper); clearInterval(sched); clearInterval(rumors); clearInterval(rumorDb); clearInterval(intel); clearTimeout(daily); clearInterval(newsHot); clearInterval(newsFull); clearInterval(newsRss); };
 }
 /** Mirror the historical player facts into Postgres (nba_players) when the build changed. */
 async function seedPlayersDb() {

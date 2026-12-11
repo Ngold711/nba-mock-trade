@@ -1,0 +1,49 @@
+name: Build news archive
+
+# news_archive.json holds every transaction, rumor and injury update of the season. The live server keeps its own copy
+# current every few minutes and loads this file (and the newest one in the repo) at boot, so nothing is lost when Render
+# restarts it. Commits are tagged [skip render] so the hourly refresh doesn't redeploy the app.
+
+on:
+  schedule:
+    - cron: "23 * * * *"     # hourly
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Re-run the season-long web rumor search"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [scripts/build-news-archive.mjs, service/news-archive.js]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-news-archive
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the archive
+        run: node --no-warnings scripts/build-news-archive.mjs ${{ inputs.backfill && '--backfill' || '' }}
+      - name: Commit if anything changed
+        run: |
+          if git diff --quiet -- news_archive.json && git ls-files --error-unmatch news_archive.json >/dev/null 2>&1; then
+            echo "Archive unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add news_archive.json
+          git commit -m "Update news archive ($(date -u +%Y-%m-%dT%H:%MZ)) [skip render]"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push && exit 0; sleep 5; done
+          exit 1

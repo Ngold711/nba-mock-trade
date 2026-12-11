@@ -307,6 +307,24 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 .moves .attr { display: block; margin-top: 0.2rem; font-size: 0.75rem; color: var(--label-3); font-weight: 500; }
 .pill.agreed { background: rgba(34,197,94,.14); color: var(--good, #22C55E); }
 .moves a.desc:hover { text-decoration: underline; text-underline-offset: 3px; }
+.news-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; padding: 0.75rem 1rem 0; }
+.news-tools select { font: inherit; font-size: 0.875rem; border: 0; border-radius: 10px; padding: 0 0.6rem; min-height: 40px; background: var(--fill); color: var(--label); max-width: 9.5rem; }
+.news-inj-mode { padding: 0.75rem 1rem 0; }
+.news-inj-mode .seg { --n: 2; max-width: 22rem; }
+.news-list { padding: 0 1rem; }
+.news-list .news-day { position: sticky; top: 0; z-index: 1; margin: 0.9rem 0 0.1rem; padding: 0.35rem 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--label-2);
+  background: var(--surface); }
+.sync-line .tot { flex-basis: 100%; }
+.news-list .list { padding: 0; }
+.news-list .logos { display: flex; flex: none; }
+.news-list .logos > * + * { margin-left: -0.6rem; }
+.news-list .side { display: block; margin-top: 0.25rem; font-size: 0.8125rem; color: var(--label-2); line-height: 1.35; }
+.news-list .nm { display: block; font-weight: 650; font-size: 0.9375rem; }
+.news-more { display: block; margin: 0.75rem auto 0.5rem; border: 0; border-radius: 999px; min-height: 40px; padding: 0 1.2rem; background: var(--fill); color: var(--label); font: inherit; font-weight: 600; cursor: pointer; }
+.pill.out { background: rgba(239,68,68,.14); color: var(--bad, #EF4444); }
+.pill.q { background: rgba(217,93,36,.14); color: #D95D24; }
+.pill.ok { background: rgba(34,197,94,.14); color: var(--good, #22C55E); }
+.pill.reported { background: rgba(59,130,246,.14); color: #3B82F6; }
 </style>
 </head>
 <body>
@@ -339,7 +357,9 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
   </section>
   <section class="view" id="view-standings" hidden><div id="standings"></div></section>
   <section class="view" id="view-feed" hidden><div class="feed" id="feed"></div></section>
-  <section class="view" id="view-moves" hidden><div class="panel moves"><div class="news-pills" role="tablist" aria-label="News sections"><button type="button" role="tab" data-nf="move" aria-selected="true">Transactions</button><button type="button" role="tab" data-nf="rumor" aria-selected="false">Rumors</button><button type="button" role="tab" data-nf="injuries" aria-selected="false">Injuries</button></div><p class="sync-line" id="movesSync" aria-live="polite"></p><ul class="list" id="moves" style="padding:0 1rem"></ul><div class="news-inj" id="newsInj" hidden>
+  <section class="view" id="view-moves" hidden><div class="panel moves"><div class="news-pills" role="tablist" aria-label="News sections"><button type="button" role="tab" data-nf="move" aria-selected="true">Transactions</button><button type="button" role="tab" data-nf="rumor" aria-selected="false">Rumors</button><button type="button" role="tab" data-nf="injuries" aria-selected="false">Injuries</button></div><div class="news-inj-mode" id="injModeWrap" hidden><div class="seg" id="injMode" role="group" aria-label="Injury view"><span class="thumb"></span><button type="button" data-im="current" aria-pressed="true">Current report</button><button type="button" data-im="log" aria-pressed="false">Season log</button></div></div>
+    <div class="news-tools" id="newsTools"><input class="search" id="newsQ" type="search" placeholder="Search players, teams or moves" autocomplete="off" /><select id="newsTeam" aria-label="Team"><option value="">All teams</option></select></div>
+    <p class="sync-line" id="movesSync" aria-live="polite"></p><div id="moves" class="news-list"></div><button type="button" class="news-more" id="newsMore" hidden>Load more</button><div class="news-inj" id="newsInj" hidden>
     <div class="filters">
       <div class="seg" id="injFilter" role="group" aria-label="Status">
         <span class="thumb"></span>
@@ -763,63 +783,122 @@ $("#injFilter").addEventListener("click", (e) => {
 });
 $("#injSearch").addEventListener("input", renderInjuries);
 
-/* Transactions */
-const KIND = { trade: "Trade", release: "Waived", signing: "Signed", contract: "Contract", assignment: "Assigned", suspension: "Suspended", other: "Move", agreed: "Agreed", rumor: "Rumor", news: "Report", hire: "Hired", fire: "Fired" };
-let newsFilter = "move", movesList = [];
-/* "Last synced": when the server last pulled the feeds, and the newest move each source has published. */
-const agoTxt = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return !Number.isFinite(m) ? "" : m <= 0 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
-/* News tab: official moves (ESPN / NBA.com logs, completed RealGM moves) and RealGM rumors & reports. */
+/* News › Transactions | Rumors | Injuries — the whole season from /api/news-feed (service/news-archive.js), newest
+   first, a day header per date, search + team filter, "Load more", refreshed every 45 s while open. */
+const KIND = { trade: "Trade", release: "Waived", signing: "Signed", contract: "Contract", assignment: "G League", suspension: "Suspended", other: "Move", agreed: "Reported", rumor: "Rumor", news: "Report", hire: "Hired", fire: "Fired" };
+const TEAM_NAMES = { ATL: "Hawks", BOS: "Celtics", BKN: "Nets", CHA: "Hornets", CHI: "Bulls", CLE: "Cavaliers", DAL: "Mavericks", DEN: "Nuggets", DET: "Pistons", GS: "Warriors",
+  HOU: "Rockets", IND: "Pacers", LAC: "Clippers", LAL: "Lakers", MEM: "Grizzlies", MIA: "Heat", MIL: "Bucks", MIN: "Timberwolves", NO: "Pelicans", NY: "Knicks", OKC: "Thunder",
+  ORL: "Magic", PHI: "76ers", PHX: "Suns", POR: "Trail Blazers", SA: "Spurs", SAC: "Kings", TOR: "Raptors", UTAH: "Jazz", WSH: "Wizards" };
+$("#newsTeam").insertAdjacentHTML("beforeend", Object.entries(TEAM_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => `<option value="${k}">${v}</option>`).join(""));
+let newsFilter = "move", injMode = "current", news = { key: "", items: [], next: null, more: false, data: null }, newsTimer = null, newsSeq = 0;
+const agoTxt = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return !Number.isFinite(m) ? "" : m <= 0 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+const newsTab = () => (newsFilter === "injuries" ? "injury" : newsFilter);
+const newsKey = () => `${newsTab()}|${$("#newsQ").value.trim().toLowerCase()}|${$("#newsTeam").value}`;
+const dayLabel = (iso) => { const d = new Date(iso), t = new Date(); const y = new Date(t); y.setDate(t.getDate() - 1);
+  return d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric", ...(d.getFullYear() !== t.getFullYear() ? { year: "numeric" } : {}) }); };
+const timeOf = (iso) => (/T08:00(:00)?Z$/.test(iso) ? "" : new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+function statusCls(s) { return s === "Out" || s === "Surgery" ? "out" : s === "Questionable" || s === "Doubtful" || s === "Day-To-Day" ? "q" : s === "Available" || s === "Probable" ? "ok" : "news"; }
+function newsRow(t) {
+  const tab = newsTab();
+  const teams = t.teams?.length ? t.teams : [t.team];
+  const logos = `<span class="logos">${teams.slice(0, 2).map((x) => teamLogo(x, { size: teams.length > 1 ? "1.9rem" : "2.25rem" })).join("")}</span>`;
+  const title = t.url ? `<a class="desc" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a>` : `<span class="desc">${esc(t.title)}</span>`;
+  const when = [timeOf(t.date), teams.map((x) => x.abbr).join(" ⇄ ")].filter(Boolean).join(" · ");
+  if (tab === "injury") {
+    return `<li class="row">${logos}<span class="meta"><span class="when">${esc(when)}</span><span class="nm">${esc(t.player?.name || "")}${t.injury ? ` <span class="attr" style="display:inline">· ${esc(t.injury)}</span>` : ""}</span>${title}<span class="attr">${esc(t.attribution || "")}</span></span>
+      <span class="pill ${statusCls(t.status)}">${esc(t.status === "Day-To-Day" ? "Day-to-day" : t.status || "Update")}</span></li>`;
+  }
+  const label = KIND[t.kind] || "Move";
+  const cls = t.kind === "agreed" ? " reported" : t.kind === "rumor" ? " rumor" : t.kind === "news" ? " news" : t.kind === "trade" ? " live" : "";
+  const side = t.sides?.length > 1 ? `<span class="side">${esc(t.sides[1])}</span>` : "";
+  const attr = t.kind === "agreed" ? `${t.attribution || "Reported"} · official log pending` : t.attribution;
+  return `<li class="row${tab === "rumor" ? " is-rumor" : ""}">${logos}<span class="meta"><span class="when">${esc(when)}</span>${title}${side}${attr ? `<span class="attr">${esc(attr)}</span>` : ""}</span><span class="pill${cls}">${label}</span></li>`;
+}
 function renderMoves() {
   const el = $("#moves"); if (!el) return;
-  const rows = movesList.filter((t) => newsFilter === "rumor" ? t.category === "rumor" : t.category !== "rumor");
-  const empty = newsFilter === "rumor" ? "No rumors or reports right now." : "No recent transactions.";
-  el.innerHTML = rows.length ? rows.map((t) => {
-    const rumor = t.category === "rumor";
-    const label = rumor ? (t.kind === "news" ? "Report" : "Rumor") : KIND[t.kind] || "Move";
-    const cls = rumor ? (t.kind === "news" ? " news" : " rumor") : t.kind === "trade" ? " live" : t.kind === "agreed" ? " agreed" : "";
-    const desc = t.url ? `<a class="desc" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.description)}</a>` : `<span class="desc">${esc(t.description)}</span>`;
-    return `<li class="row${rumor ? " is-rumor" : ""}">${teamLogo(t.team, { size: "2.25rem" })}
-      <span class="meta"><span class="when">${esc(fmtDay(t.date))} · ${esc(t.team?.abbr || "NBA")}</span> ${desc}${t.sourceAttribution ? ` <span class="attr">${esc(t.sourceAttribution)}</span>` : ""}</span>
-      <span class="pill${cls}">${label}</span></li>`;
-  }).join("") : `<li class="empty">${empty}</li>`;
+  const list = news.items;
+  if (!list.length) {
+    const q = $("#newsQ").value.trim() || $("#newsTeam").value;
+    el.innerHTML = news.data ? `<div class="empty">${q ? "Nothing matches that search." : "Nothing here yet this season."}</div>` : `<div class="empty">Loading the season’s news…</div>`;
+  } else {
+    let html = "", day = "";
+    for (const t of list) {
+      const d = dayLabel(t.date);
+      if (d !== day) { html += `${day ? "</ul>" : ""}<h3 class="news-day">${esc(d)}</h3><ul class="list">`; day = d; }
+      html += newsRow(t);
+    }
+    el.innerHTML = html + "</ul>";
+  }
+  $("#newsMore").hidden = !news.more;
 }
+function paintMovesSync() {
+  const el = $("#movesSync"), d = news.data; if (!el || !d) return;
+  const c = d.counts || {}, n = (x) => Number(x || 0).toLocaleString();
+  const since = d.since ? new Date(d.since).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+  const checked = d.sweep?.lastHot || d.sweep?.lastFull;
+  el.innerHTML = `<span class="dot" aria-hidden="true"></span>Updated <b>${esc(agoTxt(d.syncedAt || d.updatedAt || new Date().toISOString()))}</b>`
+    + (checked ? ` <span class="src">· all players’ news checked ${esc(agoTxt(checked))}</span>` : "")
+    + `<span class="tot">Since ${esc(since)}: ${n(c.move)} transactions · ${n(c.rumor)} rumors &amp; reports · ${n(c.injury)} injury updates</span>`;
+}
+async function loadNews({ append = false } = {}) {
+  const key = newsKey(), [tab] = key.split("|"), seq = ++newsSeq;
+  if (key !== news.key) news = { key, items: [], next: null, more: false, data: null };
+  const p = new URLSearchParams({ tab, limit: "40" });
+  const q = $("#newsQ").value.trim(), team = $("#newsTeam").value;
+  if (q) p.set("q", q); if (team) p.set("team", team);
+  if (append && news.next) p.set("before", news.next);
+  if (!news.items.length) renderMoves();
+  const d = await fetch(`/api/news-feed?${p}`).then((r) => (r.ok ? r.json() : null)).then((j) => j?.data).catch(() => null);
+  if (seq !== newsSeq && !append) return;
+  if (newsKey() !== key) return;
+  if (!d) { if (!news.items.length) $("#moves").innerHTML = `<div class="empty">Couldn’t load the news. It will retry shortly.</div>`; return; }
+  if (append) { news.items = [...news.items, ...d.items.filter((x) => !news.items.some((y) => y.id === x.id))]; news.next = d.next; news.more = d.more; }
+  else {
+    // refresh: the new first page, then whatever older items were already loaded
+    const last = d.items.length ? d.items[d.items.length - 1].date : "";
+    const older = news.items.filter((x) => x.date < last && !d.items.some((y) => y.id === x.id));
+    news.items = [...d.items, ...older];
+    if (!older.length) { news.next = d.next; news.more = d.more; }
+  }
+  news.data = d;
+  renderMoves(); paintMovesSync();
+}
+$("#newsMore").addEventListener("click", () => loadNews({ append: true }));
+let newsDebounce = null;
+$("#newsQ").addEventListener("input", () => { clearTimeout(newsDebounce); newsDebounce = setTimeout(() => loadNews(), 250); });
+$("#newsTeam").addEventListener("change", () => loadNews());
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-nf]"); if (!b) return;
   if (b.dataset.nf === newsFilter) return;
   newsFilter = b.dataset.nf;
   paintNewsTab();
 });
-/* News › Transactions | Rumors | Injuries. The injury feed is only watched while its tab is open. */
+const injModeThumb = new Spring(0, (x) => { $("#injMode .thumb").style.transform = `translateX(${x * 100}%)`; }, 0.001);
+$("#injMode").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-im]"); if (!b || b.dataset.im === injMode) return;
+  injMode = b.dataset.im;
+  $("#injMode").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  injModeThumb.to(injMode === "log" ? 1 : 0, { damping: 1, response: 0.3 });
+  paintNewsTab();
+});
+/* News › Transactions | Rumors | Injuries. Injuries opens on the current report; "Season log" lists every update. */
 let stopInj = null;
 function paintNewsTab() {
-  const inj = newsFilter === "injuries";
+  const inj = newsFilter === "injuries", current = inj && injMode === "current";
   document.querySelectorAll("[data-nf]").forEach((x) => x.setAttribute("aria-selected", String(x.dataset.nf === newsFilter)));
-  $("#moves").hidden = inj; $("#movesSync").hidden = inj; $("#newsInj").hidden = !inj;
-  if (inj && !stopInj) stopInj = startInjuries();
-  if (!inj) { stopInj?.(); stopInj = null; renderMoves(); }
-}
-async function paintMovesSync(meta) {
-  const el = $("#movesSync"); if (!el) return;
-  const st = await fetch("/api/transactions/status").then((r) => r.json()).then((j) => j.data).catch(() => null);
-  const synced = st?.syncedAt || meta?.fetchedAt;
-  if (!synced) { el.innerHTML = ""; return; }
-  const NAMES = { espn: "ESPN", nba: "NBA.com", espnNews: "ESPN News", shams: "Shams", realgm: "RealGM" };
-  const live = Object.entries(st?.sources || {}).filter(([, v]) => v.ok);
-  // amber only when every source that answered is 36+ hours behind (the overall newest move is that old)
-  const lag = !!st?.newest && Date.now() - Date.parse(st.newest) > 36 * 3600e3;
-  const per = live.map(([k, v]) => `${v.label || NAMES[k] || k} ${v.newest ? esc(fmtDay(v.newest)) : "—"}`).join(" · ");
-  el.innerHTML = `<span class="dot${lag ? " warn" : ""}" aria-hidden="true"></span>Last synced <b>${esc(agoTxt(synced))}</b>${st?.newest ? ` · newest move ${esc(fmtDay(st.newest))}` : ""}`
-    + (per ? ` <span class="src">(${per})</span>` : "")
-    + (lag ? ` · <span class="lag">no source has posted a newer move yet</span>` : "");
+  $("#injModeWrap").hidden = !inj;
+  $("#newsTools").hidden = current; $("#moves").hidden = current; $("#movesSync").hidden = current; $("#newsInj").hidden = !current;
+  if (current) { $("#newsMore").hidden = true; if (!stopInj) stopInj = startInjuries(); return; }
+  stopInj?.(); stopInj = null;
+  $("#newsQ").placeholder = inj ? "Search players or teams" : newsFilter === "rumor" ? "Search rumors, players or teams" : "Search players, teams or moves";
+  loadNews();
 }
 function startMoves() {
-  const el = $("#moves"); el.dataset.loaded = "";
-  const stop = client.watch("transactions", {}, (list, meta) => {
-    noteMeta(meta); el.dataset.loaded = "1"; paintMovesSync(meta);
-    movesList = list || []; if (newsFilter !== "injuries") renderMoves();
-  }, (err) => noteError(err, el));
   paintNewsTab();
-  return () => { stop(); stopInj?.(); stopInj = null; };
+  newsTimer = setInterval(() => { if (!document.hidden && !(newsFilter === "injuries" && injMode === "current")) loadNews(); }, 45e3);
+  const vis = () => { if (!document.hidden && !(newsFilter === "injuries" && injMode === "current")) loadNews(); };
+  document.addEventListener("visibilitychange", vis);
+  return () => { clearInterval(newsTimer); newsTimer = null; document.removeEventListener("visibilitychange", vis); stopInj?.(); stopInj = null; };
 }
 
 createClient().then((c) => {

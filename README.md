@@ -1289,3 +1289,20 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - **Official current logos everywhere** (`ui/team-logos.js`, loaded in every page's head): any ESPN team-logo image is
   switched to the NBA's own logo file (`cdn.nba.com/logos/nba/<team id>/primary/L|D/logo.svg`, light or dark to match the
   theme). If the NBA's CDN can't be reached the ESPN logo stays; images drawn onto canvases are left alone.
+
+## Round 57 — News: the whole season, kept current
+
+- **Every move, rumor and injury update since July 1** (`service/news-archive.js`, `GET /api/news-feed?tab=move|rumor|injury&q=&team=&before=`):
+  - ESPN's full transaction log (all ~450 moves this year, not just the latest 60), refreshed every minute.
+  - ESPN headlines every minute. "Sources: X acquiring Y" breaking trades now count as **Reported** moves (they
+    used to be filed as rumors because the headline said "sources"); once ESPN's official log lists the deal, only the
+    official row is shown, and a trade the log lists once per team is shown once with both teams.
+  - Every rostered player's ESPN news feed: injury updates, completed moves (G League assignments, signings, waivers)
+    and trade talk. "Hot" players (on the injury report, in the last 3 days' news) every 3 minutes, all ~530 every 30.
+  - The ESPN injury report every 2 minutes; web rumor RSS (Google News search) every 10 minutes where reachable.
+- **Nothing ages out.** The archive is seeded at boot from `news_archive.json` and the newest copy in the GitHub repo.
+  `.github/workflows/build-news-archive.yml` rebuilds it hourly (commits tagged `[skip render]`, so no redeploy) and
+  backfills the season's web rumors week by week on its first run.
+- **News UI:** Transactions | Rumors | Injuries with search, a team filter, day headers, "Load more" and a 45-second
+  refresh. Injuries has Current report | Season log. Limits: ESPN's per-player feed keeps roughly a player's last 50
+  updates, so for the busiest players the injury log before that point depends on what was archived at the time.

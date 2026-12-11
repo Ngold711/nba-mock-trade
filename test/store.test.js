@@ -13,7 +13,7 @@ test("scoreboard cadence: 15s live, 30s near tip, sleeps until ~10 min before ti
   assert.equal(scoreboardTtl({ games: [game("pre", "2026-11-14T20:22:00Z")] }, now), 12 * 60e3);
   assert.equal(scoreboardTtl({ games: [game("post")] }, now), TTL.idle);
   assert.ok(TTL.live >= 15e3 && TTL.live <= 30e3);
-  assert.ok(TTL.injuries >= 15 * 60e3 && TTL.roster <= 60 * 60e3);
+  assert.ok(TTL.injuries <= 5 * 60e3 && TTL.roster <= 60 * 60e3);
 });
 
 function harness(loader) {
