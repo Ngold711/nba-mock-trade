@@ -1279,3 +1279,13 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   unposted monument (Back, the tab bar, Start Over) asks Post to Feed / Leave without posting / Stay.
 - **Fresh every visit.** The page no longer restores the last monument; only a share link opens a saved one, and the
   address bar drops it once you move on, so going back or reopening starts a new Mount Rushmore.
+
+## Round 56 — NBA History section, official team logos
+
+- **NBA History** (NBA Wikipedia → the orange links, and a tab in the history sheet): the league's story from the 1946 BAA to
+  today as a timeline grouped by era (founding years, Russell's Celtics, the ABA and the merger, Magic/Bird/Jordan, going
+  global, the modern NBA), filterable by League / Rules / Records / Teams / Firsts (`ui/league-history.js`). Title counts,
+  the longest title streak, the most-championships table and the latest champion are computed from `nba_history.json`.
+- **Official current logos everywhere** (`ui/team-logos.js`, loaded in every page's head): any ESPN team-logo image is
+  switched to the NBA's own logo file (`cdn.nba.com/logos/nba/<team id>/primary/L|D/logo.svg`, light or dark to match the
+  theme). If the NBA's CDN can't be reached the ESPN logo stays; images drawn onto canvases are left alone.

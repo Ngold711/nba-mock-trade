@@ -793,6 +793,24 @@ html.chat-open, html.chat-open body { overflow: hidden; }
 .aw { font: 700 0.625rem/1 var(--font-mono); letter-spacing: 0.04em; padding: 0.2rem 0.35rem; border-radius: 4px; background: var(--fill); color: var(--label-2); text-align: center; white-space: nowrap; }
 .aw.champ { background: var(--accent-soft); color: var(--accent); } .aw.mvp, .aw.fmvp { background: var(--good-soft); color: var(--good); }
 .hist-h { margin: 0.5rem 0 0 !important; font-size: 0.9375rem !important; }
+.lh-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.lh-stat { padding: 0.65rem 0.7rem; border-radius: 0.9rem; background: var(--fill); display: grid; gap: 0.15rem; }
+.lh-stat b { font-size: 1.45rem; font-weight: 850; color: var(--accent); line-height: 1.05; }
+.lh-stat span { font-size: 0.75rem; color: var(--label-2); line-height: 1.3; }
+.lh-era { display: flex; align-items: baseline; gap: 0.5rem; margin: 0.9rem 0 0.1rem; font-size: 1.02rem; font-weight: 800; }
+.lh-era span { font-size: 0.72rem; font-weight: 750; letter-spacing: 0.04em; color: var(--accent); text-transform: uppercase; }
+.lh-line { list-style: none; margin: 0; padding: 0 0 0 0.35rem; display: grid; gap: 0.1rem; border-left: 2px solid var(--fill-strong); }
+.lh-item { position: relative; display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem 0 0.5rem 0.6rem; }
+.lh-item::before { content: ""; position: absolute; left: calc(-0.35rem - 6px); top: 0.85rem; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+.lh-y { font-weight: 800; font-size: 0.95rem; padding-top: 0.05rem; }
+.lh-item b { display: block; font-size: 0.95rem; line-height: 1.25; }
+.lh-item p { margin: 0.15rem 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--label-2); }
+.lh-tag { display: inline-block; margin-bottom: 0.15rem; font-size: 0.625rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--label-3); }
+.lh-item.k-records .lh-tag { color: #C2410C; } .lh-item.k-rules .lh-tag { color: #2563EB; } .lh-item.k-teams .lh-tag { color: #15803D; } .lh-item.k-firsts .lh-tag { color: #9333EA; }
+.lh-most { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.lh-most li { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto auto; gap: 0.55rem; align-items: center; font-size: 0.875rem; }
+.lh-most img { width: 1.6rem; height: 1.6rem; object-fit: contain; }
+.lh-most span { font-weight: 850; font-size: 1.05rem; } .lh-most small { color: var(--label-3); font-size: 0.72rem; min-width: 3.6rem; text-align: right; }
 .d1 { list-style: none; margin: 0; padding: 0; } .d1 li { display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.6rem; padding: 0.4rem 0; border-top: 1px solid var(--hair); font-size: 0.8125rem; }
 .d1 li > b { color: var(--accent); } .d1 small { display: block; color: var(--label-3); font-size: 0.75rem; }
 .d26 { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.35rem; }
@@ -1016,7 +1034,7 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: calc(var(
 .aq-h { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label-3); }
 .aq-h .link { border: 0; background: none; color: var(--accent); font: inherit; letter-spacing: 0; text-transform: none; font-size: 0.8125rem; cursor: pointer; padding: 0.3rem 0; }
 .archive.is-hero .arch-links { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); justify-content: center; gap: 0.1rem 1.4rem; margin-top: 1.1rem; font-size: 0.8125rem; }
-@media (min-width: 40rem) { .archive.is-hero .arch-links { grid-template-columns: repeat(4, max-content); } }
+@media (min-width: 40rem) { .archive.is-hero .arch-links { grid-template-columns: repeat(3, max-content); } }
 .arch-links button { border: 0; background: none; padding: 0.55rem 0.1rem; min-height: 44px; white-space: nowrap; color: #D95D24; font: inherit; font-weight: 550; cursor: pointer; }
 .arch-links button:hover { text-decoration: underline; text-underline-offset: 3px; }
 :root[data-theme="light"] .arch-links button { color: #B45309; }

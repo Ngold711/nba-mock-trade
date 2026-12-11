@@ -1,12 +1,13 @@
 // Awards → History: all-time leaders (career + single-season), awards & champions timeline, draft archive.
 import { avatar, esc } from "./avatar.js";
+import { timelineHtml } from "./league-history.js";
 
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 /** Pill → stat key. Each key reads only its own list (careerLeaders[key] / singleSeason[key]); never by position. */
 const CATS = [["pts", "Points"], ["reb", "Rebounds"], ["ast", "Assists"], ["stl", "Steals"], ["blk", "Blocks"], ["tpm", "3-Pointers"]];
 const UNIT = { pts: "PTS", reb: "REB", ast: "AST", stl: "STL", blk: "BLK", tpm: "3PM" };
 /** The four Archive sections, in the same order as the Archive quick links. */
-export const HIST_TABS = [["leaders", "All-Time Leaders"], ["awards", "Champions & Awards"], ["retired", "Retired Jerseys"], ["draft", "Draft History"]];
+export const HIST_TABS = [["leaders", "All-Time Leaders"], ["awards", "Champions & Awards"], ["retired", "Retired Jerseys"], ["draft", "Draft History"], ["story", "NBA History"]];
 const SLUG = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 const TEAM_NAMES = { ATL: "Atlanta Hawks", BOS: "Boston Celtics", BKN: "Brooklyn Nets", CHA: "Charlotte Hornets", CHI: "Chicago Bulls", CLE: "Cleveland Cavaliers",
   DAL: "Dallas Mavericks", DEN: "Denver Nuggets", DET: "Detroit Pistons", GSW: "Golden State Warriors", HOU: "Houston Rockets", IND: "Indiana Pacers",
@@ -77,6 +78,8 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
         : `<p class="poll-foot">Since 1975–76 from ESPN season data (min. 70% of games). Marquee earlier records:</p>
            <ul class="pre75">${history.pre75.map(([k, n, s, v]) => `<li><b>${esc(n)}</b> · ${esc(s)} · ${typeof v === "number" ? `${v} ${k}` : esc(v)}</li>`).join("")}</ul>`}
     </section>`;
+  } else if (st.tab === "story") {
+    body = timelineHtml(history, { kind: st.lhkind || "all", logo: (c) => `https://a.espncdn.com/i/teamlogos/nba/500/${SLUG[c] || String(c).toLowerCase()}.png` });
   } else if (st.tab === "awards") {
     const q = st.q.trim().toLowerCase();
     const rows = ALL.filter((r) => (st.award === "all" || r.award === st.award) && (!q || `${r.year} ${r.name} ${r.detail}`.toLowerCase().includes(q)))
