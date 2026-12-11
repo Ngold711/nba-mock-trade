@@ -41,7 +41,7 @@ let added = 0, misses = [], pause = 1000;
 // pass 1: bulk
 for (let attempt = 0; attempt < 5; attempt++) {
   try {
-    const byName = await batchArticlePhotos(open_.map(([, n]) => n));
+    const byName = await batchArticlePhotos(open_.map(([, n]) => n), { onWait: () => console.log("bulk pass: rate limited; waiting 60s") });
     for (const [id, name] of open_) if (byName.has(name)) { out.photos[id] = { ...byName.get(name), name }; added++; }
     break;
   } catch (e) { console.log(`bulk pass: ${e.message}; waiting 60s`); await sleep(60e3); }
