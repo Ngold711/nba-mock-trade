@@ -22,7 +22,7 @@ for (let k = 0; k < 5 && !rows; k++) {
 if (!rows) { console.log("Wikidata unreachable; keeping positions.json as is"); process.exit(0); }
 const pos = {}, unknown = new Map();
 for (const b of rows) {
-  const id = b.br?.value, label = b.posLabel?.value || "";
+  const id = String(b.br?.value || "").split("/").pop(), label = b.posLabel?.value || "";   // stored as "o/onealsh01"
   if (!ids.has(id)) continue;
   const hit = MAP.find(([re]) => re.test(label));
   if (!hit) { unknown.set(label, (unknown.get(label) || 0) + 1); continue; }
