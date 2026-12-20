@@ -91,11 +91,11 @@ export function rushPreview(el, players) {
   el.innerHTML = `<div class="pv-rush" aria-hidden="true">${ps.map((p, i) => `<span style="--y:${i * 0.3}rem">${mini(p, "pr-face")}</span>`).join("")}</div>`;
 }
 
-/** Rare Air: a rarity meter (static, no data needed). */
+/** Hoop Dive: a depth gauge filling down through the tiers (static, no data needed). */
 export function rarePreview(el) {
   if (!el) return;
-  const rows = [["Deep cut", 97, "#7A3FD1"], ["Solid", 54, "#2F9E6A"], ["Obvious", 4, "#8A8F98"]];
-  el.innerHTML = `<div class="pv-rare" aria-hidden="true">${rows.map(([t, n, c]) => `<span><b>${t}</b><i style="--w:${n}%;--c:${c}"></i><em>${n}</em></span>`).join("")}</div>`;
+  const rows = [["🦄 Unicorn", 100, "#E27BFF"], ["🟦 Sleeper", 60, "#4FB3FF"], ["🟧 Household Name", 10, "#FF9A4D"]];
+  el.innerHTML = `<div class="pv-rare" aria-hidden="true">${rows.map(([t, n, c]) => `<span><b>${t}</b><i style="--w:${n}%;--c:${c}"></i><em>+${n}</em></span>`).join("")}</div>`;
 }
 
 export function hiloPreview(el, players) {

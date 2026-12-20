@@ -1349,7 +1349,7 @@ async function standingsHubRoute(req, res, m, q) {
   return json(res, 200, { data: { phase: last ? "playoffs" : phase, year, season: `${year - 1}–${String(year).slice(2)}`, last, regular: standings, cup, playoffs, asOf: new Date().toISOString() } });
 }
 /* ---------------- Arcade trivia: HoopGrids (player_facts.json, mirrored to Postgres) ---------------- */
-import { makeRound as rareRound, checkAnswer as rareCheck, scored as rareScored, tier as rareTier, dailyKey as rareDaily, ROUND as RARE_ROUND, SECONDS as RARE_SECONDS, TRIES as RARE_TRIES } from "./service/rare.js";
+import { enrich as diveEnrich, makeRound as diveRound, check as diveCheck, answers as diveAnswers, dailyKey as diveDaily, TIERS as DIVE_TIERS, ROUND as DIVE_ROUND, SECONDS as DIVE_SECONDS } from "./service/dive-engine.js";
 import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 let factsP = null;
 const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "utf8").then((t) => {
@@ -1464,6 +1464,22 @@ const OFFLINE_ARCADE = Object.freeze({
 });
 /** The accounts store if it answers within `ms`, else OFFLINE_ARCADE (a connection attempt in progress never blocks a game). */
 const acctOrOffline = (ms = 400) => Promise.race([acct().catch(() => OFFLINE_ARCADE), new Promise((r) => setTimeout(r, ms, OFFLINE_ARCADE))]);
+/** Hoop Dive: player facts joined with every season-by-team row (niche_seasons.json), champions/awards and 2K27 ratings, built once. */
+// The season table is refreshed daily by a GitHub Action; the server pulls the repo copy every 6 hours so trades and
+// signings count without a redeploy. Rounds are remembered per seed, so a data refresh never changes a dive in progress.
+let diveP = null, diveSeasons = null;
+const NICHE_URL = process.env.NICHE_SEASONS_URL ?? "https://raw.githubusercontent.com/Ngold711/nba-mock-trade/main/niche_seasons.json";
+const diveFacts = (F) => (diveP ||= Promise.all([diveSeasons || readFile(join(ROOT, "niche_seasons.json"), "utf8").then(JSON.parse), ...["nba_history.json", "ratings_2k27.json"].map((f) => readFile(join(ROOT, f), "utf8").then(JSON.parse))])
+  .then(([n, h, r]) => { diveSeasons = n; return diveEnrich([...F.players], n, h, r); }).catch((e) => { diveP = null; throw e; }));
+async function pullDiveSeasons() {
+  try {
+    const r = await fetch(NICHE_URL, { signal: AbortSignal.timeout(15000) }); if (!r.ok) return;
+    const n = await r.json();
+    if (n?.seasons && n.builtAt && n.builtAt !== diveSeasons?.builtAt && Object.keys(n.seasons).length > 4000) { diveSeasons = n; diveP = null; log(`[dive] season table refreshed (${n.builtAt})`); }
+  } catch (e) { log(`[dive] season table pull failed (${e.message})`); }
+}
+const diveRounds = new Map();
+const diveRoundFor = (E, seed) => { if (!diveRounds.has(seed)) { diveRounds.set(seed, diveRound(E, seed)); if (diveRounds.size > 5000) diveRounds.delete(diveRounds.keys().next().value); } return diveRounds.get(seed); };
 async function arcadeRoute(req, res, m, q) {
   noStore(res);
   // The games run on the bundled player_facts.json; the database only adds pick percentages, history and leaderboards.
@@ -1522,33 +1538,33 @@ async function arcadeRoute(req, res, m, q) {
       const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
       return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
     }
-    case "rare": {                                           // Rare Air: name the least-famous player who fits each prompt
-      const mode = q.get("mode") === "random" ? "random" : "daily", date = okDate(q.get("date"));
-      const seed = mode === "daily" ? rareDaily(date) : `rand:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
-      const rd = rareRound(F.players, seed);
-      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: RARE_SECONDS, tries: RARE_TRIES, round: RARE_ROUND } });
+    case "dive": {                                           // Hoop Dive: 7 prompts, any player who fits, rarer = more points
+      const mode = q.get("mode") === "endless" ? "endless" : "daily", date = okDate(q.get("date"));
+      const seed = mode === "daily" ? diveDaily(date) : `rand:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
+      const rd = diveRoundFor(await diveFacts(F), seed);
+      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: DIVE_SECONDS, round: DIVE_ROUND, tiers: DIVE_TIERS } });
     }
-    case "rare-guess": {
+    case "dive-guess": {
       const { seed, idx, playerId } = body || {};
-      if (!/^(daily|rand):[\w-]{1,24}$/.test(String(seed))) return json(res, 400, { error: "Unknown round" });
-      const pr = rareRound(F.players, String(seed)).prompts[+idx], p = F.byId.get(String(playerId));
+      if (!/^(daily:\d{4}-\d{2}-\d{2}|rand:[a-z0-9]{1,24})$/i.test(String(seed))) return json(res, 400, { error: "Unknown round" });
+      const E = await diveFacts(F), pr = diveRoundFor(E, String(seed)).prompts[+idx], p = F.byId.get(String(playerId));
       if (!pr) return json(res, 400, { error: "Unknown prompt" });
       if (!p) return json(res, 400, { error: "Pick a player from the list" });
-      const c = rareCheck(F.players, pr.key, p.id);
+      const c = diveCheck(E, pr.key, p.id);
       if (!c.ok) return json(res, 200, { data: { ok: false, player: card(p) } });
-      const r = await store.recordPick(`rare:${seed}`, String(+idx), p.id).catch(() => null);
-      return json(res, 200, { data: { ok: true, player: card(p), score: c.score, rank: c.rank, n: c.n, tier: rareTier(c.score), pct: r?.total >= 20 ? Math.round((r.count / r.total) * 1000) / 10 : null } });
+      const r = await store.recordPick(`dive:${seed}`, String(+idx), p.id).catch(() => null);
+      return json(res, 200, { data: { ...c, player: card(p), pct: r?.total >= 20 ? Math.round((r.count / r.total) * 1000) / 10 : null } });
     }
-    case "rare-reveal": {                                    // after a prompt: the deepest cuts and the most obvious answers
+    case "dive-reveal": {                                    // after a prompt: the least-famous answers and the most famous ones
       const seed = String(q.get("seed") || ""), idx = +q.get("idx");
-      if (!/^(daily|rand):[\w-]{1,24}$/.test(seed)) return json(res, 400, { error: "Unknown round" });
-      const pr = rareRound(F.players, seed).prompts[idx]; if (!pr) return json(res, 400, { error: "Unknown prompt" });
-      const s = rareScored(F.players, pr.key), row = (x) => ({ ...card(x.p), score: x.score });
-      return json(res, 200, { data: { n: s.length, rarest: s.slice(0, 3).map(row), obvious: s.slice(-3).reverse().map(row) } });
+      if (!/^(daily:\d{4}-\d{2}-\d{2}|rand:[a-z0-9]{1,24})$/i.test(seed)) return json(res, 400, { error: "Unknown round" });
+      const E = await diveFacts(F), pr = diveRoundFor(E, seed).prompts[idx]; if (!pr) return json(res, 400, { error: "Unknown prompt" });
+      const list = diveAnswers(E, pr.key), row = (x) => ({ ...card(x.p), tier: x.tier, label: x.label, pts: x.pts, proof: x.proof, rank: x.rank });
+      return json(res, 200, { data: { n: list.length, rarest: list.slice(0, 3).map(row), famous: list.slice(-3).reverse().map(row) } });
     }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};
-      if (!["grid", "grid-reverse", "rare"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!["grid", "grid-reverse", "dive"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
       if (!user) return json(res, 200, { data: { saved: false } });
       const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
       await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
@@ -1578,6 +1594,7 @@ const routes = [
   [/^\/api\/admin\/export$/, adminExportRoute],
   [/^\/api\/my-team$/, myTeamRoute],
   [/^\/p\/([A-Za-z0-9_-]{6,24})$/, sharePostRoute],
+  [/^\/(rare|niche)\.html$/, (req, res) => { res.writeHead(301, { location: "/dive.html" }); res.end(); }],   // earlier names of Hoop Dive
   [/^\/zoom\.html$/, (req, res) => { res.writeHead(301, { location: "/arcade.html" }); res.end(); }],   // Zoom In was removed; old links land on the Arcade
   [/^\/api\/feed$/, feedRoute],
   [/^\/api\/players\/search$/, playerSearchRoute],
@@ -1651,7 +1668,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|rare|rare-guess|rare-reveal|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|dive|dive-guess|dive-reveal|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],
@@ -1978,6 +1995,7 @@ export function startPolling() {
   setTimeout(() => pollRumorRss().catch(() => {}), 30e3).unref?.();
   const newsRss = setInterval(() => pollRumorRss().catch(() => {}), 10 * 60e3); newsRss.unref?.();
   const newsRepo = setInterval(() => pullRepoArchive(), 60 * 60e3); newsRepo.unref?.();
+  const diveRepo = setInterval(() => pullDiveSeasons(), 6 * 60 * 60e3); diveRepo.unref?.();
   stops.push(store.watch("league", {}, (data) => {
     if (!data?.rosters) return;
     for (const [teamId, roster] of Object.entries(data.rosters)) store.prime("roster", { team: teamId }, roster);

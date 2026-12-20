@@ -1317,8 +1317,9 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Phone header: Share, 30 Teams, account and theme fit at 320px+; the wordmark hides on the narrowest screens or when a
   Back link is showing.
 
-## Round 59: Rare Air (Arcade)
-- New daily rare-answer trivia game at `rare.html`: 6 prompts, 30 seconds and 3 wrong guesses each, each player once per round.
-- Any valid player scores; the less famous he is, the more points (100 for the rarest down to 1 for the most famous). Fame is a ranking from awards, All-Star picks, games and points (`service/rare.js`).
-- After each prompt: the deepest cuts and the most obvious answers. Daily archive, Unlimited mode, leaderboard, share text and Post to Community.
-- Routes: `/api/arcade/rare`, `/api/arcade/rare-guess`, `/api/arcade/rare-reveal`; finished rounds save through `/api/arcade/finish` (game `rare`).
+## Round 59: Hoop Dive (Arcade)
+- Daily rare-answer NBA trivia at `dive.html` (old `rare.html` / `niche.html` links redirect): 7 prompts, 25 seconds each, wrong names don't end the turn, the first valid answer locks in. Endless Dive mode, leaderboard, copy/share emoji line, Post to Community.
+- Every prompt is a query over the data (`service/dive-engine.js`), never hand-written trivia: `player_facts.json` + `niche_seasons.json` (every season-by-team row, draft year/pick, All-Star seasons; built by `scripts/build-niche.mjs`, current rosters checked against ESPN) + `nba_history.json` (champions, season awards). A prompt is only served with 12+ valid players, and each answer shows the row that proves it.
+- Two-part prompts are checked season by season, and team prompts count only seasons under the current nickname (SuperSonics seasons are not Thunder seasons).
+- Tiers by fame (games, All-Star picks, points, 2K27 OVR): Unicorn 100 (1–2 least famous), Deep Bench 85, Sleeper 60, Starter 30, Cult Hero 15 (famous role players), Household Name 10. Max 700.
+- `.github/workflows/update-niche-seasons.yml` rebuilds the season table daily; the server pulls the repo copy every 6 hours.

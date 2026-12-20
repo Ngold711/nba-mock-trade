@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="ui/fetch-cache.js"></script>
+<script src="ui/team-logos.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Hoop Dive · Hooptrax</title>
+<meta name="description" content="Hoop Dive: seven NBA prompts, 25 seconds each. Name any player who fits; the less famous he is, the deeper you go. Every answer is checked against real season-by-season records." />
+<meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
+<meta name="color-scheme" content="dark light" />
+<script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8F7F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<link rel="manifest" href="/public/manifest.json?v=3" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Hooptrax" />
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="public/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+<meta property="og:site_name" content="Hooptrax" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Hoop Dive · Hooptrax" />
+<meta property="og:description" content="Hoop Dive: seven NBA prompts, 25 seconds each. Name any player who fits; the less famous he is, the deeper you go. Every answer is checked against real season-by-season records." />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/dive.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Hoop Dive · Hooptrax" />
+<meta name="twitter:description" content="Hoop Dive: seven NBA prompts, 25 seconds each. Name any player who fits; the less famous he is, the deeper you go. Every answer is checked against real season-by-season records." />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="ui/base.css" />
+<link rel="stylesheet" href="ui/games.css" />
+<style>
+/* Hoop Dive: night-arena look. The gauge is a depth chart: the deeper your answers, the further down the bench you go. */
+.dive { --hd-bg: #0B1020; --hd-panel: #121A30; --hd-line: rgba(255,255,255,.08); --hd-ink: #F4F1EA; --hd-dim: rgba(244,241,234,.62); --hd-hot: #FF7A1A; --hd-glow: #FFB15C; }
+.hd-shell { position: relative; margin-top: .6rem; padding: .9rem; border-radius: 1.4rem; color: var(--hd-ink); overflow: hidden;
+  background: radial-gradient(120% 70% at 50% -10%, rgba(255,140,40,.22), transparent 60%), radial-gradient(80% 50% at 100% 100%, rgba(80,110,255,.14), transparent 60%), var(--hd-bg);
+  box-shadow: 0 14px 34px rgba(5,10,25,.35), inset 0 0 0 1px var(--hd-line); }
+.hd-shell::before { content: ""; position: absolute; inset: auto -20% -60% -20%; height: 80%; border-radius: 50%; border: 2px solid rgba(255,255,255,.05); pointer-events: none; }
+.hd-top { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font: 700 .75rem var(--font-mono); color: var(--hd-dim); text-transform: uppercase; letter-spacing: .08em; }
+.hd-top b { color: var(--hd-ink); font-size: 1rem; }
+.hd-body { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .8rem; margin-top: .7rem; }
+/* depth chart gauge */
+.hd-gauge { position: relative; border-radius: 99px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); box-shadow: inset 0 0 0 1px var(--hd-line); height: 22rem; align-self: start; position: sticky; top: 5rem; }
+.hd-fill { position: absolute; left: 0; right: 0; top: 0; height: var(--d, 0%); border-radius: 99px; background: linear-gradient(180deg, #FFD27A, var(--hd-hot) 55%, #B23AFF); box-shadow: 0 0 18px rgba(255,122,26,.55); transition: height 1.1s cubic-bezier(.2,.9,.25,1.15); }
+.hd-mark { position: absolute; left: 50%; width: 1.9rem; transform: translate(-50%, -50%); top: var(--y); display: grid; justify-items: center; pointer-events: none; }
+.hd-mark i { width: .55rem; height: .55rem; border-radius: 50%; background: rgba(255,255,255,.25); box-shadow: 0 0 0 3px var(--hd-bg); }
+.hd-mark.hit i { background: #fff; box-shadow: 0 0 0 3px var(--hd-bg), 0 0 10px #fff; }
+.hd-mark span { position: absolute; left: 1.7rem; top: 50%; transform: translateY(-50%); white-space: nowrap; font: 800 .55rem var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hd-dim); writing-mode: horizontal-tb; display: none; }
+@media (min-width: 640px) { .hd-body { grid-template-columns: 9.5rem minmax(0, 1fr); } .hd-gauge { width: 2.4rem; justify-self: start; } .hd-mark span { display: block; } }
+/* prompt */
+.hd-card { position: relative; animation: hdIn .45s cubic-bezier(.2,.9,.25,1.1); }
+@keyframes hdIn { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes hdShow { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.hd-q { display: flex; gap: .7rem; align-items: center; }
+.hd-q .logos { display: flex; flex: none; } .hd-q .logos img { width: 2.8rem; height: 2.8rem; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.4)); } .hd-q .logos img + img { margin-left: -.6rem; }
+.hd-q b { display: block; font: 800 1.2rem/1.2 var(--font-sans); letter-spacing: -.01em; }
+.hd-q small { display: block; color: var(--hd-dim); font-size: .8rem; margin-top: .15rem; }
+.hd-clock { display: flex; align-items: center; gap: .7rem; margin: .9rem 0 .7rem; }
+.hd-ring { position: relative; width: 3.6rem; height: 3.6rem; flex: none; }
+.hd-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.hd-ring circle { fill: none; stroke-width: 5; } .hd-ring .bg { stroke: rgba(255,255,255,.1); } .hd-ring .fg { stroke: var(--hd-hot); stroke-linecap: round; transition: stroke .2s; }
+.hd-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 .95rem var(--font-mono); color: #FFE7C2; text-shadow: 0 0 8px rgba(255,140,40,.7); }
+.hd-ring.low .fg { stroke: #FF4D4D; } .hd-ring.low b { color: #FFB3B3; text-shadow: 0 0 8px rgba(255,60,60,.8); animation: hdPulse .5s ease-in-out infinite alternate; }
+@keyframes hdPulse { to { transform: scale(1.08); } }
+.hd-clock p { margin: 0; color: var(--hd-dim); font-size: .8125rem; line-height: 1.35; }
+.hd-input .ak-search input { background: rgba(255,255,255,.07); color: var(--hd-ink); border-color: rgba(255,255,255,.14); }
+.hd-input .ak-search input::placeholder { color: rgba(244,241,234,.45); }
+.hd-input.bad .ak-search input { border-color: #FF4D4D; box-shadow: 0 0 0 3px rgba(255,77,77,.25); animation: hdShake .38s; }
+@keyframes hdShake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.hd-msg { min-height: 1.3em; margin: .45rem 0 0; font-weight: 700; font-size: .875rem; color: #FF8A8A; }
+.hd-msg.ok { color: var(--hd-dim); font-weight: 600; }
+/* lock-in reveal */
+.hd-lock { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; margin: .9rem 0 .3rem; padding: .8rem; border-radius: 1rem; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--hd-line); animation: hdIn .4s; }
+.hd-lock .ak-face { box-shadow: 0 0 0 3px var(--tc, var(--hd-hot)), 0 0 22px var(--tc, var(--hd-hot)); animation: hdPop .55s cubic-bezier(.2,1.6,.4,1); }
+@keyframes hdPop { from { transform: scale(.4); opacity: 0; } }
+.hd-lock b { font-weight: 800; font-size: 1.02rem; } .hd-lock small { display: block; color: var(--hd-dim); font-size: .78rem; line-height: 1.35; }
+.hd-proof { display: block; margin-top: .25rem; font: 600 .74rem var(--font-mono); color: #FFE7C2; }
+.hd-pts { text-align: right; font: 800 2.1rem/1 var(--font-mono); color: #fff; text-shadow: 0 0 14px var(--tc, var(--hd-hot)); } .hd-pts small { font: 800 .62rem var(--font-sans); letter-spacing: .08em; color: var(--hd-dim); }
+.hd-badge { display: inline-flex; align-items: center; gap: .3rem; margin-top: .35rem; padding: .2rem .6rem; border-radius: 99px; font: 800 .7rem var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: #0B1020; background: var(--tc); box-shadow: 0 0 14px var(--tc); animation: hdStamp .5s .25s both cubic-bezier(.2,1.7,.4,1); }
+@keyframes hdStamp { from { transform: scale(2.2) rotate(-8deg); opacity: 0; } }
+.t-unicorn { --tc: #E27BFF; } .t-deep { --tc: #9B7BFF; } .t-sleeper { --tc: #4FB3FF; } .t-starter { --tc: #43D39E; } .t-cult { --tc: #FFD84D; } .t-star { --tc: #FF9A4D; } .t-none { --tc: #6B7280; }
+.hd-spark { position: absolute; width: .4rem; height: .4rem; border-radius: 50%; background: var(--tc); pointer-events: none; animation: hdSpark .9s ease-out forwards; }
+@keyframes hdSpark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+.hd-miss { margin: .9rem 0 .3rem; font: 800 1.05rem var(--font-sans); color: #FF8A8A; }
+.hd-rev { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .7rem; margin-top: .7rem; }
+.hd-rev h4 { margin: 0 0 .3rem; font: 800 .62rem var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--hd-dim); }
+.hd-rev ul { list-style: none; margin: 0; padding: 0; } .hd-rev li { display: flex; align-items: center; gap: .4rem; padding: .22rem 0; font-size: .8rem; min-width: 0; opacity: 0; animation: hdShow .35s forwards; }
+.hd-rev li > span:not(.ak-face) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hd-rev li em { font: 800 .7rem var(--font-mono); font-style: normal; color: var(--tc); }
+.hd-cta { display: block; width: 100%; min-height: 3rem; margin-top: .85rem; border: 0; border-radius: .9rem; background: linear-gradient(180deg, #FF8A2A, #E0610B); color: #fff; font: 800 1rem var(--font-sans); cursor: pointer; box-shadow: 0 6px 18px rgba(255,122,26,.35); }
+.hd-cta.ghost { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px var(--hd-line); }
+.hd-intro ol { margin: .6rem 0 0; padding-left: 1.2rem; color: var(--hd-dim); line-height: 1.55; font-size: .92rem; } .hd-intro h2 { margin: 0; font: 900 italic 1.5rem/1.1 var(--display); }
+.hd-tiers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .7rem; } .hd-tiers span { padding: .15rem .5rem; border-radius: 99px; font: 800 .62rem var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: #0B1020; background: var(--tc); }
+/* summary */
+.hd-total { text-align: center; } .hd-total .big { font: 800 3rem/1 var(--font-mono); text-shadow: 0 0 24px rgba(255,122,26,.6); } .hd-total .big small { font-size: 1rem; color: var(--hd-dim); }
+.hd-total .zone { margin-top: .3rem; font: 800 .8rem var(--font-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--hd-glow); }
+.hd-emoji { font-size: 1.6rem; letter-spacing: .1em; text-align: center; margin: .5rem 0; }
+.hd-sum { list-style: none; margin: .4rem 0 0; padding: 0; }
+.hd-sum li { padding: .6rem 0; border-top: 1px solid var(--hd-line); font-size: .85rem; opacity: 0; animation: hdShow .35s forwards; }
+.hd-sum li > b { display: block; margin-bottom: .3rem; } .hd-sum .row { display: flex; align-items: center; gap: .45rem; min-width: 0; } .hd-sum .row + .row { margin-top: .25rem; }
+.hd-sum .row > span:not(.ak-face):not(.chip) { flex: 1; min-width: 0; } .hd-sum .row small { color: var(--hd-dim); } .hd-sum .row em { font: 800 .8rem var(--font-mono); font-style: normal; color: var(--tc); }
+.hd-sum .chip { flex: none; padding: .1rem .45rem; border-radius: 99px; font: 800 .58rem var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: #0B1020; background: var(--tc); }
+.hd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; } .hd-actions .hd-cta { margin-top: .6rem; }
+@media (prefers-reduced-motion: reduce) { .dive *, .dive *::before { animation: none !important; transition: none !important; } .hd-rev li, .hd-sum li { opacity: 1; } }
+</style>
+</head>
+<body>
+<header class="bar" id="bar"></header>
+<main class="hub-page game dive">
+  <h1 class="large-title">Hoop Dive</h1>
+  <div class="gr-src" id="src"></div>
+  <section class="hd-shell">
+    <div class="hd-top"><span>Depth <b id="depth">0</b>/<span id="max">700</span></span><span id="zone">Tip-off</span><span>Prompt <b id="pn">1</b>/<span id="pt">7</span></span></div>
+    <div class="hd-body"><div class="hd-gauge" id="gauge" aria-hidden="true"><div class="hd-fill" id="fill"></div></div><div id="stage"><div class="sk" style="height:18rem;border-radius:1rem;opacity:.25"></div></div></div>
+  </section>
+  <div id="after"></div>
+  <p class="g-note">Every prompt is a query over season-by-season records for all 5,100+ NBA/BAA players (Basketball-Reference data; current rosters checked against ESPN). A prompt is only used when at least 12 players fit, and every answer shows the record that proves it. Team prompts count seasons under the team's current name: Seattle SuperSonics seasons aren't Thunder seasons.</p>
+</main>
+<script src="data.js"></script>
+<script type="module">
+import { mountShell } from "./ui/shell.js";
+import { esc } from "./ui/avatar.js";
+import { saveFlow } from "./ui/account.js";
+import { face, logo, playerSearch, seen, LS, post } from "./ui/arcade-kit.js";
+const shell = mountShell({ active: "dive" });
+const $ = (s) => document.querySelector(s);
+const toast = (m) => shell.toast?.(m);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let src = "daily", date = null, today = null, G = null, S = null, timer = 0, ps = null, busy = false;
+const ZONES = [[0, "Tip-off"], [100, "Second Unit"], [250, "Deep Bench"], [450, "Two-Way Contract"], [650, "Unicorn Hunter"]];
+const key = () => `dive:state:${G.seed}`;
+const save = () => LS.set(key(), S);
+const total = () => S.res.reduce((a, r) => a + (r?.pts || 0), 0);
+const max = () => G.round * 100;
+const zoneOf = (d) => ZONES.filter(([m]) => d >= m).at(-1)[1];
+const tierInfo = (id) => G.tiers.find((t) => t.id === id) || { id: "none", label: "No answer", pts: 0, emoji: "⬛" };
+const shift = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const logos = (p) => `<span class="logos">${[p.team, p.team2].filter(Boolean).map((t) => `<img src="${logo(t)}" alt="" referrerpolicy="no-referrer">`).join("")}</span>`;
+const promptHead = (p) => `<div class="hd-q">${logos(p)}<div><b>${esc(p.label)}</b><small>${p.sub ? `${esc(p.sub)} · ` : ""}${p.n} players fit</small></div></div>`;
+
+function drawSrc() {
+  $("#src").innerHTML = `<div class="gr-daily${src === "daily" ? " on" : ""}"><button class="icon-btn press" type="button" id="prev" aria-label="Previous day">‹</button><button class="gr-chip press" type="button" id="dailyBtn">Daily · ${esc(date || "")}</button><button class="icon-btn press" type="button" id="next" aria-label="Next day" ${!date || date >= today ? "disabled" : ""}>›</button></div>
+    <button class="gr-chip press${src === "endless" ? " on" : ""}" type="button" id="endBtn">Endless Dive</button><button class="gr-chip press" type="button" id="boardBtn">Leaderboard</button>`;
+}
+function drawGauge() {
+  const d = total(), pct = Math.min(100, (d / max()) * 100);
+  $("#fill").style.setProperty("--d", `${pct}%`);
+  $("#gauge").querySelectorAll(".hd-mark").forEach((m) => m.remove());
+  $("#gauge").insertAdjacentHTML("beforeend", ZONES.map(([m, l]) => `<div class="hd-mark${d >= m ? " hit" : ""}" style="--y:${Math.min(97, Math.max(3, (m / max()) * 100))}%"><i></i><span>${m} · ${l}</span></div>`).join(""));
+  countTo($("#depth"), d); $("#max").textContent = max(); $("#zone").textContent = zoneOf(d);
+  $("#pn").textContent = Math.min(S.i + 1, G.round); $("#pt").textContent = G.round;
+}
+function countTo(el, to) {
+  const from = +el.textContent || 0; if (calm || from === to) { el.textContent = to; return; }
+  const t0 = performance.now(), dur = 900;
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3; el.textContent = Math.round(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+async function load(opts = {}) {
+  clearInterval(timer);
+  const qs = new URLSearchParams(src === "daily" ? { mode: "daily", ...(opts.date ? { date: opts.date } : {}) } : { mode: "endless", seed: newSeed() });
+  const j = await fetch(`/api/arcade/dive?${qs}`).then((r) => r.json()).catch(() => null);
+  if (!j?.data) { $("#stage").innerHTML = `<div class="hd-card"><b>Couldn't load a dive.</b><button class="hd-cta" type="button" id="retry">Try again</button></div>`; return; }
+  G = j.data; today = G.today; if (G.date) date = G.date;
+  S = LS.get(key(), null) || { i: 0, res: [], live: null, done: false };
+  seen.add("dive", G.seed); drawSrc(); draw();
+}
+function newSeed() { const s = new Set(seen.get("dive")); let k; do { k = Math.random().toString(36).slice(2, 10); } while (s.has(`rand:${k}`)); return k; }
+
+function draw() {
+  drawGauge(); $("#after").innerHTML = "";
+  if (S.done) return finish();
+  if (S.res[S.i]) return drawLock(S.res[S.i]);
+  if (!S.live) return drawIntro();
+  drawPrompt();
+}
+function drawIntro() {
+  const first = S.i === 0;
+  $("#stage").innerHTML = first ? `<div class="hd-card hd-intro"><h2>How deep can you go?</h2>
+    <ol><li>${G.round} prompts, ${G.seconds} seconds each.</li><li>Name any player who fits. Wrong names don't cost you: keep guessing until the clock runs out.</li><li>Your first correct answer locks in. The less famous he is among everyone who fits, the deeper you dive.</li><li>Each player once per dive.</li></ol>
+    <div class="hd-tiers">${G.tiers.map((t) => `<span class="t-${t.id}">${t.emoji} ${esc(t.label)} ${t.pts}</span>`).join("")}</div>
+    <button class="hd-cta press" type="button" id="go">Start the dive</button></div>`
+    : `<div class="hd-card hd-intro"><h2>Prompt ${S.i + 1} of ${G.round}</h2><p class="hd-msg ok">The clock starts when you tap.</p><button class="hd-cta press" type="button" id="go">Next prompt</button></div>`;
+}
+function startPrompt() { S.live = { until: Date.now() + G.seconds * 1000 }; save(); draw(); }
+const C = 2 * Math.PI * 26;
+function drawPrompt() {
+  const p = G.prompts[S.i];
+  $("#stage").innerHTML = `<div class="hd-card">${promptHead(p)}
+    <div class="hd-clock"><div class="hd-ring" id="ring"><svg viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="26"/><circle class="fg" id="arc" cx="30" cy="30" r="26" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><b id="secs">${G.seconds.toFixed(1)}</b></div>
+    <p>Name a player who fits. The more obscure, the deeper you go.</p></div>
+    <div class="hd-input" id="inp"><div id="search"></div></div><p class="hd-msg" id="msg" role="status"></p></div>`;
+  ps = playerSearch($("#search"), { placeholder: "Type a player's name", onPick: guess });
+  $("#search").addEventListener("ak-nomatch", () => wrong("Pick a name from the list"));
+  ps.focus(); tick(); clearInterval(timer); timer = setInterval(tick, 100);
+}
+function tick() {
+  if (!S.live) return clearInterval(timer);
+  const left = Math.max(0, S.live.until - Date.now()), frac = left / (G.seconds * 1000);
+  const arc = $("#arc"); if (arc) arc.setAttribute("stroke-dashoffset", String(C * (1 - frac)));
+  const ring = $("#ring"); if (ring) ring.classList.toggle("low", left <= 5000);
+  const s = $("#secs"); if (s) s.textContent = (left / 1000).toFixed(1);
+  if (left <= 0) { clearInterval(timer); lock({ pts: 0, tier: "none", why: "Time's up" }); }
+}
+function wrong(text) {
+  const box = $("#inp"); if (!box) return;
+  box.classList.remove("bad"); void box.offsetWidth; box.classList.add("bad");
+  $("#msg").className = "hd-msg"; $("#msg").textContent = text; ps.clear(); ps.focus();
+}
+async function guess(c) {
+  if (!S.live || busy) return;
+  if (S.res.some((r) => r?.player?.id === c.id)) return wrong(`${c.name} is already in this dive`);
+  busy = true;
+  const r = await post("/api/arcade/dive-guess", { seed: G.seed, idx: S.i, playerId: c.id }).catch((e) => ({ error: e.message }));
+  busy = false; if (!S.live) return;
+  if (r.error) return wrong(r.error);
+  if (!r.ok) return wrong(`${c.name}: not on the list`);
+  lock({ player: r.player, pts: r.pts, tier: r.tier, label: r.label, rank: r.rank, n: r.n, proof: r.proof, pct: r.pct }, true);
+}
+function lock(r, fresh = false) {
+  clearInterval(timer); S.res[S.i] = r; S.live = null; save(); drawGauge(); drawLock(r, fresh);
+}
+async function drawLock(r, fresh = false) {
+  const p = G.prompts[S.i], last = S.i >= G.round - 1, t = tierInfo(r.tier);
+  $("#stage").innerHTML = `<div class="hd-card">${promptHead(p)}
+    ${r.player ? `<div class="hd-lock t-${t.id}" id="lockBox">${face(r.player, "3.6rem")}<div><b>${esc(r.player.name)}</b><span class="hd-badge">${t.emoji} ${esc(t.label)}</span><small>${r.rank === 1 ? "The least famous player who fits" : `#${r.rank} least famous of ${r.n}`}${r.pct != null ? ` · ${r.pct}% of Hooptrax picks` : ""}</small><span class="hd-proof">${esc(r.proof || "")}</span></div><div class="hd-pts"><span id="ptsN">${fresh ? 0 : r.pts}</span><br><small>+ DEPTH</small></div></div>`
+      : `<p class="hd-miss">${esc(r.why || "No answer")} · +0</p>`}
+    <div class="hd-rev" id="rev"></div>
+    <button class="hd-cta press" type="button" id="${last ? "end" : "nextP"}">${last ? "Surface: see your dive" : "Next prompt"}</button></div>`;
+  if (fresh && r.player) { countTo($("#ptsN"), r.pts); if (!calm && (r.tier === "unicorn" || r.tier === "deep")) sparks($("#lockBox"), r.tier === "unicorn" ? 26 : 14); }
+  const j = await fetch(`/api/arcade/dive-reveal?seed=${encodeURIComponent(G.seed)}&idx=${S.i}`).then((x) => x.json()).catch(() => null);
+  const box = $("#rev"); if (!box || !j?.data) return;
+  const li = (x, k) => `<li class="t-${x.tier}" style="animation-delay:${k * 70}ms">${face(x, "1.7rem")}<span title="${esc(x.proof)}">${esc(x.name)}</span><em>${x.pts}</em></li>`;
+  box.innerHTML = `<div><h4>Deepest answers</h4><ul>${j.data.rarest.map(li).join("")}</ul></div><div><h4>Most famous</h4><ul>${j.data.famous.map((x, k) => li(x, k + 3)).join("")}</ul></div>`;
+}
+function sparks(el, n) {
+  if (!el) return;
+  for (let k = 0; k < n; k++) {
+    const s = document.createElement("i"); s.className = "hd-spark"; const a = (k / n) * Math.PI * 2, d = 50 + Math.random() * 70;
+    s.style.cssText = `left:2.6rem;top:50%;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;animation-delay:${Math.random() * 120}ms`;
+    el.appendChild(s); setTimeout(() => s.remove(), 1200);
+  }
+}
+function next() { S.i++; if (S.i >= G.round) { S.i = G.round - 1; S.done = true; } save(); draw(); }
+
+async function finish() {
+  clearInterval(timer);
+  const sc = total(), label = G.date ? `Daily ${G.date}` : "Endless Dive", emoji = G.prompts.map((_, i) => tierInfo(S.res[i]?.tier).emoji).join("");
+  if (!S.saved) { S.saved = true; save(); post("/api/arcade/finish", { game: "dive", seed: G.seed, score: sc, result: { picks: S.res.map((r) => (r?.player ? { id: r.player.id, pts: r.pts, tier: r.tier } : null)) } }).catch(() => {}); }
+  $("#stage").innerHTML = `<div class="hd-card"><div class="hd-total"><div class="big"><span id="tot">0</span><small>/${max()}</small></div><div class="zone">${esc(zoneOf(sc))}</div></div>
+    <div class="hd-emoji">${emoji}</div><ul class="hd-sum" id="sum"></ul>
+    <div class="hd-actions"><button class="hd-cta ghost press" type="button" id="share">Copy result</button><button class="hd-cta press" type="button" id="postIt">Post to Community</button></div>
+    ${src === "endless" ? `<button class="hd-cta press" type="button" id="again">New dive</button>` : ""}</div>`;
+  countTo($("#tot"), sc);
+  const rev = await Promise.allSettled(G.prompts.map((_, i) => fetch(`/api/arcade/dive-reveal?seed=${encodeURIComponent(G.seed)}&idx=${i}`).then((x) => x.json())));
+  const sum = $("#sum"); if (!sum) return;
+  sum.innerHTML = G.prompts.map((p, i) => {
+    const r = S.res[i] || {}, t = tierInfo(r.tier), best = rev[i].status === "fulfilled" ? rev[i].value.data?.rarest?.[0] : null;
+    const mine = r.player ? `<div class="row t-${t.id}">${face(r.player, "1.8rem")}<span>${esc(r.player.name)}<br><small>${esc(r.proof || "")}</small></span><span class="chip">${esc(t.label)}</span><em>+${r.pts}</em></div>`
+      : `<div class="row t-none"><span><small>${esc(r.why || "No answer")}</small></span><em>+0</em></div>`;
+    const deep = best && best.id !== r.player?.id ? `<div class="row t-unicorn">${face(best, "1.8rem")}<span><small>Deepest answer:</small> ${esc(best.name)}<br><small>${esc(best.proof)}</small></span><em>${best.pts}</em></div>` : "";
+    return `<li style="animation-delay:${i * 90}ms"><b>${t.emoji} ${esc(p.label)}</b>${mine}${deep}</li>`;
+  }).join("");
+  $("#share").onclick = async () => { const txt = `Hoop Dive · ${label}\n${sc}/${max()} · ${zoneOf(sc)}\n${emoji}\nnba-mock-trade.onrender.com/dive.html`; try { await navigator.clipboard.writeText(txt); toast("Copied"); } catch { toast(txt); } };
+  $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Hoop Dive ${label}: ${sc}/${max()}`, payload: { game: "dive", score: sc, scoreText: `${sc}/${max()} · ${zoneOf(sc)}`, label, lines: [emoji, ...G.prompts.map((p, i) => `${tierInfo(S.res[i]?.tier).emoji} ${S.res[i]?.player?.name || "—"} · +${S.res[i]?.pts || 0}`)] } }) });
+}
+async function board() {
+  if (!G) return;
+  const rows = (await fetch(`/api/arcade/leaderboard?game=dive&seed=${encodeURIComponent(G.seed)}`).then((r) => r.json()).catch(() => ({}))).data || [];
+  $("#after").innerHTML = `<section class="card"><b>Leaderboard · ${esc(G.date ? `Daily ${G.date}` : "this dive")}</b><ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || "<li><span>No scores yet. Sign in and finish a dive to get on the board.</span></li>"}</ol></section>`;
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#go")) return startPrompt();
+  if (e.target.closest("#nextP")) return next();
+  if (e.target.closest("#end")) { S.done = true; save(); return draw(); }
+  if (e.target.closest("#again") || e.target.closest("#retry")) return load({ date });
+  const leaving = S?.live && !S.done;
+  const nav = (fn) => { if (leaving && !confirm("Leave this prompt? It will count as +0.")) return; if (leaving) { S.res[S.i] = { pts: 0, tier: "none", why: "Skipped" }; S.live = null; save(); } fn(); };
+  if (e.target.closest("#prev")) return nav(() => { src = "daily"; load({ date: shift(date, -1) }); });
+  if (e.target.closest("#next")) return nav(() => { src = "daily"; load({ date: shift(date, 1) }); });
+  if (e.target.closest("#dailyBtn")) return nav(() => { src = "daily"; load({ date }); });
+  if (e.target.closest("#endBtn")) return nav(() => { src = "endless"; load(); });
+  if (e.target.closest("#boardBtn")) return board();
+});
+fetch("/api/arcade/history?game=dive").then((r) => r.json()).then((j) => seen.add("dive", ...(j.data?.items || []).map((h) => h.seed))).catch(() => {});
+load();
+</script>
+</body>
+</html>

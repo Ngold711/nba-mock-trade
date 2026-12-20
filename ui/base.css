@@ -1838,10 +1838,11 @@ html, body { max-width: 100%; overflow-x: hidden; }
 }
 @media (max-width: 374px) { .app-bar .brand-link .htx-word { display: none; } }
 
-/* Rare Air arcade tile (full width) + rarity-meter preview */
+/* Hoop Dive arcade tile (full width) + depth preview */
+.ax-dive { background: radial-gradient(120% 90% at 50% -20%, rgba(255,140,40,.35), transparent 60%), #0B1020; color: #F4F1EA; } .ax-dive .ax-k { color: #FFB15C; opacity: 1; }
 .ax-tile.ax-wide { grid-column: 1 / -1; min-height: 8.5rem; }
 .pv-rare { display: grid; gap: 0.3rem; max-width: 16rem; }
-.pv-rare span { display: grid; grid-template-columns: 4.2rem 1fr 1.6rem; align-items: center; gap: 0.4rem; }
+.pv-rare span { display: grid; grid-template-columns: 7.2rem 1fr 2rem; align-items: center; gap: 0.4rem; }
 .pv-rare b { font: 800 0.6rem var(--font-sans); text-transform: uppercase; letter-spacing: 0.06em; opacity: .8; font-style: normal; }
 .pv-rare i { height: 0.45rem; border-radius: 99px; background: linear-gradient(90deg, var(--c) var(--w), rgba(246,243,235,.15) var(--w)); }
 .pv-rare em { font: 800 0.75rem var(--font-mono); font-style: normal; text-align: right; }

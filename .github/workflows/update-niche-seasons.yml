@@ -1,0 +1,44 @@
+name: Update Hoop Dive season table
+
+# Hoop Dive checks every answer against niche_seasons.json (season-by-team rows, draft and All-Star seasons).
+# Once a day this pulls the latest Basketball-Reference-derived season files and ESPN's current rosters, so trades and
+# signings count right away. The file is only committed when a row actually changed.
+
+on:
+  schedule:
+    - cron: "23 11 * * *"   # daily, 11:23 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-niche-seasons
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild the season table
+        run: node --no-warnings scripts/build-niche.mjs --refresh
+
+      - name: Commit if rows changed
+        run: |
+          if git diff --quiet -- niche_seasons.json; then
+            echo "Season table unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add niche_seasons.json
+          git commit -m "Update Hoop Dive season table ($(date -u +%Y-%m-%d))"
+          git pull --rebase origin main
+          git push
