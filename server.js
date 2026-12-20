@@ -854,41 +854,11 @@ async function readJson(req, res, max = 64 * 1024) {
 }
 const noStore = (res) => res.setHeader("cache-control", "no-store");
 
-import { googleConfig, googleStart, googleFinish, makeHandle, STATE_COOKIE, cleanEnv } from "./service/google-auth.js";
-/** Continue with Google: /api/auth/google (start) and /api/auth/google/callback. Falls back gracefully when unset. */
-async function googleRoute(req, res, m, q) {
-  noStore(res);
-  const cfg = googleConfig();
-  const back = (err) => { res.writeHead(302, { location: `/live.html?auth_error=${encodeURIComponent(err)}` }); res.end(); };
-  if (!cfg) return back("google_not_configured");
-  if (!m[1]) {
-    if (!authLimiter.hit(clientIp(req))) return back("too_many_attempts");
-    const s = googleStart(cfg, String(q.get("next") || "/live.html"), cfg.app.startsWith("https://"));
-    res.writeHead(302, { location: s.url, "set-cookie": s.cookie }); return res.end();
-  }
-  const clearState = `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`;
-  if (q.get("error")) { res.setHeader("set-cookie", clearState); return back("google_cancelled"); }
-  let got;
-  try { got = await googleFinish(cfg, { code: q.get("code"), state: q.get("state"), cookieValue: readCookie(req, STATE_COOKIE) }); }
-  catch (e) { log(`[auth] google sign-in failed (${e.message})`); res.setHeader("set-cookie", clearState); return back("google_failed"); }
-  const store = await acct(), g = got.profile;
-  let user = await store.findUserByGoogle(g.sub);
-  if (!user) {
-    user = await store.findUserByEmail(g.email);
-    if (user) user = await store.updateUser(user.id, { googleSub: g.sub, ...(user.avatarUrl ? {} : { avatarUrl: g.picture }), ...(user.displayName ? {} : { displayName: g.name }) });
-    else {
-      const username = await makeHandle(g, async (h) => !!(await store.findUserByName(h)));
-      user = await store.createUser({ username, email: g.email, passwordHash: await hashPassword(randomBytesHex(32)), displayName: g.name, avatarUrl: g.picture, googleSub: g.sub });
-    }
-  }
-  const session = sessionCookie(req, signJwt({ sub: user.id }, await secret()));
-  res.writeHead(302, { location: got.next, "set-cookie": [session, clearState] }); return res.end();
-}
-const randomBytesHex = (n) => randomBytes(n).toString("hex");
+const cleanEnv = (v) => String(v ?? "").trim().replace(/\/+$/, "");
 async function authRoute(req, res, m) {
   noStore(res);
   const action = m[1];
-  if (action === "providers") return json(res, 200, { data: { google: !!googleConfig(), email: true } });
+  if (action === "providers") return json(res, 200, { data: { email: true } });
   if (action === "me") {
     const u = await currentUser(req).catch(() => null);
     return json(res, 200, { data: { user: publicUser(u), counts: u ? await (await acct()).counts(u.id) : null } });
@@ -1576,7 +1546,6 @@ async function arcadeRoute(req, res, m, q) {
 const routes = [
   [/^\/api\/nba-chat$/, chatRoute],
   [/^\/api\/auth\/(signup|login|logout|me|providers)$/, authRoute],
-  [/^\/api\/auth\/google(?:\/(callback))?$/, googleRoute],
   [/^\/api\/me(?:\/(items)(?:\/(public|private))?)?$/, meRoute],
   [/^\/api\/items(?:\/([A-Za-z0-9_-]{6,24})(?:\/(like|vote|delete|update))?)?$/, itemsRoute],
   [/^\/api\/comments(?:\/([A-Za-z0-9_-]{6,24})\/(delete))?$/, commentsRoute],
@@ -2041,5 +2010,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     setImmediate(async () => { await restoreApiCache(); startPolling(); setTimeout(() => prewarm().catch(() => {}), 1500).unref?.(); seedPlayersDb(); setTimeout(() => { kickFeatured(); kickGridPreview(); }, 4000); });
     setInterval(() => saveApiCache().then((n) => n && log(`[cache] saved ${n} API responses to the snapshot`)), 3 * 60e3).unref?.();
     for (const sig of ["SIGTERM", "SIGINT"]) process.once(sig, () => { saveApiCache().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref?.(); });
-    const g = googleConfig(); log(g ? `[auth] Google sign-in on. Authorized redirect URI: ${g.redirect}` : "[auth] Google sign-in off (set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and APP_URL)"); });
+     });
 }

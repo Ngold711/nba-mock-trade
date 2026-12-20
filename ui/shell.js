@@ -72,6 +72,7 @@ export function mountShell({ active = "live" } = {}) {
       <a class="brand-link" href="live.html" aria-label="Hooptrax home"><span class="brand-rule" aria-hidden="true"><i></i><i></i></span>${logoMark("brand-mark")}${wordmark()}<span class="brand-rule r" aria-hidden="true"><i></i><i></i></span></a>
       <div class="bar-right">
         <span class="sr-only" id="statusPill" role="status" aria-live="polite"><span class="pulse" id="pulse"></span><span id="sync">Live Sync</span></span>
+        <button class="theme-btn share-btn press" type="button" id="shareBtn" aria-label="Share Hooptrax" title="Share Hooptrax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <button class="teams-btn" type="button" id="teamsBtn" aria-haspopup="dialog" aria-label="30 Teams">${svg("teams")}<span>30 Teams</span></button>
         <button class="theme-btn" type="button" id="themeBtn" aria-label="Switch to light mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       </div>
@@ -89,6 +90,16 @@ export function mountShell({ active = "live" } = {}) {
   };
   backSlot.addEventListener("click", (e) => { if (e.target.closest("[data-nav-back]")) { e.preventDefault(); navBack(); } });
   onNavChange(paintBack); paintBack();
+  /* ---------- Share: the phone's share sheet (Messages, WhatsApp, …), else copy the link ---------- */
+  document.getElementById("shareBtn").addEventListener("click", async () => {
+    const url = `${location.origin}${location.pathname === "/" ? "/" : location.pathname}`;   // no ?query/#hash: never leaks a sign-in or private state
+    const data = { title: "Hooptrax", text: "Live NBA scores, trades, rumors, mock drafts and hoops games. Check out Hooptrax:", url };
+    if (navigator.share) {
+      try { await navigator.share(data); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(url); toastFn("Link copied. Paste it to your friends!"); }
+    catch { window.prompt("Copy this link to share Hooptrax:", url); }
+  });
   /* ---------- Light / dark theme ---------- */
   const themeBtn = document.getElementById("themeBtn");
   mountAccount({ slot: themeBtn });

@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clean } from "../service/moderation.js";
-import { googleConfig, googleStart, googleFinish, makeHandle } from "../service/google-auth.js";
 import { toTrade, tradeLocks, featuredTrade, FEATURED_TRADE } from "../service/trade-context.js";
 import { createJsonStore, publicItem } from "../service/accounts-store.js";
 
@@ -16,24 +15,6 @@ test("moderation: masks profanity, blocks spam and repeats, keeps normal talk", 
   assert.equal(clean("same take", { recent: ["Same take!"] }).ok, false);
   assert.equal(clean("x".repeat(600)).ok, false);
   assert.equal(clean("   ").ok, false);
-});
-
-test("Google sign-in: config gate, state check, code exchange, unique handle", async () => {
-  assert.equal(googleConfig({}), null, "falls back when env vars are missing");
-  const cfg = googleConfig({ GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "sec", APP_URL: "https://nba-mock-trade.onrender.com/" });
-  assert.equal(cfg.redirect, "https://nba-mock-trade.onrender.com/api/auth/google/callback");
-  const s = googleStart(cfg, "/arcade.html");
-  assert.match(s.url, /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
-  assert.match(s.url, /redirect_uri=https%3A%2F%2Fnba-mock-trade\.onrender\.com%2Fapi%2Fauth%2Fgoogle%2Fcallback/);
-  assert.match(s.cookie, /HttpOnly/);
-  assert.equal(googleStart(cfg, "//evil.com").cookie.includes("evil"), false, "no open redirect");
-  const cookieValue = decodeURIComponent(s.cookie.split(";")[0].split("=")[1]);
-  const fake = async (url, opts) => ({ ok: true, json: async () => (url.includes("token") ? (assert.match(String(opts.body), /client_secret=sec/), { access_token: "at" }) : { sub: "g123", email: "Fan@Gmail.com", email_verified: true, name: "Jalen Fan", picture: "https://lh3.googleusercontent.com/x" }) });
-  const got = await googleFinish(cfg, { code: "c", state: s.state, cookieValue: encodeURIComponent(cookieValue) }, fake);
-  assert.deepEqual([got.profile.sub, got.profile.email, got.next], ["g123", "fan@gmail.com", "/arcade.html"]);
-  await assert.rejects(googleFinish(cfg, { code: "c", state: "forged", cookieValue: encodeURIComponent(cookieValue) }, fake), /state/);
-  const taken = new Set(["jalenfan", "jalenfan2"]);
-  assert.equal(await makeHandle(got.profile, async (h) => taken.has(h)), "jalenfan3");
 });
 
 test("trade locks: offseason signings until Dec 15, recent trades for 60 days", () => {
@@ -66,16 +47,6 @@ test("votes + comments (JSON store): up/down counts, nested replies, soft delete
   assert.deepEqual(await s.commentCounts([`item:${it.id}`]), { [`item:${it.id}`]: 1 });
   await s.updateUser(a.id, { username: "aa2", displayName: "A Two" });
   assert.equal((await s.listComments(`item:${it.id}`))[0].username, "aa2", "handle change follows comments");
-});
-
-test("Google config strips whitespace, newlines and trailing slashes from APP_URL and credentials", async () => {
-  const { googleConfig } = await import("../service/google-auth.js");
-  const cfg = googleConfig({ GOOGLE_CLIENT_ID: "  cid.apps.googleusercontent.com\n", GOOGLE_CLIENT_SECRET: "sec\r\n", APP_URL: " https://nba-mock-trade.onrender.com/\n" });
-  assert.equal(cfg.id, "cid.apps.googleusercontent.com"); assert.equal(cfg.secret, "sec");
-  assert.equal(cfg.redirect, "https://nba-mock-trade.onrender.com/api/auth/google/callback");
-  const { googleStart } = await import("../service/google-auth.js");
-  assert.doesNotMatch(googleStart(cfg).url, /%0A|%0D|%20/);
-  assert.equal(googleConfig({ GOOGLE_CLIENT_ID: " \n", GOOGLE_CLIENT_SECRET: "x", APP_URL: "https://a.b" }), null, "blank after trimming = off");
 });
 
 test("GM Lab cover: the Davis deal is checked, never assumed legal", () => {

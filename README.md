@@ -1306,3 +1306,13 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - **News UI:** Transactions | Rumors | Injuries with search, a team filter, day headers, "Load more" and a 45-second
   refresh. Injuries has Current report | Season log. Limits: ESPN's per-player feed keeps roughly a player's last 50
   updates, so for the busiest players the injury log before that point depends on what was archived at the time.
+
+## Round 58 — Share button; Google sign-in removed
+
+- **Share** (header, every page): opens the phone's share sheet (Messages, WhatsApp, Instagram…) with a link to the
+  page you're on; where there's no share sheet (most desktops) it copies the link and says so. The link never
+  carries the page's query string or hash, so nothing private rides along.
+- **Google sign-in removed**: the "Continue with Google" button, `/api/auth/google` and `service/google-auth.js` are
+  gone. Accounts are email/@username + password only. The GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET env vars are now unused.
+- Phone header: Share, 30 Teams, account and theme fit at 320px+; the wordmark hides on the narrowest screens or when a
+  Back link is showing.

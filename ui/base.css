@@ -1176,9 +1176,6 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: 0; }
 .db25 { display: grid; place-items: center; width: 62%; aspect-ratio: 1; border-radius: 50%; background: #0D1622; box-shadow: 0 0 0 3px #FDE68A, 0 0 14px rgba(253,230,138,.7); color: #FDE68A; }
 .db25 b { font: 900 1.05rem/1 var(--font-mono); } .db25 small { font: 800 0.4rem/1 var(--font-mono); margin-top: -0.3rem; letter-spacing: 0.1em; }
 .dbgem { position: absolute; right: 7%; bottom: 5%; font-size: 1rem; }
-.google-btn { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; min-height: 3rem; border-radius: 0.85rem; background: #fff; color: #1f1f1f; font-weight: 700; text-decoration: none; box-shadow: inset 0 0 0 1px #dadce0; margin-bottom: 0.4rem; }
-.auth-or { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; color: var(--label-3); font-size: 0.8rem; }
-.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--sep); }
 .prof-av { position: relative; display: grid; place-items: center; flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; overflow: hidden; background: var(--c); color: #fff; font-weight: 800; }
 .prof-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .prof-edit { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; align-items: end; margin: 0.6rem 0; }
@@ -1827,3 +1824,16 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .r2k-d.up { color: var(--good); } .r2k-d.down { color: var(--bad); }
 .enc-2k b { display: flex; align-items: center; gap: 0.35rem; }
 .enc-2k .r2k-stamp { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+/* ---------- Header on phones: Share + 30 Teams + account + theme ----------
+   The left column only takes what the < Back link needs, so the brand sits in the space that's left. */
+@media (max-width: 767px) {
+  .app-bar .bar-inner { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.4rem; }
+  .app-bar .bar-right { gap: 0.3rem; }
+  .app-bar .brand-link { min-width: 0; }
+}
+@media (max-width: 430px) {
+  .app-bar .bar-right .theme-btn, .app-bar .bar-right .teams-btn, .app-bar .bar-right .acct-pill:not(.in), .app-bar .bar-right .acct-pill.in { width: 2.1rem; height: 2.1rem; min-height: 0; padding: 0; justify-content: center; }
+  body.has-back .app-bar .brand-link .htx-word { display: none; }
+}
+@media (max-width: 374px) { .app-bar .brand-link .htx-word { display: none; } }
