@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script src="ui/fetch-cache.js"></script>
+<script src="ui/team-logos.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Rare Air · Hooptrax</title>
+<meta name="description" content="Rare Air: name the least-known NBA player who fits each prompt. Six prompts, 30 seconds each. Deep cuts score big, obvious picks score small." />
+<meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
+<meta name="color-scheme" content="dark light" />
+<script>/* Privacy: purge pre-account history (the old global AI chat list and un-scoped trades, mock drafts and ballots). Personal work is now stored per user (ui/scoped.js); guests keep nothing. */(function(){var R=/^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;[function(){return localStorage},function(){return sessionStorage}].forEach(function(f){try{var s=f();for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&R.test(k))s.removeItem(k)}}catch(e){}})})();</script>
+<script>/* theme before first paint: light (Hardwood Classic) default, dark optional (localStorage "htx:theme") */(function(){var t="light";try{t=localStorage.getItem("htx:theme")==="dark"?"dark":"light"}catch(e){}document.documentElement.setAttribute("data-theme",t);var c=t==="light"?"#F8F7F4":"#0A0D12";document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",c)})})();</script>
+<link rel="manifest" href="/public/manifest.json?v=3" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Hooptrax" />
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="public/favicon-32.png" type="image/png" sizes="32x32" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+<meta property="og:site_name" content="Hooptrax" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Rare Air · Hooptrax" />
+<meta property="og:description" content="Rare Air: name the least-known NBA player who fits each prompt. Six prompts, 30 seconds each. Deep cuts score big, obvious picks score small." />
+<meta property="og:url" content="https://nba-mock-trade.onrender.com/rare.html" />
+<meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Rare Air · Hooptrax" />
+<meta name="twitter:description" content="Rare Air: name the least-known NBA player who fits each prompt. Six prompts, 30 seconds each. Deep cuts score big, obvious picks score small." />
+<meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+<link rel="stylesheet" href="ui/base.css" />
+<link rel="stylesheet" href="ui/games.css" />
+<style>
+.ra-card { margin-top: 0.6rem; padding: 1rem; border-radius: 1.2rem; background: var(--surface); box-shadow: inset 0 0 0 1px var(--sep); }
+.ra-intro ol { margin: 0.5rem 0 0; padding-left: 1.2rem; color: var(--label-2); font-size: 0.9375rem; line-height: 1.5; }
+.ra-prompt { display: flex; align-items: center; gap: 0.75rem; }
+.ra-prompt img { width: 3rem; height: 3rem; object-fit: contain; flex: none; }
+.ra-prompt b { display: block; font: 800 1.15rem/1.2 var(--font-sans); letter-spacing: -0.01em; }
+.ra-prompt small { color: var(--label-3); font-size: 0.8125rem; }
+.ra-time { position: relative; height: 0.45rem; margin: 0.85rem 0 0.3rem; border-radius: 99px; background: var(--fill-strong); overflow: hidden; }
+.ra-time i { position: absolute; inset: 0 auto 0 0; width: var(--w, 100%); background: var(--accent); border-radius: inherit; transition: width 0.25s linear; }
+.ra-time.low i { background: #D64545; }
+.ra-meta { display: flex; justify-content: space-between; font: 600 0.8125rem var(--font-mono); color: var(--label-3); margin-bottom: 0.6rem; }
+.ra-meta b { color: var(--label); }
+.ra-tries { letter-spacing: 0.15em; }
+.ra-hit { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem; margin: 0.6rem 0; }
+.ra-hit b { font-weight: 800; } .ra-hit small { display: block; color: var(--label-3); font-size: 0.8125rem; }
+.ra-pts { font: 800 2rem/1 var(--font-mono); text-align: right; } .ra-pts small { font: 700 0.7rem var(--font-sans); text-transform: uppercase; letter-spacing: 0.06em; }
+.ra-tier { display: inline-block; margin-top: 0.2rem; padding: 0.15rem 0.55rem; border-radius: 99px; font: 800 0.72rem var(--font-sans); text-transform: uppercase; letter-spacing: 0.05em; color: #fff; }
+.ra-t5 { background: #7A3FD1; } .ra-t4 { background: #2B6CC4; } .ra-t3 { background: #2F9E6A; } .ra-t2 { background: #C98A12; } .ra-t1 { background: #8A8F98; } .ra-t0 { background: #5B6068; }
+.ra-miss { font-weight: 800; font-size: 1.05rem; margin: 0.4rem 0; }
+.ra-rev { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.6rem; }
+.ra-rev h4 { margin: 0 0 0.3rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--label-3); }
+.ra-rev li { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0; font-size: 0.8125rem; min-width: 0; }
+.ra-rev li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ra-rev li em { font: 700 0.75rem var(--font-mono); font-style: normal; color: var(--label-3); }
+.ra-rev ul { list-style: none; margin: 0; padding: 0; }
+.ra-sum { list-style: none; margin: 0.5rem 0 0; padding: 0; text-align: left; }
+.ra-sum li { display: grid; grid-template-columns: 1.4rem 1fr auto; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--sep); font-size: 0.875rem; }
+.ra-sum li small { display: block; color: var(--label-3); font-size: 0.75rem; }
+.ra-sum li b.num { font-family: var(--font-mono); }
+.ra-big { font: 800 2.6rem/1 var(--font-mono); } .ra-big small { font-size: 1rem; color: var(--label-3); }
+</style>
+</head>
+<body>
+<header class="bar" id="bar"></header>
+<main class="hub-page game rare">
+  <h1 class="large-title">Rare Air</h1>
+  <div class="gr-src" id="src"></div>
+  <div class="g-score" id="score"></div>
+  <div id="stage"><div class="sk" style="height:16rem;border-radius:1.2rem"></div></div>
+  <div id="after"></div>
+  <p class="g-note">Answers are checked against records for all 5,100+ NBA/BAA players (1946–2027). Rarity comes from a fame ranking built from awards, All-Star picks, games and points: the less famous the player, the higher the score.</p>
+</main>
+<script src="data.js"></script>
+<script type="module">
+import { mountShell } from "./ui/shell.js";
+import { esc } from "./ui/avatar.js";
+import { saveFlow } from "./ui/account.js";
+import { face, logo, playerSearch, seen, LS, post, arcadeReact } from "./ui/arcade-kit.js";
+const shell = mountShell({ active: "rare" });
+const $ = (s) => document.querySelector(s);
+const toast = (m) => shell.toast?.(m);
+let src = "daily", date = null, today = null, G = null, S = null, timer = 0, ps = null, busy = false;
+const key = () => `rare:state:${G.seed}`;
+const TIERS = [[90, "Deep cut", 5, "🟪"], [70, "Rare", 4, "🟦"], [40, "Solid", 3, "🟩"], [15, "Common", 2, "🟨"], [1, "Obvious", 1, "🟧"]];
+const tierOf = (s) => (s > 0 ? TIERS.find(([m]) => s >= m) : [0, "No answer", 0, "⬛"]);
+const chip = (s) => { const t = tierOf(s); return `<span class="ra-tier ra-t${t[2]}">${t[1]}</span>`; };
+const total = () => (S.res || []).reduce((a, r) => a + (r?.score || 0), 0);
+const shift = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const save = () => LS.set(key(), S);
+
+function drawSrc() {
+  $("#src").innerHTML = `<div class="gr-daily${src === "daily" ? " on" : ""}"><button class="icon-btn press" type="button" id="prev" aria-label="Previous day">‹</button><button class="gr-chip press" type="button" id="dailyBtn">Daily · ${esc(date || "")}</button><button class="icon-btn press" type="button" id="next" aria-label="Next day" ${!date || date >= today ? "disabled" : ""}>›</button></div>
+    <button class="gr-chip press${src === "random" ? " on" : ""}" type="button" id="randBtn">Unlimited</button><button class="gr-chip press" type="button" id="boardBtn">Leaderboard</button>`;
+}
+async function load(opts = {}) {
+  clearInterval(timer);
+  const qs = new URLSearchParams(src === "daily" ? { mode: "daily", ...(opts.date ? { date: opts.date } : {}) } : { mode: "random", seed: newSeed() });
+  const j = await fetch(`/api/arcade/rare?${qs}`).then((r) => r.json()).catch(() => null);
+  if (!j?.data) { $("#stage").innerHTML = `<section class="ra-card"><b>Couldn't load a round.</b><button class="g-cta press" type="button" id="retry">Try again</button></section>`; return; }
+  G = j.data; today = G.today; if (G.date) date = G.date;
+  S = LS.get(key(), null) || { i: 0, res: [], live: null, done: false };
+  seen.add("rare", G.seed); drawSrc(); draw();
+}
+function newSeed() { const s = new Set(seen.get("rare")); let k; do { k = Math.random().toString(36).slice(2, 10); } while (s.has(`rand:${k}`)); return k; }
+
+function drawScore() {
+  $("#score").innerHTML = `<span>Prompt <b>${Math.min(S.i + 1, G.round)}</b>/${G.round}</span><span>Score <b>${total()}</b>/${G.round * 100}</span>`;
+}
+function draw() {
+  drawScore(); $("#after").innerHTML = "";
+  if (S.done) return finish();
+  const r = S.res[S.i];
+  if (r) return drawResult(r);                       // this prompt is answered: show its result + reveal
+  if (!S.live) return drawIntro();
+  drawPrompt();
+}
+function drawIntro() {
+  const first = S.i === 0;
+  $("#stage").innerHTML = `<section class="ra-card ra-intro">${first ? `<b>Go deep. Skip the obvious.</b>
+    <ol><li>${G.round} prompts, ${G.seconds} seconds each.</li><li>Name any player who fits. The less famous he is, the more points: up to 100.</li><li>${G.tries} wrong guesses per prompt. Each player once per round.</li><li>Two-part prompts are career facts: they can come from different seasons.</li></ol>` : `<b>Prompt ${S.i + 1} of ${G.round}</b>`}
+    <button class="g-cta press" type="button" id="go">${first ? "Start" : "Next prompt"}</button></section>`;
+}
+function startPrompt() { S.live = { until: Date.now() + G.seconds * 1000, miss: 0 }; save(); draw(); }
+function drawPrompt() {
+  const p = G.prompts[S.i], L = S.live;
+  $("#stage").innerHTML = `<section class="ra-card"><div class="ra-prompt">${p.team ? `<img src="${logo(p.team)}" alt="" referrerpolicy="no-referrer">` : ""}<div><b>${esc(p.label)}</b><small>${p.n} players fit</small></div></div>
+    <div class="ra-time" id="bar"><i></i></div><div class="ra-meta"><span><b id="secs">${G.seconds}</b>s</span><span class="ra-tries" aria-label="${G.tries - L.miss} guesses left">${"●".repeat(G.tries - L.miss)}${"○".repeat(L.miss)}</span></div>
+    <div id="search"></div><p class="g-note" id="msg"></p></section>`;
+  ps = playerSearch($("#search"), { placeholder: "Name a player who fits", onPick: guess });
+  ps.focus(); tick(); clearInterval(timer); timer = setInterval(tick, 250);
+}
+function tick() {
+  if (!S.live) return clearInterval(timer);
+  const left = Math.max(0, S.live.until - Date.now()), s = Math.ceil(left / 1000);
+  const bar = $("#bar"); if (bar) { bar.style.setProperty("--w", `${(left / (G.seconds * 1000)) * 100}%`); bar.classList.toggle("low", s <= 5); }
+  const el = $("#secs"); if (el) el.textContent = s;
+  if (left <= 0) { clearInterval(timer); settle({ score: 0, why: "Time's up" }); }
+}
+async function guess(c) {
+  if (!S.live || busy) return;
+  if (S.res.some((r) => r?.player?.id === c.id)) { $("#msg").textContent = `${c.name} is already used this round.`; ps.clear(); return; }
+  busy = true;
+  const r = await post("/api/arcade/rare-guess", { seed: G.seed, idx: S.i, playerId: c.id }).catch((e) => ({ error: e.message }));
+  busy = false; if (!S.live) return;
+  if (r.error) { $("#msg").textContent = r.error; return; }
+  if (r.ok) { arcadeReact(true, 0); return settle({ player: r.player, score: r.score, rank: r.rank, n: r.n, pct: r.pct }); }
+  S.live.miss++; save();
+  if (S.live.miss >= G.tries) return settle({ score: 0, why: `${c.name} doesn't fit. Out of guesses` });
+  arcadeReact(false, 0, { missText: "Whistle! He doesn't fit." });
+  drawPrompt(); $("#msg").textContent = `${c.name} doesn't fit. ${G.tries - S.live.miss} guess${G.tries - S.live.miss === 1 ? "" : "es"} left.`;
+}
+function settle(r) {
+  clearInterval(timer); S.res[S.i] = r; S.live = null; save(); draw();
+}
+async function drawResult(r) {
+  const p = G.prompts[S.i], last = S.i >= G.round - 1;
+  $("#stage").innerHTML = `<section class="ra-card"><div class="ra-prompt">${p.team ? `<img src="${logo(p.team)}" alt="" referrerpolicy="no-referrer">` : ""}<div><b>${esc(p.label)}</b><small>${p.n} players fit</small></div></div>
+    ${r.player ? `<div class="ra-hit">${face(r.player, "3.4rem")}<div><b>${esc(r.player.name)}</b><small>${r.rank === 1 ? "The rarest answer" : `#${r.rank} rarest of ${r.n}`}${r.pct != null ? ` · ${r.pct}% of Hooptrax picks` : ""}</small>${chip(r.score)}</div><div class="ra-pts">${r.score}<br><small>pts</small></div></div>`
+      : `<p class="ra-miss">${esc(r.why || "No answer")} · 0 pts</p>`}
+    <div class="ra-rev" id="rev"><div class="sk" style="height:5rem;border-radius:.8rem"></div><div class="sk" style="height:5rem;border-radius:.8rem"></div></div>
+    <button class="g-cta press" type="button" id="${last ? "end" : "nextP"}">${last ? "See results" : "Next prompt"}</button></section>`;
+  drawScore();
+  const j = await fetch(`/api/arcade/rare-reveal?seed=${encodeURIComponent(G.seed)}&idx=${S.i}`).then((x) => x.json()).catch(() => null);
+  const box = $("#rev"); if (!box) return;
+  if (!j?.data) { box.innerHTML = ""; return; }
+  const li = (x) => `<li>${face(x, "1.7rem")}<span>${esc(x.name)}</span><em>${x.score}</em></li>`;
+  box.innerHTML = `<div><h4>Deepest cuts</h4><ul>${j.data.rarest.map(li).join("")}</ul></div><div><h4>Most obvious</h4><ul>${j.data.obvious.map(li).join("")}</ul></div>`;
+}
+function next() { S.i++; if (S.i >= G.round) { S.i = G.round - 1; S.done = true; } save(); draw(); }
+
+function finish() {
+  clearInterval(timer);
+  const sc = total(), label = G.date ? `Daily ${G.date}` : "Unlimited";
+  const emoji = S.res.map((r) => tierOf(r?.score || 0)[3]).join("");
+  if (!S.saved) { S.saved = true; save(); post("/api/arcade/finish", { game: "rare", seed: G.seed, score: sc, result: { picks: S.res.map((r) => (r?.player ? { id: r.player.id, score: r.score } : null)) } }).catch(() => {}); }
+  drawScore();
+  $("#stage").innerHTML = `<section class="ra-card gr-end"><span class="ax-k" style="opacity:.7">Rare Air · ${esc(label)}</span><div class="ra-big">${sc}<small>/${G.round * 100}</small></div><div class="gr-emoji">${emoji}</div>
+    <ul class="ra-sum">${G.prompts.map((p, i) => { const r = S.res[i] || {}; return `<li><span>${tierOf(r.score || 0)[3]}</span><span>${esc(p.label)}<small>${r.player ? esc(r.player.name) : esc(r.why || "No answer")}</small></span><b class="num">${r.score || 0}</b></li>`; }).join("")}</ul>
+    <div class="tl-actions"><button class="g-cta ghost press" type="button" id="share">Share</button><button class="g-cta press" type="button" id="postIt">Post to Community</button></div>
+    ${src === "random" ? `<button class="g-cta press" type="button" id="again">New round</button>` : ""}</section>`;
+  $("#share").onclick = async () => { const t = `Rare Air ${label}\n${sc}/${G.round * 100}\n${emoji}\nnba-mock-trade.onrender.com/rare.html`; try { await navigator.clipboard.writeText(t); toast("Copied"); } catch { toast(t); } };
+  $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Rare Air ${label}: ${sc}/${G.round * 100}`, payload: { game: "rare", score: sc, scoreText: `${sc}/${G.round * 100}`, label, lines: [emoji, ...G.prompts.map((p, i) => `${tierOf(S.res[i]?.score || 0)[3]} ${S.res[i]?.player?.name || "—"} · ${S.res[i]?.score || 0}`)] } }) });
+}
+async function board() {
+  if (!G) return;
+  const rows = (await fetch(`/api/arcade/leaderboard?game=rare&seed=${encodeURIComponent(G.seed)}`).then((r) => r.json()).catch(() => ({}))).data || [];
+  $("#after").innerHTML = `<section class="card"><b>Leaderboard · ${esc(G.date ? `Daily ${G.date}` : "this round")}</b><ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || "<li><span>No scores yet. Sign in and finish a round to get on the board.</span></li>"}</ol></section>`;
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#go")) return startPrompt();
+  if (e.target.closest("#nextP")) return next();
+  if (e.target.closest("#end")) { S.done = true; save(); return draw(); }
+  if (e.target.closest("#again") || e.target.closest("#retry")) return load({ date });
+  const leaving = S?.live && !S.done;
+  const nav = (fn) => { if (leaving && !confirm("Leave this prompt? It will count as 0.")) return; if (leaving) { S.res[S.i] = { score: 0, why: "Skipped" }; S.live = null; save(); } fn(); };
+  if (e.target.closest("#prev")) return nav(() => { src = "daily"; load({ date: shift(date, -1) }); });
+  if (e.target.closest("#next")) return nav(() => { src = "daily"; load({ date: shift(date, 1) }); });
+  if (e.target.closest("#dailyBtn")) return nav(() => { src = "daily"; load({ date }); });
+  if (e.target.closest("#randBtn")) return nav(() => { src = "random"; load(); });
+  if (e.target.closest("#boardBtn")) return board();
+});
+fetch("/api/arcade/history?game=rare").then((r) => r.json()).then((j) => seen.add("rare", ...(j.data?.items || []).map((h) => h.seed))).catch(() => {});
+load();
+</script>
+</body>
+</html>

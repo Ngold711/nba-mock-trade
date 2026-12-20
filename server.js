@@ -1349,6 +1349,7 @@ async function standingsHubRoute(req, res, m, q) {
   return json(res, 200, { data: { phase: last ? "playoffs" : phase, year, season: `${year - 1}–${String(year).slice(2)}`, last, regular: standings, cup, playoffs, asOf: new Date().toISOString() } });
 }
 /* ---------------- Arcade trivia: HoopGrids (player_facts.json, mirrored to Postgres) ---------------- */
+import { makeRound as rareRound, checkAnswer as rareCheck, scored as rareScored, tier as rareTier, dailyKey as rareDaily, ROUND as RARE_ROUND, SECONDS as RARE_SECONDS, TRIES as RARE_TRIES } from "./service/rare.js";
 import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 let factsP = null;
 const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "utf8").then((t) => {
@@ -1521,9 +1522,33 @@ async function arcadeRoute(req, res, m, q) {
       const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
       return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
     }
+    case "rare": {                                           // Rare Air: name the least-famous player who fits each prompt
+      const mode = q.get("mode") === "random" ? "random" : "daily", date = okDate(q.get("date"));
+      const seed = mode === "daily" ? rareDaily(date) : `rand:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
+      const rd = rareRound(F.players, seed);
+      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: RARE_SECONDS, tries: RARE_TRIES, round: RARE_ROUND } });
+    }
+    case "rare-guess": {
+      const { seed, idx, playerId } = body || {};
+      if (!/^(daily|rand):[\w-]{1,24}$/.test(String(seed))) return json(res, 400, { error: "Unknown round" });
+      const pr = rareRound(F.players, String(seed)).prompts[+idx], p = F.byId.get(String(playerId));
+      if (!pr) return json(res, 400, { error: "Unknown prompt" });
+      if (!p) return json(res, 400, { error: "Pick a player from the list" });
+      const c = rareCheck(F.players, pr.key, p.id);
+      if (!c.ok) return json(res, 200, { data: { ok: false, player: card(p) } });
+      const r = await store.recordPick(`rare:${seed}`, String(+idx), p.id).catch(() => null);
+      return json(res, 200, { data: { ok: true, player: card(p), score: c.score, rank: c.rank, n: c.n, tier: rareTier(c.score), pct: r?.total >= 20 ? Math.round((r.count / r.total) * 1000) / 10 : null } });
+    }
+    case "rare-reveal": {                                    // after a prompt: the deepest cuts and the most obvious answers
+      const seed = String(q.get("seed") || ""), idx = +q.get("idx");
+      if (!/^(daily|rand):[\w-]{1,24}$/.test(seed)) return json(res, 400, { error: "Unknown round" });
+      const pr = rareRound(F.players, seed).prompts[idx]; if (!pr) return json(res, 400, { error: "Unknown prompt" });
+      const s = rareScored(F.players, pr.key), row = (x) => ({ ...card(x.p), score: x.score });
+      return json(res, 200, { data: { n: s.length, rarest: s.slice(0, 3).map(row), obvious: s.slice(-3).reverse().map(row) } });
+    }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};
-      if (!["grid", "grid-reverse"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
+      if (!["grid", "grid-reverse", "rare"].includes(game) || !seed || !Number.isFinite(+score)) return json(res, 400, { error: "game, seed and score required" });
       if (!user) return json(res, 200, { data: { saved: false } });
       const prior = (await store.arcadeFor(user.id, game)).filter((h) => h.seed === seed);
       await store.addArcade({ userId: user.id, game, seed: String(seed).slice(0, 60), score: Math.round(+score), result: { ...result, first: prior.length === 0 } });
@@ -1626,7 +1651,7 @@ const routes = [
   [/^\/api\/2k-ratings$/, ratingsRoute],
   [/^\/api\/2k27-ratings$/, ratingsRoute],
   [/^\/api\/alltime-positions$/, allTimeRoute],
-  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|finish|history|leaderboard)$/, arcadeRoute],
+  [/^\/api\/arcade\/(players|grid|grid-guess|grid-answers|grid-preview|grid-reverse|grid-reverse-check|rare|rare-guess|rare-reveal|finish|history|leaderboard)$/, arcadeRoute],
   [/^\/api\/sneakers$/, (req, res) => serve(res, "sneakers", {})],
   [/^\/api\/positions$/, async (req, res) => { try { const l = await store.get("lineups"); res.setHeader("cache-control", "public, max-age=300");
     return json(res, 200, { data: { asOf: l.data.asOf, positions: Object.fromEntries(Object.entries(l.data.primary).map(([id, v]) => [id, v.pos])) } }); } catch (e) { return json(res, 502, { error: e.message }); } }],

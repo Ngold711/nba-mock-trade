@@ -103,7 +103,7 @@ export function validateItem(body) {
     if (typeof p.link !== "string" || !/^rushmore\.html\?[\w=,&%.-]{1,300}$/.test(p.link)) return { error: "Mount Rushmore link" };
     if (p.thumb != null && (typeof p.thumb !== "string" || p.thumb.length > 40000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.thumb))) return { error: "Mount Rushmore image" };
   } else if (type === "arcade") {
-    if (!["grid", "grid-reverse"].includes(p.game)) return { error: "arcade game" };
+    if (!["grid", "grid-reverse", "rare"].includes(p.game)) return { error: "arcade game" };
     if (!Number.isFinite(+p.score)) return { error: "arcade score" };
     if (!Array.isArray(p.lines) || p.lines.length > 12 || p.lines.some((l) => typeof l !== "string" || l.length > 120)) return { error: "arcade result lines" };
   } else if (type === "tierlist") {

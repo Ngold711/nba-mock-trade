@@ -1316,3 +1316,9 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
   gone. Accounts are email/@username + password only. The GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET env vars are now unused.
 - Phone header: Share, 30 Teams, account and theme fit at 320px+; the wordmark hides on the narrowest screens or when a
   Back link is showing.
+
+## Round 59: Rare Air (Arcade)
+- New daily rare-answer trivia game at `rare.html`: 6 prompts, 30 seconds and 3 wrong guesses each, each player once per round.
+- Any valid player scores; the less famous he is, the more points (100 for the rarest down to 1 for the most famous). Fame is a ranking from awards, All-Star picks, games and points (`service/rare.js`).
+- After each prompt: the deepest cuts and the most obvious answers. Daily archive, Unlimited mode, leaderboard, share text and Post to Community.
+- Routes: `/api/arcade/rare`, `/api/arcade/rare-guess`, `/api/arcade/rare-reveal`; finished rounds save through `/api/arcade/finish` (game `rare`).
