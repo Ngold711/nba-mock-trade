@@ -49,7 +49,7 @@
   <div id="stage"><div class="sk" style="height:22rem;border-radius:1.2rem"></div></div>
   <div id="picker" class="gr-picker" hidden><div class="gr-picker-h"><b id="pickTitle"></b><button class="link" type="button" id="pickClose">Close</button></div><div id="pickSearch"></div><p class="g-note" id="pickMsg"></p></div>
   <div id="after"></div>
-  <p class="g-note">Every square is checked against Basketball-Reference-derived records for all 5,100+ NBA/BAA players (1946–2027). Pick % is live across all Hooptrax players: lower is rarer.</p>
+  <p class="g-note">Every square is checked against season-by-season records for all 5,100+ NBA/BAA players (Basketball-Reference data; current rosters checked against ESPN). A team square with a decade, season stat, All-Star / All-NBA / All-Defensive pick, award or title must be true in the same season with that team, under the team's current name. Pick % is live across all Hooptrax players: lower is rarer.</p>
 </main>
 <script src="data.js"></script>
 <script type="module">
@@ -92,7 +92,7 @@ function drawGrid() {
   $("#stage").innerHTML = `<div class="gr-grid"><div class="gr-corner">${S.done ? `<b>${Math.round(rar)}</b><small>rarity</small>` : `<b>${S.guesses}</b><small>left</small>`}</div>
     ${G.cols.map(head).join("")}
     ${G.rows.map((r, i) => `${head(r)}${G.cols.map((c, j) => { const cell = S.cells[`${i}${j}`];
-      return cell ? `<div class="gr-cell solved">${face(cell.player, "5.5rem")}<span class="gr-name">${esc(cell.player.name)}</span><span class="gr-pct">${cell.pct}%</span></div>`
+      return cell ? `<div class="gr-cell solved" title="${esc(cell.proof || "")}" data-proof="${esc(`${cell.player.name}: ${cell.proof || ""}`)}">${face(cell.player, "5.5rem")}<span class="gr-name">${esc(cell.player.name)}</span><span class="gr-pct">${cell.pct}%</span></div>`
         : `<button class="gr-cell press" type="button" data-cell="${i}${j}" ${S.done ? "disabled" : ""}>${gmode === "hint" ? `<span class="gr-hint">${G.counts[i][j]}<small>answers</small></span>` : ""}</button>`; }).join("")}`).join("")}</div>`;
   if (S.done) finish(); else $("#after").innerHTML = "";
 }
@@ -110,7 +110,7 @@ async function guess(p) {
   const r = await post("/api/arcade/grid-guess", { seed: G.seed, row: i, col: j, playerId: p.id }).catch((e) => ({ error: e.message }));
   if (r.error) { $("#pickMsg").textContent = r.error; return; }
   S.guesses--;
-  if (r.ok) { S.cells[active] = { player: r.player, pct: r.pct }; $("#picker").hidden = true; active = null; toast(`${r.player.name}: ${r.pct}% of picks`); }
+  if (r.ok) { S.cells[active] = { player: r.player, pct: r.pct, proof: r.proof || "" }; $("#picker").hidden = true; active = null; toast(`${r.player.name} ✓ ${r.proof ? `${r.proof} · ` : ""}${r.pct}% of picks`); }
   else $("#pickMsg").textContent = `${p.name} doesn't fit both. ${S.guesses} guesses left.`;
   if (S.guesses <= 0 || Object.keys(S.cells).length === 9) { S.done = true; $("#picker").hidden = true; }
   LS.set(key(), S); drawGrid();
@@ -167,6 +167,7 @@ async function checkRev() {
 /* ---------- events ---------- */
 document.addEventListener("click", (e) => {
   const c = e.target.closest("[data-cell]"); if (c) return openPicker(c.dataset.cell);
+  const pr = e.target.closest("[data-proof]"); if (pr && pr.dataset.proof.split(": ")[1]) return toast(pr.dataset.proof);
   const m = e.target.closest("[data-gmode]");
   if (m && m.dataset.gmode !== gmode) {
     gmode = m.dataset.gmode; LS.set("grids:mode", gmode); document.querySelectorAll("[data-gmode]").forEach((x) => x.setAttribute("aria-selected", String(x === m)));

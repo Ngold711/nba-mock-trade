@@ -575,6 +575,10 @@ export async function createPgStore(url, { Pool } = {}) {
 
 /** Pick the adapter from the environment. */
 export async function openStore({ url = process.env.DATABASE_URL, file } = {}) {
-  if (url) { const s = await createPgStore(url); await s.init(); return s; }
+  if (url) {
+    // Log where the database is (host and kind only, never credentials) so a wrong DATABASE_URL is easy to spot in the logs.
+    try { const h = new URL(url).hostname; console.log(`[accounts] database host: ${h} (${/^dpg-[a-z0-9]+-a$/.test(h) ? "Render internal" : /render\.com$/.test(h) ? "Render external" : "outside Render"})`); } catch { console.log("[accounts] DATABASE_URL is not a valid URL"); }
+    const s = await createPgStore(url); await s.init(); return s;
+  }
   const s = createJsonStore(file); await s.init(); return s;
 }

@@ -1350,10 +1350,12 @@ async function standingsHubRoute(req, res, m, q) {
 }
 /* ---------------- Arcade trivia: HoopGrids (player_facts.json, mirrored to Postgres) ---------------- */
 import { enrich as diveEnrich, makeRound as diveRound, check as diveCheck, answers as diveAnswers, dailyKey as diveDaily, TIERS as DIVE_TIERS, ROUND as DIVE_ROUND, SECONDS as DIVE_SECONDS } from "./service/dive-engine.js";
-import { makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
+import { attachSeasons, cellProof, makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 let factsP = null;
-const loadFacts = () => (factsP ||= readFile(join(ROOT, "player_facts.json"), "utf8").then((t) => {
-  const j = JSON.parse(t); const byId = new Map(j.players.map((p) => [p.id, p]));
+// HoopGrids checks team squares season by season, so the season table (niche_seasons.json) is joined in here.
+const loadFacts = () => (factsP ||= Promise.all(["player_facts.json", "niche_seasons.json", "nba_history.json"].map((f) => readFile(join(ROOT, f), "utf8"))).then(([t, n, h]) => {
+  const j = JSON.parse(t); try { attachSeasons(j.players, JSON.parse(n), JSON.parse(h)); } catch (e) { log(`[grid] season table unavailable (${e.message}); career-level checks only`); }
+  const byId = new Map(j.players.map((p) => [p.id, p]));
   const fold = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, "");
   return { ...j, byId, keyed: j.players.map((p) => ({ p, k: fold(p.n), last: fold(p.n).split(" ").pop() })), fold };
 }));
@@ -1510,7 +1512,7 @@ async function arcadeRoute(req, res, m, q) {
       const ok = checkCell(F.players, g, +row, +col, p.id);
       if (!ok) return json(res, 200, { data: { ok: false, player: card(p) } });
       const r = await store.recordPick(seed, `${row}${col}`, p.id);
-      return json(res, 200, { data: { ok: true, player: card(p), count: r.count, total: r.total, pct: Math.round((r.count / r.total) * 1000) / 10 } });
+      return json(res, 200, { data: { ok: true, player: card(p), proof: cellProof(F.players, g, +row, +col, p.id), count: r.count, total: r.total, pct: Math.round((r.count / r.total) * 1000) / 10 } });
     }
     case "grid-preview": {
       const p = kickGridPreview(); if (!gridPreviewMemo.body) await p;

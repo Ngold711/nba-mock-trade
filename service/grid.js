@@ -66,8 +66,99 @@ const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
 const clash = (a, b) => a.id === b.id || (a.group === "era" && b.group === "era") || (a.group === "draft" && b.group === "draft") || (a.group === "college" && b.group === "college")
   || (a.group === "tenure" && b.group === "tenure") || ([a.id, b.id].includes("lt500") && [a.id, b.id].some((x) => ["g1000", "pts20k", "reb10k", "ast5k", "tpm2k", "ten10"].includes(x)));
 
+/* ---------- same-season checks ----------
+   attachSeasons() gives each player his season-by-team rows (niche_seasons.json) as p._s. With them, a team paired with a
+   season-level category (a decade, a season stat, All-Star / All-NBA / All-Defensive, a season award, a title, "active")
+   must be true in the same season with that team, and team squares count only seasons under the current nickname
+   (Seattle SuperSonics seasons are not Thunder seasons). Career facts (college, draft, career totals, tenure) stay career-level.
+   Without p._s (tests, or the file missing) the plain career-level tests apply. */
+const NICK = { ATL: "Hawks", STL: "Hawks", MLH: "Hawks", BOS: "Celtics", BRK: "Nets", NJN: "Nets", NYN: "Nets", CHO: "Hornets", CHH: "Hornets", CHI: "Bulls",
+  CLE: "Cavaliers", DAL: "Mavericks", DEN: "Nuggets", DET: "Pistons", FTW: "Pistons", GSW: "Warriors", SFW: "Warriors", PHW: "Warriors", HOU: "Rockets", SDR: "Rockets",
+  IND: "Pacers", LAC: "Clippers", SDC: "Clippers", LAL: "Lakers", MNL: "Lakers", MEM: "Grizzlies", VAN: "Grizzlies", MIA: "Heat", MIL: "Bucks", MIN: "Timberwolves",
+  NOP: "Pelicans", NYK: "Knicks", OKC: "Thunder", ORL: "Magic", PHI: "76ers", PHO: "Suns", POR: "Trail Blazers", SAC: "Kings", KCK: "Kings", KCO: "Kings", SAS: "Spurs",
+  TOR: "Raptors", UTA: "Jazz", NOJ: "Jazz", WAS: "Wizards" };
+const startDecade = (end) => Math.floor((end - 1) / 10) * 10;
+const seasonTxt = (end) => `${end - 1}–${String(end).slice(2)}`;
+let LATEST = 0;
+/** Attach season rows, per-season awards and title seasons (call once with niche_seasons.json + nba_history.json). */
+export function attachSeasons(players, niche, history) {
+  if (!niche?.seasons) return players;
+  LATEST = niche.latestSeason || 0;
+  const titles = new Set((history?.champions || []).map((c) => `${c.year}|${c.code}`));
+  const fmvp = new Map((history?.champions || []).filter((c) => c.fmvp).map((c) => [`${c.year}|${c.code}`, c.fmvp]));
+  for (const p of players) {
+    const rows = (niche.seasons[p.id] || []).filter((r) => NICK[r[8]] === TEAMS[r[1]]);
+    const aw = { ...(niche.awards?.[p.id] || {}), as: niche.allStar?.[p.id] || [] };
+    aw.champ = rows.filter((r) => titles.has(`${r[0]}|${r[1]}`)).map((r) => r[0]);
+    aw.fmvp = rows.filter((r) => fmvp.get(`${r[0]}|${r[1]}`) === p.n).map((r) => r[0]);
+    Object.defineProperty(p, "_s", { value: { rows, aw }, enumerable: false, configurable: true });
+  }
+  return players;
+}
+// category id -> (row) => does this season satisfy it?  (season-level categories only)
+const SEASONAL = {
+  d1980: (r) => startDecade(r[0]) === 1980, d1990: (r) => startDecade(r[0]) === 1990, d2000: (r) => startDecade(r[0]) === 2000, d2010: (r) => startDecade(r[0]) === 2010,
+  act: (r) => r[0] === LATEST,
+  ppg20: (r) => r[2] >= 40 && r[3] >= 20, ppg25: (r) => r[2] >= 40 && r[3] >= 25, rpg10: (r) => r[2] >= 40 && r[4] >= 10, apg10: (r) => r[2] >= 40 && r[5] >= 10,
+  bpg2: (r) => r[2] >= 40 && r[7] >= 2, spg2: (r) => r[2] >= 40 && r[6] >= 2,
+};
+const SEASON_AWARD = { as: "All-Star", anba: "All-NBA", adef: "All-Defensive", mvp: "MVP", dpoy: "DPOY", roy: "Rookie of the Year", smoy: "Sixth Man of the Year", mip: "Most Improved", champ: "Champion", fmvp: "Finals MVP" };
+const STAT_TXT = { ppg20: [3, "PPG"], ppg25: [3, "PPG"], rpg10: [4, "RPG"], apg10: [5, "APG"], bpg2: [7, "BPG"], spg2: [6, "SPG"] };
+const rowTxt = (r, id) => `${seasonTxt(r[0])} ${TEAMS[r[1]]}${r[2] ? ` · ${r[2]} GP${STAT_TXT[id] ? `, ${r[STAT_TXT[id][0]]} ${STAT_TXT[id][1]}` : `, ${r[3]} PPG`}` : " (current roster)"}`;
+/** The season row that proves team × season-level category, or null. */
+function seasonMatch(p, team, cat) {
+  const rows = p._s.rows.filter((r) => r[1] === team.team);
+  if (SEASONAL[cat.id]) return rows.find(SEASONAL[cat.id]) || null;
+  if (SEASON_AWARD[cat.id]) { const ys = new Set(p._s.aw[cat.id] || []); return rows.find((r) => ys.has(r[0])) || null; }
+  return undefined;                                                    // not season-level
+}
+/** Does player p fit the cell a × b?  → proof string, or null. */
+export function fits(p, a, b) {
+  if (!p) return null;
+  if (p._s) {
+    const [t, o] = a.group === "team" ? [a, b] : b.group === "team" ? [b, a] : [null, null];
+    if (t && o.group === "team") {                                    // two franchises
+      const ra = p._s.rows.find((r) => r[1] === t.team), rb = p._s.rows.find((r) => r[1] === o.team);
+      return ra && rb ? `${rowTxt(ra)} · ${rowTxt(rb)}` : null;
+    }
+    if (t) {
+      const m = seasonMatch(p, t, o);
+      if (m) return SEASON_AWARD[o.id] ? `${SEASON_AWARD[o.id]} ${seasonTxt(m[0])} with the ${TEAMS[m[1]]}` : rowTxt(m, o.id);
+      if (m === null) return null;
+      const r = p._s.rows.find((x) => x[1] === t.team); if (!r || !o.test(p)) return null;
+      return `${rowTxt(r)} · ${careerTxt(p, o)}`;
+    }
+    if (SEASONAL[a.id] || SEASONAL[b.id]) {                           // decade / active from season rows, so 1999–00 is not "the 2000s"
+      const ok = (c) => (SEASONAL[c.id] && /^d\d{4}$|^act$/.test(c.id) ? p._s.rows.some(SEASONAL[c.id]) : c.test(p));
+      return ok(a) && ok(b) ? `${careerTxt(p, a)} · ${careerTxt(p, b)}` : null;
+    }
+  }
+  return a.test(p) && b.test(p) ? `${careerTxt(p, a)} · ${careerTxt(p, b)}` : null;
+}
+function careerTxt(p, c) {
+  const n = (x) => Number(x || 0).toLocaleString("en-US");
+  switch (c.id) {
+    case "pts20k": return `${n(p.pts)} career points`; case "reb10k": return `${n(p.trb)} career rebounds`; case "ast5k": return `${n(p.ast)} career assists`;
+    case "tpm2k": return `${n(p.x3p)} career 3PM`; case "g1000": case "lt500": return `${n(p.g)} career games`;
+    case "ppg20": case "ppg25": return `Best season: ${p.ppg} PPG`; case "rpg10": return `Best season: ${p.rpg} RPG`; case "apg10": return `Best season: ${p.apg} APG`;
+    case "bpg2": return `Best season: ${p.bpg} BPG`; case "spg2": return `Best season: ${p.spg} SPG`;
+    case "tp40": return `${((p.x3p / p.x3pa) * 100).toFixed(1)}% from three (${n(p.x3pa)} attempts)`;
+    case "fr1": case "fr5": case "ten5": case "ten10": return `Teams: ${Object.entries(p.tm || {}).map(([t, k]) => `${t} ${k}`).join(", ")} (seasons)`;
+    case "pick1": case "top5": case "lottery": return p.dp ? `Draft pick #${p.dp}` : "Drafted";
+    case "round2": return "2nd-round pick"; case "undrafted": return "Undrafted";
+    default: {
+      if (c.group === "college") return `College: ${String(p.col || "").split(/,\s*/)[0]}`;
+      if (c.group === "team") return `${TEAMS[c.team]} ${Object.keys(p.tm || {}).includes(c.team) ? `(${p.tm[c.team]} seasons)` : ""}`.trim();
+      const k = p.aw?.[c.id]; if (k) return `${c.label}${k > 1 ? ` ×${k}` : ""}`;
+      if (c.id === "c5") return "50/40/90 season"; if (c.id === "act") return "On a 2026–27 roster";
+      if (/^d\d{4}$/.test(c.id)) { const r = p._s?.rows.find((x) => SEASONAL[c.id](x)); return r ? `Played ${seasonTxt(r[0])}` : c.label; }
+      return c.label;
+    }
+  }
+}
+
 /** Valid answers for a cell (ids). */
-export const answers = (players, a, b) => players.filter((p) => a.test(p) && b.test(p)).map((p) => p.id);
+export const answers = (players, a, b) => players.filter((p) => fits(p, a, b)).map((p) => p.id);
 
 /**
  * Build the grid for a seed: rows = 3 categories, cols = 3 categories, every cell with ≥ MIN_ANSWERS answers.
@@ -95,7 +186,12 @@ export function makeGrid(players, seed, { tries = 400 } = {}) {
 export function checkCell(players, grid, row, col, id) {
   const p = players.find((x) => x.id === id);
   const a = CAT[grid.rows[row]?.id], b = CAT[grid.cols[col]?.id];
-  return !!(p && a && b && a.test(p) && b.test(p));
+  return !!(a && b && fits(p, a, b));
+}
+/** The proof line for a correct guess (the season or record that makes it fit). */
+export function cellProof(players, grid, row, col, id) {
+  const p = players.find((x) => x.id === id), a = CAT[grid.rows[row]?.id], b = CAT[grid.cols[col]?.id];
+  return a && b ? fits(p, a, b) : null;
 }
 /**
  * Reverse mode: the 9 players are given; the player must pick the hidden row and column categories.
@@ -122,7 +218,7 @@ export function makeReverse(players, seed) {
 export function checkReverse(players, puzzle, rows, cols) {
   if (rows.length !== 3 || cols.length !== 3) return { ok: false, wrong: [] };
   const wrong = [];
-  puzzle.board.forEach((row, i) => row.forEach((cell, j) => { const p = players.find((x) => x.id === cell.id); if (!(p && CAT[rows[i]]?.test(p) && CAT[cols[j]]?.test(p))) wrong.push([i, j]); }));
+  puzzle.board.forEach((row, i) => row.forEach((cell, j) => { const p = players.find((x) => x.id === cell.id); if (!(CAT[rows[i]] && CAT[cols[j]] && fits(p, CAT[rows[i]], CAT[cols[j]]))) wrong.push([i, j]); }));
   return { ok: wrong.length === 0, wrong };
 }
 /** Rarity score: sum of each solved cell's pick % (lower is rarer); 100 per empty cell. */

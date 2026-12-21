@@ -19,7 +19,8 @@ function parse(text) {
   return rest.map((r) => Object.fromEntries(h.map((k, i) => [k, r[i] ?? ""])));
 }
 const BASE = "https://raw.githubusercontent.com/sumitrodatta/bball-reference-datasets/master/Data/";
-const SRC = { "player_totals.csv": "Player Totals", "player_per_game.csv": "Player Per Game", "draft_pick_history.csv": "Draft Pick History", "all-star_selections.csv": "All-Star Selections" };
+const SRC = { "player_totals.csv": "Player Totals", "player_per_game.csv": "Player Per Game", "draft_pick_history.csv": "Draft Pick History", "all-star_selections.csv": "All-Star Selections",
+  "player_award_shares.csv": "Player Award Shares", "end_of_season_teams.csv": "End of Season Teams" };
 mkdirSync(CACHE, { recursive: true });
 for (const [f, name] of Object.entries(SRC)) {
   if (existsSync(new URL(f, CACHE)) && !process.argv.includes("--refresh")) continue;
@@ -54,6 +55,11 @@ for (const r of csv("draft_pick_history.csv").sort((a, b) => num(a.season) - num
 const AS = {};                                 // id -> All-Star season end years
 for (const r of csv("all-star_selections.csv")) if (NBA(r.lg) && known.has(r.player_id)) (AS[r.player_id] ||= []).push(num(r.season));
 for (const id in AS) AS[id] = [...new Set(AS[id])].sort((a, b) => a - b);
+const AW = {};                                 // id -> { mvp|dpoy|roy|smoy|mip|anba|adef: [season end years] }
+const addAw = (id, k, y) => { ((AW[id] ||= {})[k] ||= []).includes(y) || AW[id][k].push(y); };
+const AWK = { "nba mvp": "mvp", "nba dpoy": "dpoy", "nba roy": "roy", "baa roy": "roy", "nba smoy": "smoy", "nba mip": "mip" };
+for (const r of csv("player_award_shares.csv")) if (r.winner === "TRUE" && AWK[r.award] && known.has(r.player_id)) addAw(r.player_id, AWK[r.award], num(r.season));
+for (const r of csv("end_of_season_teams.csv")) if (NBA(r.lg) && known.has(r.player_id)) { const k = /^All-(NBA|BAA)$/.test(r.type) ? "anba" : r.type === "All-Defense" ? "adef" : null; if (k) addAw(r.player_id, k, num(r.season)); }
 const LATEST = facts.latestSeason;
 const espnFix = [];
 if (!process.argv.includes("--no-espn")) {      // current rosters: ESPN is the authority for who is on which team right now
@@ -74,8 +80,8 @@ if (!process.argv.includes("--no-espn")) {      // current rosters: ESPN is the 
 }
 for (const id in S) S[id].sort((a, b) => a[0] - b[0]);
 const out = { version: 1, builtAt: new Date().toISOString(), latestSeason: LATEST, fields: ["seasonEnd", "franchise", "g", "ppg", "rpg", "apg", "spg", "bpg", "bbrefTeam"],
-  source: "Basketball-Reference season rows (sumitrodatta/bball-reference-datasets); current rosters checked against ESPN", espnAdded: espnFix, seasons: S, draft: DT, allStar: AS };
-const file = new URL("niche_seasons.json", ROOT), same = (() => { try { const o = JSON.parse(readFileSync(file, "utf8")); return JSON.stringify([o.seasons, o.draft, o.allStar]) === JSON.stringify([S, DT, AS]); } catch { return false; } })();
+  source: "Basketball-Reference season rows (sumitrodatta/bball-reference-datasets); current rosters checked against ESPN", espnAdded: espnFix, seasons: S, draft: DT, allStar: AS, awards: AW };
+const file = new URL("niche_seasons.json", ROOT), same = (() => { try { const o = JSON.parse(readFileSync(file, "utf8")); return JSON.stringify([o.seasons, o.draft, o.allStar, o.awards]) === JSON.stringify([S, DT, AS, AW]); } catch { return false; } })();
 if (same) console.log("niche_seasons.json unchanged");
 else writeFileSync(file, JSON.stringify(out));
 console.log(`players ${Object.keys(S).length}, drafted-by ${Object.keys(DT).length}, ESPN roster additions ${espnFix.length}`, espnFix.slice(0, 40));

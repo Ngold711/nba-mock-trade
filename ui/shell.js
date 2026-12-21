@@ -57,6 +57,15 @@ export function mountShell({ active = "live" } = {}) {
   if (active !== "trade" && new URLSearchParams(location.search).has("trade")) { location.replace(`index.html${location.search}`); }
   const sheet = createSheet();
   let toaster = null; const toastFn = (m) => (toaster ||= createToast())(m);
+  // A section that timed out with no saved copy: one quiet bar with Retry instead of an empty box.
+  addEventListener("htx:loadfail", () => {
+    if (document.getElementById("loadFail")) return;
+    const bar = document.createElement("div"); bar.id = "loadFail"; bar.className = "load-fail"; bar.setAttribute("role", "status");
+    bar.innerHTML = `<span>Couldn't load part of this page.</span><button type="button" class="press">Retry</button><button type="button" class="lf-x" aria-label="Dismiss">✕</button>`;
+    bar.querySelector(".press").onclick = () => location.reload();
+    bar.querySelector(".lf-x").onclick = () => bar.remove();
+    document.body.append(bar);
+  });
   // The LiveWire ticker lives on the Live tab only; elsewhere a quiet dot on that tab says updates are streaming.
   const hasWire = false;
   const section = SECTION_OF[active] || active;

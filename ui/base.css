@@ -1222,7 +1222,7 @@ body.has-shell, body.has-orb, body.has-shell.has-orb { padding-bottom: 0; }
 .mt-cell small { color: var(--label-3); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; } .mt-cell b { font-size: 0.92rem; overflow-wrap: anywhere; } .mt-cell span { color: var(--label-2); font-size: 0.75rem; overflow-wrap: anywhere; }
 .gauntlet { margin: 0.75rem 0; padding: 0.75rem; border-radius: 1.1rem; background: var(--surface); box-shadow: var(--shadow-sm); }
 .gx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.5rem; } .gx-meta { color: var(--label-3); font-size: 0.78rem; }
-.gx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.gx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
 .gx-tile { position: relative; display: grid; gap: 0.15rem; padding: 0.6rem; border-radius: 0.85rem; background: var(--fill); color: var(--label); text-decoration: none; min-width: 0; }
 .gx-tile b { font-size: 0.85rem; } .gx-tile small { color: var(--label-3); font-size: 0.7rem; overflow-wrap: anywhere; }
 .gx-tile.done { background: var(--good-soft); } .gx-check { position: absolute; top: 0.4rem; right: 0.5rem; color: var(--good); font-weight: 900; }
@@ -1846,3 +1846,19 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .pv-rare b { font: 800 0.6rem var(--font-sans); text-transform: uppercase; letter-spacing: 0.06em; opacity: .8; font-style: normal; }
 .pv-rare i { height: 0.45rem; border-radius: 99px; background: linear-gradient(90deg, var(--c) var(--w), rgba(246,243,235,.15) var(--w)); }
 .pv-rare em { font: 800 0.75rem var(--font-mono); font-style: normal; text-align: right; }
+
+/* Ask Hooptrax pill: mascot-only while scrolling down on phones */
+@media (max-width: 767px) { .ai-orb.mini { padding: 0; width: 48px; justify-content: center; } .ai-orb.mini .orb-l { display: none; } .ai-orb .orb-l { transition: opacity 150ms; } }
+
+/* Live hub: today's daily games strip */
+.today-strip { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0.2rem; overflow-x: auto; scrollbar-width: none; }
+.today-strip::-webkit-scrollbar { display: none; }
+.ts-k { flex: none; font: 800 0.62rem var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--label-3); margin-right: 0.15rem; }
+.ts-chip { flex: none; padding: 0.35rem 0.6rem; border-radius: 99px; background: var(--fill); color: var(--label); font: 700 0.76rem var(--font-sans); text-decoration: none; box-shadow: inset 0 0 0 1px var(--sep); }
+.ts-chip.done { background: var(--good-soft); color: var(--good); box-shadow: none; }
+
+/* Load-failure bar (ui/shell.js) */
+.load-fail { position: fixed; z-index: 40; left: 1rem; right: 1rem; margin: 0 auto; width: fit-content; top: calc(env(safe-area-inset-top) + 4.2rem); display: flex; align-items: center; gap: 0.6rem; max-width: calc(100vw - 2rem);
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem; border-radius: 99px; background: var(--surface-2); color: var(--label); box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 0 0 1px var(--sep); font: 600 0.82rem var(--font-sans); }
+.load-fail button { border: 0; border-radius: 99px; padding: 0.4rem 0.8rem; background: var(--accent); color: var(--on-accent); font: 800 0.8rem var(--font-sans); cursor: pointer; }
+.load-fail .lf-x { background: transparent; color: var(--label-3); padding: 0.4rem; }

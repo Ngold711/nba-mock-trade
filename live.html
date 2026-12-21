@@ -333,6 +333,7 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 <main>
   <div class="hub-top"><h1 class="large-title hub-title">Live Hub</h1><span class="nba-live"><i></i>NBA Live</span><span class="date-chip num" id="hubDate"></span></div>
   <div id="myTeam" hidden></div>
+  <nav class="today-strip" id="todayStrip" aria-label="Today's daily games" hidden></nav>
   <div class="toolbar">
     <h2 id="viewTitle">Games</h2>
     <div class="seg tabs" role="tablist" aria-label="View" id="tabs">
@@ -377,6 +378,13 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
 </main>
 
 <script type="module">
+import("./ui/gauntlet.js").then(({ dayStatus }) => {          // today's daily games, one tap away from the scores
+  const el = document.getElementById("todayStrip"); if (!el) return;
+  const d = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }), s = dayStatus(d);
+  const g = [["grids.html", "HoopGrids", s.grids], ["mcconnell.html", "NBA Wordle", s.mc], ["dive.html", "Hoop Dive", s.dive]];
+  el.innerHTML = `<span class="ts-k">Today · ${g.filter((x) => x[2].done).length}/3</span>${g.map(([h, n, x]) => `<a class="ts-chip press${x.done ? " done" : ""}" href="${h}">${x.done ? "✓ " : ""}${n}</a>`).join("")}`;
+  el.hidden = false;
+}).catch(() => {});
 import { startFeed } from "./ui/feed.js";
 import { createClient } from "./ui/client.js";
 import { avatar, teamLogo, esc } from "./ui/avatar.js";

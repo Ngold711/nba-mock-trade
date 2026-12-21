@@ -152,6 +152,11 @@ export function mountChat({ getClient }) {
     <p class="chat-foot"><i></i>Live ESPN &amp; Hooptrax data · NBA only · can make mistakes</p>`;
   const scrim = document.createElement("div"); scrim.className = "chat-scrim";
   document.body.append(orb, scrim, panel);
+  // On phones the pill shrinks to the mascot while you scroll down (so it covers less of the page) and shows its label
+  // again when you scroll up or reach the top.
+  { let lastY = scrollY, raf = 0;
+    addEventListener("scroll", () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const y = scrollY;
+      if (Math.abs(y - lastY) > 6) { orb.classList.toggle("mini", y > 140 && y > lastY); lastY = y; } }); }, { passive: true }); }
   document.body.classList.add("has-orb");
 
   const $ = (s) => panel.querySelector(s);

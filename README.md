@@ -1323,3 +1323,11 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Two-part prompts are checked season by season, and team prompts count only seasons under the current nickname (SuperSonics seasons are not Thunder seasons).
 - Tiers by fame (games, All-Star picks, points, 2K27 OVR): Unicorn 100 (1–2 least famous), Deep Bench 85, Sleeper 60, Starter 30, Cult Hero 15 (famous role players), Household Name 10. Max 700.
 - `.github/workflows/update-niche-seasons.yml` rebuilds the season table daily; the server pulls the repo copy every 6 hours.
+
+## Round 60: Site improvements
+- HoopGrids: team squares paired with a decade, season stat, All-Star / All-NBA / All-Defensive pick, season award, title or "active" must be true in the same season with that team, under its current name (`attachSeasons` / `fits` in `service/grid.js`, using `niche_seasons.json`, which now also holds per-season awards). Correct guesses show a proof line (tap a filled square).
+- Daily Gauntlet now covers HoopGrids, NBA Wordle and Hoop Dive (x/3); the Live hub has a "Today" row linking all three.
+- Ask Hooptrax pill shrinks to the mascot while scrolling down on phones.
+- A section that times out with no saved copy shows one "Couldn't load part of this page · Retry" bar.
+- `.github/workflows/keep-awake.yml` pings `/api/health` every 10 minutes so the free Render instance doesn't sleep.
+- Startup log names the database host (never credentials) to diagnose `DATABASE_URL`.

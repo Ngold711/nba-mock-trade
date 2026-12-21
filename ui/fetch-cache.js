@@ -50,6 +50,7 @@
     catch (e) { evictOldest(); try { localStorage.setItem(PREFIX + key, JSON.stringify(v)); } catch (e2) {} }
   }
   function respond(body, status, how) {
+    if (how === "timeout") try { window.dispatchEvent(new CustomEvent("htx:loadfail")); } catch (e) {}   // the shell shows one Retry bar
     return new Response(body, { status: status, headers: { "content-type": "application/json; charset=utf-8", "x-client-cache": how } });
   }
   function timeoutSignal(callerSignal) {
