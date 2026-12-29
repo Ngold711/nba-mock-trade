@@ -23,8 +23,8 @@ export class TakenError extends Error { constructor(field) { super(`${field} tak
 
 /* ------------------------------------------------------------------ JSON file */
 export function createJsonStore(file) {
-  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [], intel: [], prospects: {}, editions: {} }, loaded = null, timer = null, writing = Promise.resolve();
-  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [], intel: j.intel || [], prospects: j.prospects || {}, editions: j.editions || {} }; }).catch(() => {}));
+  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [], intel: [], prospects: {}, editions: {}, slates: {} }, loaded = null, timer = null, writing = Promise.resolve();
+  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [], intel: j.intel || [], prospects: j.prospects || {}, editions: j.editions || {}, slates: j.slates || {} }; }).catch(() => {}));
   const flush = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -191,6 +191,8 @@ export function createJsonStore(file) {
     /* ---- daily_editions: The Hooptrax Daily, one finished front page per date (YYYY-MM-DD) ---- */
     async getEdition(date) { await load(); return db.editions[date] || null; },
     async putEdition(date, edition) { await load(); db.editions[date] = edition; flush(); return true; },
+    /** Idempotency lock: true only for the first caller per slate. */
+    async claimSlate(date) { await load(); if (db.slates[date]) return false; db.slates[date] = new Date().toISOString(); flush(); return true; },
     async editionDates(limit = 14) { await load(); return Object.keys(db.editions).sort().reverse().slice(0, limit); },
     async upsertProspects(year, rows) {
       await load(); const t = (db.prospects[year] ||= {});
@@ -328,6 +330,10 @@ CREATE TABLE IF NOT EXISTS news_intel (
   extraction jsonb
 );
 CREATE INDEX IF NOT EXISTS news_intel_kind ON news_intel (kind, published_at DESC);
+CREATE TABLE IF NOT EXISTS published_slates (
+  slate_date text PRIMARY KEY,
+  published_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS daily_editions (
   edition_date text PRIMARY KEY,
   edition jsonb NOT NULL,
@@ -556,6 +562,10 @@ export async function createPgStore(url, { Pool } = {}) {
       await q(`INSERT INTO daily_editions (edition_date, edition) VALUES ($1, $2)
         ON CONFLICT (edition_date) DO UPDATE SET edition = EXCLUDED.edition, created_at = now()`, [date, JSON.stringify(edition)]);
       return true;
+    },
+    async claimSlate(date) {
+      const { rows } = await q("INSERT INTO published_slates (slate_date) VALUES ($1) ON CONFLICT DO NOTHING RETURNING slate_date", [date]);
+      return rows.length === 1;
     },
     async editionDates(limit = 14) {
       const { rows } = await q("SELECT edition_date FROM daily_editions ORDER BY edition_date DESC LIMIT $1", [limit]);

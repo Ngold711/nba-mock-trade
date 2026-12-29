@@ -1373,3 +1373,10 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - With GEMINI_API_KEY set, Gemini picks the lead and briefs and writes the copy from a numbered fact sheet; every number it writes must appear in its facts, or the copy written straight from the data is used. Scores are never written by the model.
 - Editions are stored by date (daily_editions in Postgres, or the JSON store) and served instantly; a 5-minute press job builds the newest one after 10 PM ET and backfills the week.
 - Code: service/daily-edition.js, ui/daily.js, /api/daily. Tests: test/daily-edition.test.js.
+
+## Round 67: The Daily prints after the final buzzer; floating launcher
+- Each slate (Eastern date, late West Coast games included) prints 5 minutes after its last game goes final (postponed games do not hold it). No games that date: prints at 10:00 PM ET. A published_slates lock (Postgres or JSON store) makes each slate print once.
+- The edition covers the whole news cycle since the previous one, on and off the court. Ranking is by significance: a trade, a star out for weeks, a firing or a big extension outranks a routine game; only historic nights (50+, 60+ points) rival them. Briefs mix the top off-court items with the best on-court storyline; analysis pieces and reports are capped below confirmed news. ESPN insider reports now run (labeled Report); aggregator headlines still never do. The score strip holds that slate's finals.
+- If Gemini picks a recap over clearly bigger off-court news, the bigger story keeps the banner.
+- Masthead: FINAL EDITION · PUBLISHED h:mm AM ET. The News card shows Tonight's edition · prints 5m after final buzzer while games are on.
+- Live has a floating Daily launcher (bottom-left, above the tab bar) with an unread dot for a new edition; the paper unfolds out of it and folds back on close, Esc or swipe down.

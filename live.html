@@ -924,7 +924,7 @@ createClient().then((c) => {
 });
 
 import("./ui/myteam.js").then((m) => m.mountMyTeam(document.getElementById("myTeam"), { shell })).catch(() => {});
-import("./ui/daily.js").then((m) => m.mountDailyCard(document.getElementById("dailyCard"))).catch(() => {});
+import("./ui/daily.js").then((m) => { m.mountDailyCard(document.getElementById("dailyCard")); m.mountDailyLauncher(); }).catch(() => {});
 </script>
 </body>
 </html>

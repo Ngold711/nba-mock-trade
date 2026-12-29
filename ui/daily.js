@@ -1,9 +1,11 @@
 // The Hooptrax Daily: the folded front page at the top of News, and the full-screen broadsheet it unfolds into.
-// Data: /api/daily (service/daily-edition.js) — one stored front page per day, put to bed at 10:00 PM ET.
+// Plus the floating launcher on Live (bottom-left), with an unread dot for a fresh edition; the paper unfolds from it.
+// Data: /api/daily (service/daily-edition.js) — one front page per slate, printed 5 minutes after the last final.
 import { esc } from "./avatar.js";
+import { userKey } from "./scoped.js";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap";
-const KICKER = { game: "Final", trade: "Trade", agreed: "Agreement", signing: "Signing", contract: "Contract", release: "Release", fire: "Front Office", hire: "Front Office", suspension: "Discipline", injury: "Injury Report", news: "League", assignment: "Assignment", other: "Transaction" };
+const KICKER = { game: "Final", trade: "Trade", agreed: "Agreement", signing: "Signing", contract: "Contract", release: "Release", fire: "Front Office", hire: "Front Office", suspension: "Discipline", injury: "Injury Report", news: "League", rumor: "Report", assignment: "Assignment", other: "Transaction" };
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 const etToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
@@ -34,25 +36,66 @@ function css() {
   const s = document.createElement("style"); s.textContent = STYLE; document.head.append(s);
 }
 
+const etTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+/** Tonight's edition, while it isn't out yet. */
+function statusLine(t) {
+  if (!t || t.published) return "";
+  if (t.offDay) return "Tonight's edition · prints 10:00 PM ET";
+  if (t.printsAt) return `Tonight's edition · prints ${etTime(t.printsAt)} ET`;
+  return "Tonight's edition · prints 5m after final buzzer";
+}
+/* unread: the newest edition date this person has opened (per account on shared devices) */
+const SEEN = "daily:seen";
+const seenDate = () => { try { return localStorage.getItem(userKey(SEEN)) || ""; } catch { return ""; } };
+const markSeen = (d) => { try { if (d) localStorage.setItem(userKey(SEEN), d); } catch {} dispatchEvent(new Event("htx:daily-seen")); };
+
+let shared = null;                                                    // one /api/daily load for the card and the launcher
+const latest = () => (shared ||= load().then((d) => { if (!d) shared = null; return d; }));
+setInterval(() => { shared = null; }, 5 * 60e3);                     // pick up a new edition on the next look
+
 /* ---------------- the folded card ---------------- */
 export function mountDailyCard(el) {
   if (!el) return; css();
   el.innerHTML = `<button type="button" class="dly-card" aria-label="Open The Hooptrax Daily"><span class="dly-fold" aria-hidden="true"></span>
-    <span class="dly-card-mast">The Hooptrax Daily</span><span class="dly-card-date"></span><span class="dly-card-head">&nbsp;</span><span class="dly-card-go">Unfold Edition</span></button>`;
+    <span class="dly-card-mast">The Hooptrax Daily</span><span class="dly-card-date"></span><span class="dly-card-head">&nbsp;</span>
+    <span class="dly-card-foot"><span class="dly-card-go">Unfold Edition</span><span class="dly-card-status" hidden></span></span></button>`;
   const btn = el.querySelector(".dly-card");
   let first = null;
-  load().then((d) => {
+  latest().then((d) => {
     first = d;
     const e = d?.edition;
     el.querySelector(".dly-card-date").textContent = e ? `No. ${e.number} · ${new Date(`${e.date}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" })}` : "";
     el.querySelector(".dly-card-head").textContent = e?.lead?.headline || (d ? "No stories in this edition" : "Edition unavailable");
+    const st = el.querySelector(".dly-card-status"), line = statusLine(d?.tonight);
+    st.textContent = line; st.hidden = !line;
   });
-  btn.addEventListener("click", () => openDaily(first));
+  btn.addEventListener("click", () => openDaily(first, { from: btn }));
+}
+
+/* ---------------- the floating launcher (Live) ---------------- */
+const ICON = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5.5h12.5v13a1.5 1.5 0 0 0 1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M16.5 9H20v9.5a1.5 1.5 0 0 1-3 0"/><path d="M7 9h6.5M7 12.5h6.5M7 16h4"/></svg>`;
+export function mountDailyLauncher() {
+  css();
+  if (document.querySelector(".dly-fab")) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "dly-fab"; b.setAttribute("aria-label", "Open The Hooptrax Daily");
+  b.innerHTML = `${ICON}<span>Daily</span><i class="dly-dot" hidden aria-hidden="true"></i>`;
+  document.body.append(b);
+  const dot = b.querySelector(".dly-dot");
+  const paint = (d) => { const newest = d?.dates?.[0]; const fresh = Boolean(newest && newest !== seenDate()); dot.hidden = !fresh; b.setAttribute("aria-label", `Open The Hooptrax Daily${fresh ? " (new edition)" : ""}`); };
+  let data = null;
+  const refresh = () => latest().then((d) => { data = d; paint(d); });
+  refresh();
+  addEventListener("htx:daily-seen", () => paint(data));
+  setInterval(refresh, 5 * 60e3 + 1000);
+  b.addEventListener("click", () => openDaily(data, { from: b }));
 }
 
 /* ---------------- the broadsheet ---------------- */
 let open = null;
-export function openDaily(preloaded = null) {
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Open the broadsheet. `from`: the element it unfolds out of (and folds back into). */
+export function openDaily(preloaded = null, { from = null } = {}) {
   if (open) return; css();
   const ov = document.createElement("div");
   ov.className = "dly-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "The Hooptrax Daily");
@@ -60,9 +103,19 @@ export function openDaily(preloaded = null) {
     <div class="dly-stage"><article class="dly-paper" tabindex="-1"><div class="dly-crease" aria-hidden="true"></div><div class="dly-body"><p class="dly-wait">Printing…</p></div></article></div>`;
   document.body.append(ov); document.documentElement.classList.add("dly-lock");
   const paper = ov.querySelector(".dly-paper"), body = ov.querySelector(".dly-body"), datesEl = ov.querySelector(".dly-dates");
+  // unfold from the launcher: the paper scales out of (and back into) the button's corner
+  const origin = () => {
+    if (!from?.isConnected) { paper.style.transformOrigin = "50% 0"; return; }
+    // the paper's untransformed box (getBoundingClientRect would include the current scale)
+    const a = from.getBoundingClientRect(), stage = ov.querySelector(".dly-stage");
+    const left = paper.offsetLeft, top = paper.offsetTop - stage.scrollTop;
+    paper.style.transformOrigin = `${a.left + a.width / 2 - left}px ${a.top + a.height / 2 - top}px`;
+    ov.classList.add("from-icon");
+  };
   const close = () => {
-    ov.classList.add("out"); document.removeEventListener("keydown", onKey);
-    setTimeout(() => { ov.remove(); document.documentElement.classList.remove("dly-lock"); open = null; }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320);
+    if (ov.classList.contains("out")) return;
+    origin(); ov.classList.add("out"); document.removeEventListener("keydown", onKey);
+    setTimeout(() => { ov.remove(); document.documentElement.classList.remove("dly-lock"); open = null; from?.focus?.({ preventScroll: true }); }, reduced() ? 0 : 420);
   };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
@@ -83,8 +136,14 @@ export function openDaily(preloaded = null) {
     datesEl.querySelectorAll("[data-d]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
     body.classList.add("dim"); const d = await load(b.dataset.d); body.classList.remove("dim"); show(d);
   });
-  requestAnimationFrame(() => { ov.classList.add("in"); paper.focus({ preventScroll: true }); });
-  (preloaded ? Promise.resolve(preloaded) : load()).then(show);
+  // swipe down (from the top of the sheet) to fold it away
+  const stage = ov.querySelector(".dly-stage"); let y0 = null, dy = 0;
+  stage.addEventListener("touchstart", (e) => { y0 = stage.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  stage.addEventListener("touchmove", (e) => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0) { paper.style.transition = "none"; paper.style.transform = `translateY(${dy * 0.6}px)`; } }, { passive: true });
+  stage.addEventListener("touchend", () => { if (y0 == null) return; paper.style.transition = ""; paper.style.transform = ""; if (dy > 110) close(); y0 = null; });
+  origin();
+  requestAnimationFrame(() => requestAnimationFrame(() => { ov.classList.add("in"); paper.focus({ preventScroll: true }); }));
+  (preloaded ? Promise.resolve(preloaded) : load()).then((d) => { show(d); if (d?.edition && d.edition.date === d.dates?.[0]) markSeen(d.edition.date); });
 }
 
 function photo(p) {
@@ -99,7 +158,7 @@ function scoreBox(s) {
 function page(e) {
   const L = e.lead;
   return `<header class="dly-mast"><h1>The Hooptrax Daily</h1>
-      <div class="dly-meta"><span>VOL. ${volume(e.date)} · NO. ${e.number}</span><span>${longDate(e.date)}</span><span>10:00 PM ET EDITION</span></div></header>
+      <div class="dly-meta"><span>VOL. ${volume(e.date)} · NO. ${e.number}</span><span>${longDate(e.date)}</span><span>${e.publishedAt ? `FINAL EDITION · PUBLISHED ${etTime(e.publishedAt).toUpperCase()} ET` : "FINAL EDITION"}</span></div></header>
     <div class="dly-grid">
       <section class="dly-lead">${L ? `<div class="dly-kick">${KICKER[L.kind] || "League"}</div><h2>${esc(L.headline)}</h2>${photo(L.photo)}<p class="dly-story${L.story.length > 150 ? " cap" : ""}">${esc(L.story)}</p>` : `<p class="dly-wait">A quiet day around the league.</p>`}</section>
       <aside class="dly-side"><h3>In Brief</h3>${e.wire.map((w) => `<div class="dly-brief"><div class="dly-kick">${KICKER[w.kind] || "League"}</div><h4>${esc(w.headline)}</h4><p>${esc(w.story)}</p></div>`).join("") || `<p class="dly-none">No other news.</p>`}</aside>
@@ -116,13 +175,24 @@ const STYLE = `
 .dly-card-mast{font-family:"UnifrakturMaguntia","Old English Text MT",Georgia,serif;font-size:1.55rem;line-height:1;letter-spacing:.01em}
 .dly-card-date{font:600 .68rem/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;opacity:.6;border-bottom:1px solid rgba(20,20,19,.2);padding-bottom:.45rem;min-height:1.2em}
 .dly-card-head{font:800 1.08rem/1.22 "Playfair Display",Georgia,serif;margin-top:.15rem}
-.dly-card-go{justify-self:start;margin-top:.35rem;font:700 .78rem/1 -apple-system,system-ui,sans-serif;padding:.5rem .8rem;border-radius:999px;background:#1b1a17;color:#F9F7F1}
+.dly-card-foot{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.35rem}
+.dly-card-status{order:-1;flex-basis:100%;max-width:max-content;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 .6rem/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.05em;text-transform:uppercase;padding:.32rem .55rem;border-radius:999px;border:1px solid currentColor;opacity:.62}
+.dly-card-go{justify-self:start;font:700 .78rem/1 -apple-system,system-ui,sans-serif;padding:.5rem .8rem;border-radius:999px;background:#1b1a17;color:#F9F7F1}
 :root:not([data-theme="light"]) .dly-card{background:#141413;color:#ECE8DF;border-color:rgba(236,232,223,.14)}
 :root:not([data-theme="light"]) .dly-card .dly-fold{background:linear-gradient(180deg,transparent,rgba(0,0,0,.35) 48%,rgba(255,255,255,.05) 52%,transparent)}
 :root:not([data-theme="light"]) .dly-card-date{border-color:rgba(236,232,223,.2)}
 :root:not([data-theme="light"]) .dly-card-go{background:#ECE8DF;color:#141413}
 
 html.dly-lock,html.dly-lock body{overflow:hidden}
+.dly-fab{position:fixed;left:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;display:inline-flex;align-items:center;gap:.45rem;height:50px;padding:0 1rem 0 .85rem;
+  border-radius:999px;border:1.5px solid #1b1a17;background:#F9F7F1;color:#1b1a17;cursor:pointer;font:700 .9rem/1 "Playfair Display",Georgia,serif;letter-spacing:.01em;
+  box-shadow:0 1px 2px rgba(0,0,0,.12),0 10px 24px -10px rgba(0,0,0,.45);transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s}
+.dly-fab:hover{transform:translateY(-1px)}.dly-fab:active{transform:scale(.95)}
+.dly-fab:focus-visible{outline:2px solid #ea580c;outline-offset:3px}
+:root:not([data-theme="light"]) .dly-fab{background:#141413;color:#ECE8DF;border-color:rgba(236,232,223,.55)}
+.dly-dot{position:absolute;top:2px;right:4px;width:8px;height:8px;border-radius:50%;background:#e4572e;box-shadow:0 0 0 2px #F9F7F1}
+:root:not([data-theme="light"]) .dly-dot{box-shadow:0 0 0 2px #141413}
+html.dly-lock .dly-fab{opacity:0;pointer-events:none;transition:opacity .2s}
 .dly-ov{--paper:#F9F7F1;--ink:#1b1a17;--rule:rgba(27,26,23,.2);position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:rgba(10,10,10,0);transition:background .35s}
 :root:not([data-theme="light"]) .dly-ov{--paper:#141413;--ink:#ECE8DF;--rule:rgba(236,232,223,.2)}
 .dly-ov.in{background:rgba(10,10,10,.78)}
@@ -142,6 +212,9 @@ html.dly-lock,html.dly-lock body{overflow:hidden}
 :root:not([data-theme="light"]) .dly-paper::before{mix-blend-mode:screen;opacity:.25}
 .dly-ov.in .dly-paper{transform:none;opacity:1}
 .dly-ov.out .dly-paper{transform:translateY(24px) scale(.97);opacity:0;transition-duration:.3s}
+.dly-ov.from-icon .dly-paper{transform:scale(.05) rotateX(-70deg);transition:transform .7s cubic-bezier(.22,1,.36,1),opacity .3s}
+.dly-ov.from-icon.in .dly-paper{transform:none}
+.dly-ov.from-icon.out .dly-paper{transform:scale(.05) rotateX(-70deg);opacity:0;transition:transform .42s cubic-bezier(.55,0,.75,.2),opacity .35s .07s}
 .dly-crease{position:absolute;left:0;right:0;top:min(48vh,640px);height:36px;margin-top:-18px;pointer-events:none;
   background:linear-gradient(180deg,transparent,rgba(0,0,0,.16) 47%,rgba(255,255,255,.4) 53%,transparent);transition:opacity 1.4s .5s}
 .dly-ov.in .dly-crease{opacity:.28}
