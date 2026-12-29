@@ -1357,3 +1357,6 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Shorter labels: Trade, Draft, Awards, Lottery ›, Play ›, Leaders / All-Time / Champions / Jerseys / Drafts / History, All-Star / Awards / Projection, Starters, Players, Top Performers, Trade Block.
 - Removed decorative emoji from headers and badges and the Wikipedia trophy graphic.
 - One card language: 1rem corners, hairline borders, soft shadows, more padding and spacing. Hoop Dive keeps its sinking background and ruler but now uses the same rounded cards, sans-serif labels and pill badges.
+
+## Round 64
+- Removed the Daily Gauntlet card from the Arcade. The Live hub's Today row still shows progress in HoopGrids, NBA Wordle and Hoop Dive.

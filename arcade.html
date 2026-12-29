@@ -51,7 +51,6 @@
     <span class="hw-foot"><span class="ax-streak num" id="streak">Streak 0</span><a class="hw-cta press" href="mcconnell.html">Play ›</a></span>
     <span class="ax-trax" id="axTrax" aria-hidden="true"></span>
   </section>
-  <div id="gauntlet"></div>
   <h2 class="group-h">Games</h2>
   <div class="ax-grid">
     <a class="ax-tile ax-cream ax-tall press" href="grids.html"><span class="ax-prev" id="pvGrids"></span><b>HoopGrids</b></a>
@@ -79,7 +78,6 @@ $id("pvGrids").addEventListener("htx:preview", (e) => remember("gridPreview", e.
 remember("gridPreview", bootData("gridPreview"));
 rarePreview($id("pvRare"));
 topPlayers().then((ps) => { whoPreview($id("pvWho"), ps); tierPreview($id("pvTier"), ps); hiloPreview($id("pvHilo"), ps); rushPreview($id("pvRush"), ps); });
-import("./ui/gauntlet.js").then((m) => m.renderGauntlet(document.getElementById("gauntlet"))).catch(() => {});
 try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `Streak ${s.streak || 0}`; } catch {}
 </script>
 </body>
