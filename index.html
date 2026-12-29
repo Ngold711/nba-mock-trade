@@ -277,7 +277,7 @@ main { max-width: 72rem; margin: 0 auto; padding: 0 max(1rem, env(safe-area-inse
 
 <main>
   <section class="trend" id="trend" aria-label="Trending trade block: most rumored players in the last 48 hours" hidden>
-    <div class="trend-head"><span class="trend-title">🔥 TRENDING TRADE BLOCK</span><span class="trend-sub" id="trendSub">Live</span></div>
+    <div class="trend-head"><span class="trend-title">Trade Block</span><span class="trend-sub" id="trendSub">Live</span></div>
     <div class="trend-row" id="trendRow" role="list"></div>
     <div id="intelPill"></div>
   </section>
@@ -400,9 +400,9 @@ function paintRosterStatus() {
   const vals = activeTeams().map((t) => rosterState[t]);
   const p = $("#rosterPulse"), l = $("#rosterLabel");
   if (vals.includes("loading")) { p.className = "pulse"; l.textContent = "Loading live rosters…"; }
-  else if (vals.length && vals.every((v) => v === "live")) { p.className = "pulse on"; l.textContent = `Live ESPN rosters and 2026–27 contracts. “est.” marks a salary estimated from experience and production (no contract on file). Cap thresholds are projections.`; }
+  else if (vals.length && vals.every((v) => v === "live")) { p.className = "pulse on"; l.textContent = "Live"; }
   else if (vals.includes("failed") || !client) { p.className = "pulse err"; l.textContent = `Live rosters unavailable: using the ${D.season} snapshot with estimated 2026–27 salaries.`; }
-  else { p.className = "pulse on"; l.textContent = "Live ESPN rosters and 2026–27 contracts."; }
+  else { p.className = "pulse on"; l.textContent = "Live"; }
   shell.setStatus(p.className.replace("pulse", "").trim(), p.className.includes("err") ? "Snapshot data" : "Live Sync");
 }
 
@@ -625,8 +625,7 @@ function renderSummary(v) {
         <span class="grade" style="color:${g.startsWith("A") ? "var(--good)" : g.startsWith("B") ? "var(--label)" : g === "—" ? "var(--label-3)" : "var(--bad)"}" aria-label="Grade ${g}">${g}</span></div>
       <div class="flow"><div class="lbl">Receives</div>${list(r.receives)}</div>
       <div class="flow" style="font-size:.8125rem;color:var(--label-2)">${esc(r.rule || "")}</div>
-    </article>`; }).join("")}</div>
-  <p class="fine">Grades weigh talent, age and contract. They're an opinion, not part of the legality check.</p>`;
+    </article>`; }).join("")}</div>`;
 }
 const list = (arr) => arr.length
   ? `<ul>${arr.map((a) => `<li>${assetFace(a, "1.6rem")}<span class="n">${esc(a.name)}</span><span class="s">${a.kind === "pick" ? "Pick" : money(a.salary)}</span></li>`).join("")}</ul>`
@@ -731,7 +730,6 @@ function assetPicker(abbr) {
           const firsts = [chip(`${abbr}:${y}-1`, "Own 1st", h.own ? "" : `owed → ${h.owedTo || "?"}`, !h.own), ...h.acquired.map((o) => chip(`${abbr}:${y}-1@${o}`, `1st via ${o}`, ""))];
           html += `<div class="pick-year"><b>${y}</b><div class="chips">${firsts.join("")}${chip(`${abbr}:${y}-2`, "Own 2nd", "")}</div></div>`;
         }
-        html += `<p class="roster-note">First-round obligations come from draft_picks_2027_2029.json. Second-round obligations aren't tracked, so every team shows its own 2nd.</p>`;
       }
       body.innerHTML = html;
       body.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
@@ -871,7 +869,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#ver
 
 /* ---------- 🔥 Trending Trade Block: most rumored players in the last 48 hours (server re-ranks every sync) ---------- */
 let TREND = [], trendAsOf = null;
-const paintTrendSub = () => { $("#trendSub").textContent = trendAsOf ? `Updated ${ago(trendAsOf)} from live NBA rumors` : "Live NBA rumors"; };
+const paintTrendSub = () => { $("#trendSub").textContent = trendAsOf ? `Updated ${ago(trendAsOf)}` : "Live"; };
 async function loadTrending() {
   try {
     const r = await fetch("/api/trending-trades"); if (!r.ok) throw new Error(r.status);
@@ -879,7 +877,7 @@ async function loadTrending() {
     TREND = (data.players || []).filter((p) => TEAMS[p.team.code]);
     trendAsOf = data.asOf; paintTrendSub();
     $("#trend").hidden = false;
-    if (!TREND.length) { $("#trendRow").innerHTML = `<p class="trend-empty">No fresh trade rumors in the last ${data.windowHours || 48} hours. The block refills as new reports land.</p>`; return; }
+    if (!TREND.length) { $("#trendRow").innerHTML = `<p class="trend-empty">No fresh rumors.</p>`; return; }
     const tags = (await fetch("/api/intel/narrative").then((x) => x.json()).catch(() => null))?.data?.tags || {};
     const TAG = { trade_block: "Block", trade_request: "Request", trade_target: "Target", traded: "Traded", injured: "Injured", returning: "Returning", out_for_season: "Out" };
     const tagOf = (p) => (tags[foldName(p.name)] || []).find((t) => t.tag !== "traded");
@@ -890,7 +888,7 @@ async function loadTrending() {
         <span class="tc-name">${esc(p.name.replace(/^(\S)\S*\s/, "$1. "))}</span>
         ${tagOf(p) ? `<span class="intel-tag ${esc(tagOf(p).tag)}" title="${esc(`${tagOf(p).source}: ${tagOf(p).title}`)}">${TAG[tagOf(p).tag] || ""}</span>` : ""}
         <span class="tc-sal num">${money(p.salary)}${p.salaryEstimate ? "*" : ""}${p.locked ? ' <span title="' + esc(p.locked) + '">🔒</span>' : ""}</span>
-        <span class="tc-heat ${p.heat >= 85 ? "hot" : p.heat >= 55 ? "warm" : ""}">${p.heat >= 85 ? "🔥" : "▲"} ${p.mentions48} in 48h</span>
+        <span class="tc-heat ${p.heat >= 85 ? "hot" : p.heat >= 55 ? "warm" : ""}">▲ ${p.mentions48} in 48h</span>
       </button>
       ${p.landing.length ? `<span class="tc-suitors" aria-label="Rumored landing spots">${p.landing.map((c) => `<button class="tc-suitor press" type="button" data-trend="${esc(p.id)}" data-suitor="${esc(c)}" aria-label="Load ${esc(p.name)} to ${esc(c)}" title="${esc(c)}">${teamLogo({ abbr: c, logo: logoUrl(c) }, { size: "1.1rem" })}</button>`).join("")}</span>` : ""}
     </div>`).join("");

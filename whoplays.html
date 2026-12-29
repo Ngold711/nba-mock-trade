@@ -60,9 +60,9 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == nu
 const ROUNDS = 10;
 /** Difficulty: who's in the pool, the shot clock, what's shown before the reveal, and the points multiplier. */
 const MODES = {
-  easy:   { label: "Easy",   secs: 12, mult: 1,   info: "full", note: "Starters and high-minute rotation players · 12-second clock · 1× points" },
-  medium: { label: "Medium", secs: 10, mult: 1.5, info: "pos",  note: "Bench rotation players and recent movers · 10-second clock · 1.5× points" },
-  hard:   { label: "Hard",   secs: 8,  mult: 2,   info: "none", note: "Journeyman mode: deep bench, two-way and recent pickups · 8-second clock · 2× points" },
+  easy:   { label: "Easy",   secs: 12, mult: 1,   info: "full", note: "12s · 1×" },
+  medium: { label: "Medium", secs: 10, mult: 1.5, info: "pos",  note: "10s · 1.5×" },
+  hard:   { label: "Hard",   secs: 8,  mult: 2,   info: "none", note: "8s · 2×" },
 };
 let diff = LS.get("whoplays:diff", "medium"); if (!MODES[diff]) diff = "medium";
 let SHOT = MODES[diff].secs * 1000, all = [];

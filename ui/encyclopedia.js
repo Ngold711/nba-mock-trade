@@ -60,8 +60,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
       render(body, q) {
         clearTimeout(timer);
         if (q.length < 2) {
-          body.innerHTML = `<p class="enc-hint">Search every active 2026–27 player and every legend since 1946.</p>
-            <div class="enc-featured">${FEATURED.map(([id, name]) => `<button class="press" type="button" data-enc="${id}">${esc(name)}</button>`).join("")}</div>`;
+          body.innerHTML = `<div class="enc-featured">${FEATURED.map(([id, name]) => `<button class="press" type="button" data-enc="${id}">${esc(name)}</button>`).join("")}</div>`;
           return;
         }
         if (!body.querySelector(".enc-results")) body.innerHTML = `<ul class="list enc-results"><li class="empty">Searching…</li></ul>`;
@@ -145,7 +144,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
       const shelf = (p.trophies.length || p.retired.length) ? `<div class="enc-shelf" aria-label="Trophies and honors">
           ${p.trophies.map((t) => `<div class="tro ${t.key}" title="${esc(t.label)}: ${t.years.join(", ")}"><span class="tro-i">${ICON[t.key] || "🏆"}</span><b>${t.count > 1 ? `${t.count}×` : ""} ${esc(t.label)}</b><small>${esc(yearsTxt(t.years))}</small></div>`).join("")}
           ${p.retired.map((r) => `<div class="tro jersey" title="${r.upcoming ? `Ceremony scheduled ${r.date}` : `Retired${r.retiredOn ? ` ${r.retiredOn}` : ""}`}"><span class="tro-i num">#${esc(r.num)}</span><b>${r.upcoming ? "Retiring" : "Retired"} · ${esc(r.team === "NBA" ? "League-wide" : r.team)}</b><small>${esc(r.upcoming ? r.date : r.retiredOn ? r.retiredOn.slice(0, 7) : "jersey")}</small></div>`).join("")}
-        </div><p class="enc-note">All-Star selections aren't in ESPN's free feeds; All-Star Game MVPs are shown.</p>` : "";
+        </div>` : "";
       const acts = `<div class="enc-acts"><button class="btn ghost press" type="button" data-ecompare>⚖️ Compare Player</button>${p.active && p.team ? `<a class="btn primary press" href="index.html#t=${encodeURIComponent(`${p.team.code},_`)}&a=${encodeURIComponent(`${p.team.code}:p${p.id}>_`)}">⇄ Load in Trade Machine</a>` : ""}</div>`;
       const tabs = `<div class="seg2 enc-tabs" role="tablist"><button type="button" role="tab" data-etab="stats" aria-selected="${S.tab === "stats"}">Career Stats</button><button type="button" role="tab" data-etab="log" aria-selected="${S.tab === "log"}" ${p.gameLog ? "" : "disabled"}>Game Log</button></div>`;
       body.innerHTML = hero + rolesBar(p.roles, "player") + shelf + acts + tabs + (S.tab === "log" && p.gameLog ? logTable(p) : statsTable(p));
@@ -168,22 +167,19 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
       return `<div class="seg enc-modes" role="group" aria-label="Stat mode" style="--n:4">${MODES.map(([k, l]) => `<button type="button" data-emode="${k}" aria-pressed="${m === k}">${l}</button>`).join("")}</div>
         <div class="enc-table-wrap" tabindex="0" aria-label="Season-by-season stats"><table class="enc-table">
           <thead><tr><th class="c1">Season</th><th class="c2">Team</th>${cols.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
-          <tbody>${body}</tbody><tfoot>${footer}</tfoot></table></div>
-        <p class="enc-note">Regular season, from ESPN. ${m === "adv" ? "TS% = PTS ÷ (2 × (FGA + 0.44 × FTA)); eFG% = (FGM + 0.5 × 3PM) ÷ FGA; GmSc = Hollinger Game Score per game." : m === "p36" ? "Per-game numbers scaled to 36 minutes." : ""}</p>`;
+          <tbody>${body}</tbody><tfoot>${footer}</tfoot></table></div>`;
     }
     function logTable(p) {
       const g = p.gameLog;
       return `<div class="enc-table-wrap" tabindex="0" aria-label="Recent games"><table class="enc-table log">
           <thead><tr><th class="c1">Date</th><th class="c2">OPP</th><th>Result</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>FG</th><th>3PT</th><th>FT</th></tr></thead>
           <tbody>${g.games.map((x) => `<tr><th scope="row" class="c1">${esc(shortDate(x.date))}</th><td class="c2"><span class="tm">${x.home ? "vs" : "@"} ${x.oppLogo ? `<img src="${esc(x.oppLogo)}" alt="" width="16" height="16" loading="lazy" referrerpolicy="no-referrer">` : ""}${esc(x.opp)}</span></td>
-            <td class="res ${x.result === "W" ? "w" : x.result === "L" ? "l" : ""}">${esc(x.result)} ${esc(x.score)}</td><td>${f(x.min)}</td><td><b>${f(x.pts)}</b></td><td>${f(x.reb)}</td><td>${f(x.ast)}</td><td>${f(x.stl)}</td><td>${f(x.blk)}</td><td>${f(x.tov)}</td><td>${esc(x.fg)}</td><td>${esc(x.tp)}</td><td>${esc(x.ft)}</td></tr>`).join("")}</tbody></table></div>
-        <p class="enc-note">Last ${g.games.length} games of the ${esc(g.season)} regular season, from ESPN (refreshes while open). ESPN's game log doesn't include +/-.</p>`;
+            <td class="res ${x.result === "W" ? "w" : x.result === "L" ? "l" : ""}">${esc(x.result)} ${esc(x.score)}</td><td>${f(x.min)}</td><td><b>${f(x.pts)}</b></td><td>${f(x.reb)}</td><td>${f(x.ast)}</td><td>${f(x.stl)}</td><td>${f(x.blk)}</td><td>${f(x.tov)}</td><td>${esc(x.fg)}</td><td>${esc(x.tp)}</td><td>${esc(x.ft)}</td></tr>`).join("")}</tbody></table></div>`;
     }
   }
 
   /* ---------- coaches, executives, owners (and the non-player eras of multi-role people) ---------- */
-  const careerCard = (c) => `<div class="enc-facts">${[["Games", c.gp], ["PPG", c.pts], ["RPG", c.reb], ["APG", c.ast], ["Career points", c.totals?.pts?.toLocaleString("en-US")]].filter(([, v]) => v != null).map(([k, v]) => `<div class="enc-fact"><small>${k}</small><b>${typeof v === "number" ? (k === "Games" ? v.toLocaleString("en-US") : v.toFixed(1)) : v}</b></div>`).join("")}</div>
-    <p class="enc-note">Career totals from Hooptrax NBA Wikipedia; ESPN has no season-by-season line for this player.</p>`;
+  const careerCard = (c) => `<div class="enc-facts">${[["Games", c.gp], ["PPG", c.pts], ["RPG", c.reb], ["APG", c.ast], ["Career points", c.totals?.pts?.toLocaleString("en-US")]].filter(([, v]) => v != null).map(([k, v]) => `<div class="enc-fact"><small>${k}</small><b>${typeof v === "number" ? (k === "Games" ? v.toLocaleString("en-US") : v.toFixed(1)) : v}</b></div>`).join("")}</div>`;
   const yearsChips = (label, ys, icon) => (ys?.length ? `<div class="tro" title="${esc(label)}: ${ys.join(", ")}"><span class="tro-i">${icon}</span><b>${ys.length > 1 ? `${ys.length}× ` : ""}${esc(label)}</b><small>${esc(yearsTxt(ys))}</small></div>` : "");
   const teamRow = (t, right = "", sub = "") => `<li class="pp-row"><img src="${esc(t.logo)}" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer"><span class="pp-who"><b>${esc(t.name)}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="pp-r">${right}</span></li>`;
   const pct3 = (x) => (x == null ? "—" : x.toFixed(3).replace(/^0/, ""));
@@ -203,7 +199,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
         <div class="enc-shelf">${yearsChips("NBA Champion (coach)", c.titles, "🏆")}${yearsChips("Coach of the Year", c.coy, "📋")}</div>
         <h4 class="pp-h">Teams coached</h4><ul class="pp-list">${c.stints.map((s) => teamRow(s, esc(s.years), esc(s.note))).join("")}</ul>
         ${c.notes.length ? `<ul class="pp-notes">${c.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-        ${!r ? `<p class="enc-note">Career win–loss totals are shown for finished coaching careers; active coaches show this season's live record.</p>` : ""}`;
+        `;
     }
     if (role === "exec" && p.exec) {
       const x = p.exec;
@@ -253,8 +249,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
           ${(p.jobs || []).map((j) => `<div class="pp-job"><img src="${esc(j.logo)}" alt="" width="20" height="20" loading="lazy" referrerpolicy="no-referrer"><span><b>${esc(j.title)}</b> · ${esc(j.name)}${j.since ? ` <small>since ${j.since}</small>` : ""}</span></div>`).join("")}</div></div>
         ${(p.highlights || []).length ? `<div class="pp-hl"><h4 class="pp-h">Career highlights</h4><ul>${p.highlights.map((h) => `<li>${esc(h)}</li>`).join("")}</ul></div>` : ""}
         ${rolesBar(p.roles, S.role)}${personSection(p, S.role)}
-        ${p.meta?.source ? `<p class="enc-note">Source: ${esc(p.meta.source)}.</p>` : ""}
-        <p class="enc-note">Coaching, front-office and ownership details are editorial (nba_people.json); current head coaches and records come live from ESPN.</p>`;
+        ${p.meta?.source ? `<p class="enc-note">Source: ${esc(p.meta.source)}.</p>` : ""}`;
     }
   }
 
@@ -271,7 +266,7 @@ export function mountEncyclopedia({ sheet, openCompare = () => {}, toast = () =>
           ${(f.teams || []).length ? `<h4 class="pp-h">Teams</h4><ul class="pp-list">${f.teams.map((t) => `<li class="pp-row"><img src="https://a.espncdn.com/i/teamlogos/nba/500/${({ GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" })[t.code] || t.code.toLowerCase()}.png" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer"><span class="pp-who"><b>${esc(t.name)}</b></span></li>`).join("")}</ul>` : ""}
           ${f.titles ? `<h4 class="pp-h">Championships</h4><p class="pp-lede">${esc(f.titles)}</p>` : ""}
           <h4 class="pp-h">Bio</h4><p class="pp-lede">${esc(c.extract)}</p>
-          <p class="enc-note">From Wikipedia, not yet in the Hooptrax archive. Teams and years are read from the summary text. <a href="${esc(c.url)}" target="_blank" rel="noopener">Read on Wikipedia ›</a></p>`;
+          <p class="enc-note"><a href="${esc(c.url)}" target="_blank" rel="noopener">Wikipedia ›</a></p>`;
       },
     });
   }

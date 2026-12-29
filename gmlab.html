@@ -44,23 +44,23 @@
 <body>
 <header class="bar" id="bar"></header>
 <main class="hub-page gm hw">
-  <div class="hw-head"><h1 class="large-title hub-title">GM Lab</h1><p class="hub-lede">Build. Trade. Draft. Simulate.</p></div>
+  <div class="hw-head"><h1 class="large-title hub-title">GM Lab</h1></div>
   <section class="hw-card hw-green tm-card">
     <a class="hw-row press" href="index.html" aria-label="Open the NBA Trade Machine">
       <span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <span class="hw-tt"><b>NBA Trade Machine</b><small>Test trades, check cap, and build your next contender.</small></span><span class="hw-go" aria-hidden="true">›</span></a>
+      <span class="hw-tt"><b>Trade</b></span><span class="hw-go" aria-hidden="true">›</span></a>
     <div class="tm-preview" id="tmPreview"><span class="tm-tab">Mock Trade</span><div class="tm-body"><div class="sk" style="height:7rem;border-radius:.8rem"></div></div></div>
   </section>
   <a class="hw-card hw-wood lot-card2 press" href="draft.html" aria-label="Draft Lottery and Mock Draft">
     <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
-      <span class="hw-tt"><b>Draft Lottery &amp;<br>Mock Draft</b><small>Run the lottery, simulate drafts, and find your next star.</small></span></span>
+      <span class="hw-tt"><b>Draft</b></span></span>
     <span class="lot-balls" aria-hidden="true"><span class="pp pp-back"></span><span class="pp pp-main"><span class="pp-mark"></span><b>1</b></span><span class="pp pp-small"></span></span>
     <span class="ax-prev lot-prev" id="lotPrev"></span>
-    <span class="hw-foot"><span class="odds-badge" id="oddsBadge"><span class="sk" style="width:6.5rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Run Lottery ›</span></span>
+    <span class="hw-foot"><span class="odds-badge" id="oddsBadge"><span class="sk" style="width:6.5rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Lottery ›</span></span>
   </a>
   <a class="hw-card hw-navy as-card press" href="awards.html" aria-label="All-Star Ballots and NBA Award Predictions">
     <span class="hw-row"><span class="hw-ic orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" fill="currentColor"/></svg></span>
-      <span class="hw-tt"><b>All-Star Ballots &amp; Award Predictions</b><small>Build your All-Star ballot and call the MVP, ROY, DPOY, MIP, 6MOY, Clutch and COY races.</small></span></span>
+      <span class="hw-tt"><b>Awards</b></span></span>
     <span class="ax-prev as-prev" id="asPrev"></span>
     <span class="hw-foot"><span class="lead-tag" id="leadTag"><span class="sk" style="width:6rem;height:.9rem;border-radius:99px"></span></span><span class="hw-cta">Open ›</span></span>
     <span class="peek" id="peek" aria-hidden="true"></span>
@@ -104,8 +104,8 @@ function paintTrade(d) {
   const why = d.legal ? "Salaries match under the 2026–27 rules." : esc((d.reasons || [])[0] || "Fails the 2026–27 CBA check.");
   box.innerHTML = `<div class="tm-sides">${side(buyer)}<span class="tm-swap" aria-hidden="true">⇄</span>${side(seller)}</div>
     <div class="tm-foot">${pill}${d.teams.map((t) => `<span class="num">${esc(t.abbr)}: ${money(t.net)}</span>`).join("")}<a class="tm-run" href="${esc(d.link)}">Run Trade ›</a></div>
-    <p class="tm-why${d.legal ? "" : " bad"}">${why}</p>
-    <p class="tm-src">Deal as proposed by <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.source || "source")}</a>. Salaries and the verdict come from Hooptrax's CBA engine on 2026–27 numbers. Picks after 2029 are shown as the source lists them (our pick ledger covers 2027–29), so Run Trade opens the player side.</p>`;
+    ${d.legal ? "" : `<p class="tm-why bad">${why}</p>`}
+    <p class="tm-src">Via <a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.source || "source")}</a></p>`;
 }
 const bootTrade = bootData("featuredTrade", FEATURED_SNAPSHOT);
 paintTrade(bootTrade); remember("featuredTrade", bootData("featuredTrade"));
@@ -124,7 +124,7 @@ fetch("/api/standings").then((r) => r.json()).then(({ data }) => {
 // Award Predictions: the live MVP ladder (same model as awards.html, computed on the server)
 fetch("/api/award-leaders").then((r) => r.json()).then(({ data }) => {
   const top = data?.mvp || [], p = top[0]; if (!p) return clear("leadTag");
-  $("asPrev").innerHTML = `<small class="pf-cap">MVP Ladder · Top 5 · PPG</small>${lineupPreview(top.map((x) => ({ ...x, ovr: Number(x.pts).toFixed(1) })))}`;
+  $("asPrev").innerHTML = `<small class="pf-cap">MVP Ladder</small>${lineupPreview(top.map((x) => ({ ...x, ovr: Number(x.pts).toFixed(1) })))}`;
   $("leadTag").innerHTML = `<span class="tg"><small>MVP #1</small><b>${esc(p.name)}</b></span>`;
 }).catch(() => clear("leadTag"));
 </script>

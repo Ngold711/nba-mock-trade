@@ -26,7 +26,7 @@ export function mountMyTeam(el, { shell = null } = {}) {
   async function draw() {
     const code = account.user?.favoriteTeam || lsGet();
     if (!code) {
-      el.innerHTML = `<section class="myteam mt-empty"><div><small class="mt-kicker">My Team</small><b>Pick your team</b><span>Record, seed, roster, cap and schedule one tap away.</span></div>
+      el.innerHTML = `<section class="myteam mt-empty"><div><b>My Team</b></div>
         <select aria-label="Choose your team" data-mt-pick><option value="">Choose…</option>${Object.entries(TEAMS).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("")}</select></section>`;
       el.hidden = false;
       el.querySelector("[data-mt-pick]").addEventListener("change", (e) => { lsSet(e.target.value); draw(); });

@@ -135,7 +135,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
           ${marks.map(([l, v], i) => `<span class="meter-mark" style="left:${pct(v)}" title="${l} ${money(v)}"><span class="ml">${["C", "T", "A1", "A2"][i]}</span></span>`).join("")}
         </div>
         <div class="meter-legend">${marks.map(([l, v], i) => `<span><b>${["C", "T", "A1", "A2"][i]}</b> ${l} <span class="num">${money(v)}</span></span>`).join("")}</div>
-        <p class="meter-note">${cba.projected ? "Thresholds are 2026–27 projections. " : ""}Payroll sums ESPN contracts${rows.some((r) => r.est) ? "; “est.” salaries are estimated from experience and production" : ""}. ESPN rosters include two-way players.</p>
+        ${cba.projected ? `<p class="meter-note">Projected thresholds</p>` : ""}
       </div>
       <div class="sheet-sub roster-sub"><span>Active roster · ${rows.length}</span>${modeSeg()}</div>
       <ul class="list">${rows.map(({ a, salary, est, rating }) => { const st = S.stats?.get(a.id); const m = st ? inMode(st, statMode) : null; const f = (x) => (x == null ? "—" : statMode === "totals" ? Math.round(x) : Number(x).toFixed(1));
@@ -149,8 +149,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
     if (!S.inv) return skel(3);
     return `<div class="inv">${S.inv.map((y) => `<div class="inv-y"><b>${y.year}</b>
       <div class="inv-r">1st round</div><ul>${y.items.map((i) => `<li class="inv-${i.kind}">${esc(i.text)}${i.verified ? "" : ' <span class="pill risk">unconfirmed</span>'}</li>`).join("")}</ul>
-      <div class="inv-r">2nd round</div><ul><li class="inv-own">Own 2nd</li></ul></div>`).join("")}</div>
-      <p class="meter-note">First-round obligations, protections and swaps come from draft_picks_2027_2029.json. Second-round obligations aren’t tracked yet, so each team shows its own 2nd.</p>`;
+      <div class="inv-r">2nd round</div><ul><li class="inv-own">Own 2nd</li></ul></div>`).join("")}</div>`;
   }
   function scheduleTab(S) {
     if (S.schedErr) return `<div class="empty">Couldn’t load the schedule: ${esc(S.schedErr)}</div>`;
@@ -182,9 +181,7 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
     const leaders = `<div class="fl-grid">${[["points", "Points"], ["rebounds", "Rebounds"], ["assists", "Assists"], ["steals", "Steals"], ["blocks", "Blocks"], ["games", "Games"]].map(([k, l]) => `<div class="fl"><b>${l}</b><ol>${(L[k] || []).map((n) => `<li>${esc(n)}</li>`).join("")}</ol></div>`).join("")}</div>`;
     return `<div class="sheet-sub">Championship banners · ${f.titles.length}</div>${banners}${losses}
       <div class="sheet-sub">Retired numbers · ${f.retired.length}</div>${jerseys}${upcoming}
-      <p class="meter-note">League-wide: #6 retired for Bill Russell (2022). HOF = Naismith Hall of Fame.</p>
-      <div class="sheet-sub">Franchise all-time leaders (top 5)</div>${leaders}
-      <p class="meter-note">Titles and Finals MVPs are checked against ESPN. Retired numbers were audited against team announcements in Nov 2026; franchise leader rankings are editorial. Ask Hooptrax reads the same nba_history.json.</p>`;
+      <div class="sheet-sub">Franchise leaders</div>${leaders}`;
   }
   const skel = (n) => `<ul class="list">${Array.from({ length: n }, () => `<li><div class="sk-row"><div class="sk c"></div><div class="sk-l"><div class="sk t"></div><div class="sk t s"></div></div><div class="sk n"></div></div></li>`).join("")}</ul>`;
 
@@ -298,14 +295,12 @@ export function mountVault({ sheet, getClient, teamLook, ensureData, pickConfig,
       if (qq.length >= 3 && local.length < 4 && !(qq in S.remote)) { S.remote[qq] = []; getClient().then((c) => c.get("search", { q: qq })).then(({ data: d }) => { S.remote[qq] = d.map((x) => ({ ...x, teamAbbr: x.team || "NBA", position: "ESPN" })); if (sheet.isOpen) draw(body); }).catch(() => {}); }
       body.innerHTML = `<div class="cmp-head">${head(A, "A")}<span class="cmp-vs">VS</span>${head(B, "B")}</div>
         ${!B ? `<input class="search" id="cmpSearch" type="search" placeholder="Search any NBA player" autocomplete="off" value="${esc(S.q)}" style="font-size:16px" aria-label="Search a player to compare" />
-          <ul class="list cmp-results">${results.map((p) => `<li><button class="row" type="button" data-pick="${esc(p.id)}">${avatar(p, { size: "2.25rem", color: "#64748B" })}<span class="meta"><span class="nm">${esc(p.name)}${p.legend ? ' <span class="pill lgd">Legend</span>' : ""}</span><span class="sub">${esc(p.teamAbbr)}${p.position ? ` · ${esc(p.position)}` : ""}</span></span></button></li>`).join("")}</ul>
-          <p class="meter-note">Search active players and NBA legends. Legends compare on career averages.</p>` : ""}
+          <ul class="list cmp-results">${results.map((p) => `<li><button class="row" type="button" data-pick="${esc(p.id)}">${avatar(p, { size: "2.25rem", color: "#64748B" })}<span class="meta"><span class="nm">${esc(p.name)}${p.legend ? ' <span class="pill lgd">Legend</span>' : ""}</span><span class="sub">${esc(p.teamAbbr)}${p.position ? ` · ${esc(p.position)}` : ""}</span></span></button></li>`).join("")}</ul>` : ""}
         ${A ? `<div class="sheet-sub roster-sub"><span>${A.career || B?.career ? "2026–27 / career averages for legends" : "2026–27 season"} · ${MODES.find(([k]) => k === statMode)[1]}</span>${modeSeg()}</div><div class="cmp-tbl">${cmpRows(A, B, STAT_ROWS, { digits: statMode === "totals" ? 0 : 1 })}</div>
           <div class="sheet-sub">Advanced</div><div class="cmp-tbl">${cmpRows(A, B, ADV_ROWS, { digits: 1 })}</div>
           <div class="sheet-sub">NBA 2K27 ratings</div><div class="cmp-tbl">${cmpRows(A, B, RATING_ROWS, { digits: 0 })}</div>
           <div class="sheet-sub">Contract & profile</div><div class="cmp-tbl">${cmpRows(A, B, PROFILE_ROWS, { numeric: false })}</div>` : skel(4)}
-        ${B ? `<div class="hub-actions"><button class="btn primary press" type="button" data-share>Share Comparison Card</button><button class="btn ghost press" type="button" data-swap>Swap sides</button></div>` : ""}
-        <p class="meter-note">Green marks the better number in each row. 2K27 ratings are official; salaries marked est. are estimates.</p>`;
+        ${B ? `<div class="hub-actions"><button class="btn primary press" type="button" data-share>Share</button><button class="btn ghost press" type="button" data-swap>Swap sides</button></div>` : ""}`;
       const s = body.querySelector("#cmpSearch");
       if (s) {
         s.addEventListener("input", () => { S.q = s.value; const pos = s.selectionStart; draw(body); const n = body.querySelector("#cmpSearch"); n.focus(); n.setSelectionRange(pos, pos); });

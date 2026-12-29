@@ -81,7 +81,7 @@ function cupBracket(d) {
   const qfs = (c) => { const l = qf.filter((g) => cOf(g) === c).sort((a, b) => minSeed(a) - minSeed(b)); return [l[0] || null, l[1] || null]; };
   const sfOf = (c) => sf.find((g) => cOf(g) === c) || null;
   const col = (title, cards) => `<div class="po-col"><h4>${title}</h4><div class="po-stack">${cards.join("")}</div></div>`;
-  return `<p class="st-note">Single elimination. Quarterfinals at the higher seed; Semifinals and the Championship in Las Vegas. Tap a game for its box score.</p>
+  return `
     <div class="po-scroll"><div class="po-bracket cup">
       ${col("Quarterfinals", ["East", "West"].flatMap((c) => qfs(c).map((g, i) => koCard(g, seeds, `${c} · ${i ? "2 vs 3" : "1 vs 4"}`))))}
       ${col("Semifinals · Las Vegas", ["East", "West"].map((c) => koCard(sfOf(c), seeds, c)))}
@@ -188,8 +188,8 @@ function playoffBracket(d, mode) {
 /** Playoffs tab body: mode toggle, status note, bracket. Once real playoff games exist, always the official series. */
 function playoffsBody(d, mode) {
   const real = !!d.playoffs?.real;
-  const note = real ? `<p class="st-note"><span class="po-badge live"><i></i>Playoffs underway</span> Official series, best-of-7 scores and box scores, live.</p>`
-    : mode === "live" ? `<p class="st-note"><span class="po-badge">Projected as of Today</span> Play-In and First Round from the current ${esc(d.season)} standings. Later rounds stay TBD until series are decided.</p>`
-    : `<p class="st-note">Matchups appear here once seeding is official. Switch to <b>Live Playoff Bracket</b> for today's projection.</p>`;
+  const note = real ? `<p class="st-note"><span class="po-badge live"><i></i>Playoffs</span></p>`
+    : mode === "live" ? `<p class="st-note"><span class="po-badge">Projected as of Today</span></p>`
+    : `<p class="st-note">Seeding not set</p>`;
   return `<div class="po-top">${segHtml("po", PO_MODES, mode, "Bracket mode")}</div>${note}<div class="po-wrap">${playoffBracket(d, real ? "official" : mode)}</div>`;
 }

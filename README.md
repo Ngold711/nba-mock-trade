@@ -1350,3 +1350,10 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Wrong guess: shake, red border for 300 ms, input cleared. Lock-in: card pop, tier stamp slams in, tier-coloured spark burst.
 - Prompts slide up and out; the next slides in from below. Reveal shows only your answer, tier and +pts / +m, with NEXT PROMPT ↓ (auto-advances after 2.2 s).
 - The "other answers" lists are gone from the reveal and the summary. The end screen is a logbook: score /700, final depth, rank, 7 rows, emoji grid, Share.
+
+## Round 63: Site-wide simplification pass
+- Removed page subtitles, tile descriptions and kickers, onboarding copy, and methodology/source footnotes across Live, GM Lab, Arcade, NBA Wikipedia, History, Awards, Draft, Trade Machine, Standings/Playoffs and the games.
+- Kept: honesty labels (Projected, est., * unconfirmed), attribution links (Bleacher Report, Wikipedia), the one-line "Not affiliated" footer, error and empty states, and the on-demand "How to play" / info sheets.
+- Shorter labels: Trade, Draft, Awards, Lottery ›, Play ›, Leaders / All-Time / Champions / Jerseys / Drafts / History, All-Star / Awards / Projection, Starters, Players, Top Performers, Trade Block.
+- Removed decorative emoji from headers and badges and the Wikipedia trophy graphic.
+- One card language: 1rem corners, hairline borders, soft shadows, more padding and spacing. Hoop Dive keeps its sinking background and ruler but now uses the same rounded cards, sans-serif labels and pill badges.

@@ -6,7 +6,7 @@
 <script src="ui/team-logos.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Arcade · Hooptrax</title>
-<meta name="description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For? and the Tier List Maker." />
+<meta name="description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For and the Tier List." />
 <meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
@@ -23,7 +23,7 @@
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Arcade · Hooptrax" />
-<meta property="og:description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For? and the Tier List Maker." />
+<meta property="og:description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For and the Tier List." />
 <meta property="og:url" content="https://nba-mock-trade.onrender.com/arcade.html" />
 <meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
@@ -31,7 +31,7 @@
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Arcade · Hooptrax" />
-<meta name="twitter:description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For? and the Tier List Maker." />
+<meta name="twitter:description" content="Hooptrax Arcade: NBA mini-games: NBA Wordle (the daily mystery-player puzzle), Higher or Lower, Who He Play For and the Tier List." />
 <meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -44,23 +44,22 @@
 <body>
 <header class="bar" id="bar"></header>
 <main class="hub-page hw arcade-hw">
-  <div class="hw-head"><h1 class="large-title hub-title">Arcade</h1><p class="hub-lede">Daily games. Streaks. Bragging rights.</p></div>
+  <div class="hw-head"><h1 class="large-title hub-title">Arcade</h1></div>
   <section class="hw-card hw-green ax-hero" aria-labelledby="axHeroH">
-    <span class="ax-kicker">Featured · Daily</span>
-    <span class="hw-tt"><b id="axHeroH">NBA Wordle</b><small>Guess today's mystery player in 8 tries. Every guess lights up conference, division, position, height, age and jersey-number clues.</small></span>
+        <span class="hw-tt"><b id="axHeroH">NBA Wordle</b></span>
     <span class="ax-wordle" id="axWordle"></span>
-    <span class="hw-foot"><span class="ax-streak num" id="streak">🔥 Streak 0</span><a class="hw-cta press" href="mcconnell.html">Play Now ›</a></span>
+    <span class="hw-foot"><span class="ax-streak num" id="streak">Streak 0</span><a class="hw-cta press" href="mcconnell.html">Play ›</a></span>
     <span class="ax-trax" id="axTrax" aria-hidden="true"></span>
   </section>
   <div id="gauntlet"></div>
-  <h2 class="group-h">More Games</h2>
+  <h2 class="group-h">Games</h2>
   <div class="ax-grid">
-    <a class="ax-tile ax-cream ax-tall press" href="grids.html"><span class="ax-prev" id="pvGrids"></span><span class="ax-k">Daily · 3×3</span><b>HoopGrids</b><small>Fill a row × column grid in 9 guesses. Rarer picks, better score.</small></a>
-    <a class="ax-tile ax-green press" href="whoplays.html"><span class="ax-prev" id="pvWho"></span><span class="ax-k">10-sec clock</span><b>Who He Play For?</b><small>Name the team before the buzzer.</small></a>
-    <a class="ax-tile ax-cream press" href="tierlist.html"><span class="ax-prev" id="pvTier"></span><span class="ax-k">Create &amp; share</span><b>Tier List Maker</b><small>Rank players or teams S to F.</small></a>
-    <a class="ax-tile ax-orange press" href="hilo.html"><span class="ax-prev" id="pvHilo"></span><span class="ax-k">Streak</span><b>Higher or Lower</b><small>2K27 ratings and stat lines.</small></a>
-    <a class="ax-tile ax-stone press" href="rushmore.html"><span class="ax-prev" id="pvRush"></span><span class="ax-k">Create &amp; share</span><b>Mount Rushmore</b><small>Carve a franchise's or a position's four all-time greats into granite.</small></a>
-    <a class="ax-tile ax-dive ax-wide press" href="dive.html"><span class="ax-prev" id="pvRare"></span><span class="ax-k">Daily · 7 prompts · 25 sec</span><b>Hoop Dive</b><small>Name the player nobody else thinks of. The more obscure, the deeper you go.</small></a>
+    <a class="ax-tile ax-cream ax-tall press" href="grids.html"><span class="ax-prev" id="pvGrids"></span><b>HoopGrids</b></a>
+    <a class="ax-tile ax-green press" href="whoplays.html"><span class="ax-prev" id="pvWho"></span><b>Who He Play For</b></a>
+    <a class="ax-tile ax-cream press" href="tierlist.html"><span class="ax-prev" id="pvTier"></span><b>Tier List</b></a>
+    <a class="ax-tile ax-orange press" href="hilo.html"><span class="ax-prev" id="pvHilo"></span><b>Higher or Lower</b></a>
+    <a class="ax-tile ax-stone press" href="rushmore.html"><span class="ax-prev" id="pvRush"></span><b>Mount Rushmore</b></a>
+    <a class="ax-tile ax-dive ax-wide press" href="dive.html"><span class="ax-prev" id="pvRare"></span><b>Hoop Dive</b></a>
   </div>
 </main>
 <script id="boot-data" type="application/json">{}</script>
@@ -81,7 +80,7 @@ remember("gridPreview", bootData("gridPreview"));
 rarePreview($id("pvRare"));
 topPlayers().then((ps) => { whoPreview($id("pvWho"), ps); tierPreview($id("pvTier"), ps); hiloPreview($id("pvHilo"), ps); rushPreview($id("pvRush"), ps); });
 import("./ui/gauntlet.js").then((m) => m.renderGauntlet(document.getElementById("gauntlet"))).catch(() => {});
-try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `🔥 Streak ${s.streak || 0} · Best ${s.maxStreak || 0}`; } catch {}
+try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `Streak ${s.streak || 0}`; } catch {}
 </script>
 </body>
 </html>

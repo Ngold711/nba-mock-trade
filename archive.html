@@ -46,14 +46,10 @@
 <main class="hub-page archive is-hero">
   <div class="arch-top">
   <div class="alm-hero"><div class="alm-hero-t"><h1 class="large-title hub-title">NBA Wikipedia</h1>
-  <p class="arch-sub">Every player, coach, GM &amp; owner since 1946</p></div>
-  <svg class="alm-trophy" viewBox="0 0 80 120" aria-hidden="true"><defs><linearGradient id="almGold" x1="0" x2="1"><stop offset="0" stop-color="#8C6A1F"/><stop offset=".35" stop-color="#F6D77A"/><stop offset=".6" stop-color="#D4A93A"/><stop offset="1" stop-color="#7A5A17"/></linearGradient><radialGradient id="almBall" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".45" stop-color="#E5BB4E"/><stop offset="1" stop-color="#8C6A1F"/></radialGradient></defs>
-    <circle cx="40" cy="22" r="17" fill="url(#almBall)"/><path d="M23 22h34M40 5v34M28 9c6 8 6 18 0 26M52 9c-6 8-6 18 0 26" fill="none" stroke="#8C6A1F" stroke-width="1.3" opacity=".7"/>
-    <path d="M24 42h32l-6 30H30z" fill="url(#almGold)"/><path d="M28 46l4 22M34 46l2 22M40 46v22M46 46l-2 22M52 46l-4 22M27 52h26M28 58h24M29 64h22" stroke="#7A5A17" stroke-width="1" opacity=".55"/>
-    <path d="M34 72h12l2 22H32z" fill="url(#almGold)"/><path d="M24 94h32v8H24zM20 102h40v10H20z" fill="url(#almGold)"/><rect x="20" y="102" width="40" height="10" fill="#132238" opacity=".18"/></svg></div>
+  </div></div>
   <div class="ref-search">
     <label class="ref-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      <input id="refQ" type="search" enterkeyhint="search" placeholder="Search NBA Wikipedia: players, teams, coaches &amp; front office..." autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search NBA Wikipedia" />
+      <input id="refQ" type="search" enterkeyhint="search" placeholder="Search" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Search NBA Wikipedia" />
       <button class="ref-clear" id="refClear" type="button" aria-label="Clear search" hidden>✕</button></label>
     <div class="ref-filters" role="tablist" aria-label="Filter">
       <button type="button" role="tab" data-role="" aria-selected="true">All</button><button type="button" role="tab" data-role="player" aria-selected="false">Players</button><button type="button" data-teams aria-haspopup="dialog">Teams</button><button type="button" role="tab" data-role="coach" aria-selected="false">Coaches</button><button type="button" role="tab" data-role="front" aria-selected="false" title="General managers, presidents of basketball operations &amp; owners">Front Office</button><button type="button" role="tab" data-role="2k" aria-selected="false">2K27 Ratings</button>
@@ -61,7 +57,7 @@
   </div>
   <div class="arch-quick" id="archQuick"></div>
   <nav class="arch-links" aria-label="Browse NBA Wikipedia">
-    <button type="button" data-browse="season">2026–27 League Leaders</button><button type="button" data-browse="leaders">All-Time Leaders</button><button type="button" data-browse="awards">Champions &amp; Awards</button><button type="button" data-browse="retired">Retired Jerseys</button><button type="button" data-browse="draft">Draft History</button><button type="button" data-browse="story">NBA History</button>
+    <button type="button" data-browse="season">Leaders</button><button type="button" data-browse="leaders">All-Time</button><button type="button" data-browse="awards">Champions</button><button type="button" data-browse="retired">Jerseys</button><button type="button" data-browse="draft">Drafts</button><button type="button" data-browse="story">History</button>
   </nav>
   </div>
   <ul class="list enc-results ref-results" id="refResults" hidden></ul>
@@ -223,7 +219,7 @@ document.addEventListener("click", async (e) => {
       body.innerHTML = `<div class="enc-hero"><div class="enc-face">${pdFace({ name })}</div><div class="enc-id"><h3>${esc(name)}</h3>
         <div class="enc-sub"><span class="enc-team">${esc(lg || "NBA")}</span>${pos ? `<span>${esc(pos)}</span>` : ""}</div></div></div>
         <div class="enc-facts">${years ? `<div class="enc-fact"><small>Career</small><b>${esc(years)}</b></div>` : ""}${hof ? `<div class="enc-fact"><small>Hall of Fame</small><b>${hof === "player" ? "Inducted" : `As ${esc(hof)}`}</b></div>` : ""}</div>
-        <p class="enc-note">ESPN has no stats profile for this player. Career years, position and league come from the historical player index.</p>`;
+        `;
     } });
   }
 });
@@ -256,8 +252,7 @@ async function renderDir() {
     <ul class="dir-list">${rows.map(({ tm, x, title, right, rightSub, pref, badge }) => `<li><button class="dir-row press" type="button" ${x.person ? `data-person="${esc(x.person)}" data-role-pref="${pref || r}"` : "disabled"}>
       <img class="dir-logo" src="${esc(tm.logo || logo(tm.team))}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">
       <span class="dir-who"><b>${esc(x.name)}</b><small>${badge ? `<span class="role-badge${badge === "Owner" ? " own" : ""}">${badge}</span>` : ""}${esc(title)} · ${esc(tm.name)}</small></span>
-      ${right ? `<span class="dir-stat"><b>${esc(right)}</b><small>${esc(rightSub)}</small></span>` : ""}<span class="chev" aria-hidden="true">›</span></button></li>`).join("")}</ul>
-    <p class="enc-note">${r === "coach" ? "Head coaches and team records are live from ESPN." : `Checked against current reporting, ${esc(d.asOf ? new Date(d.asOf + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "this season")}. Tap anyone for their profile.`}</p>`;
+      ${right ? `<span class="dir-stat"><b>${esc(right)}</b><small>${esc(rightSub)}</small></span>` : ""}<span class="chev" aria-hidden="true">›</span></button></li>`).join("")}</ul>`;
 }
 
 /* ---------- taps ---------- */

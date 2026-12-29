@@ -401,7 +401,6 @@ body.stage-open { overflow: hidden; }
   <div class="clock" id="clock" hidden></div>
   <div class="board" id="board"></div>
   <div class="board pick-grid" id="grid" hidden></div>
-  <p class="fine">Lottery odds are exact (every drawing sequence enumerated) for the selected format. The 3-2-1 format is modeled as described in the app; the 2019 format is the NBA’s current system. Pick obligations come from draft_picks_2027_2029.json and are applied after every simulation and standings refresh; terms marked unconfirmed should be checked against an official source. College stats and headshots come live from ESPN. 2028 and 2029 orders are projections from today’s standings. Not affiliated with the NBA, NCAA or ESPN.</p>
 </main>
 <div class="tip" id="tip" role="tooltip"></div>
 <div class="dk-scrim" id="settingsScrim" hidden></div>
@@ -576,8 +575,7 @@ function renderMC(mc) {
   $("#mcSummary").textContent = `${mc.runs.toLocaleString()} simulations · ${F().label}`;
   $("#mc").innerHTML = `<table class="odds-t mc-t"><thead><tr><th>Seed</th><th>Team</th><th>#1 %</th><th>Top 4 %</th><th>Top 10 %</th><th>Most likely</th><th>Avg pick</th></tr></thead><tbody>
     ${mc.rows.map((r) => { const team = teamOf(r.team); return `<tr><td>${r.seed}</td><td><span class="tm">${teamLogo(team, { size: "1.4rem" })}<span class="nm"><span class="full">${esc(team.name)}</span><span class="ab">${esc(r.team)}</span></span></span></td>
-      <td class="p1"><span class="bar" style="width:${Math.round((r.p1 / max) * 40)}px"></span>${pct(r.p1)}</td><td>${pct(r.top4)}</td><td>${pct(r.top10)}</td><td><b>#${r.mostLikely}</b></td><td>${r.avgPick.toFixed(1)}</td></tr>`; }).join("")}</tbody></table>
-    <div class="odds-note">Random draws using the same rules as the exact table above, so each run of 1,000 lands slightly differently. Most likely = the pick the team landed on most often.</div>`;
+      <td class="p1"><span class="bar" style="width:${Math.round((r.p1 / max) * 40)}px"></span>${pct(r.p1)}</td><td>${pct(r.top4)}</td><td>${pct(r.top10)}</td><td><b>#${r.mostLikely}</b></td><td>${r.avgPick.toFixed(1)}</td></tr>`; }).join("")}</tbody></table>`;
 }
 let boardMode = store.get("draft:boardMode") === "grid" ? "grid" : "board";
 const GRID_LABEL = { own: "Own Pick", unprotected: "Traded (Unprotected)", protected: "Protected", swap: "Swap Pool" };
@@ -589,7 +587,7 @@ function renderGrid() {
     <div class="odds-scroll"><table class="grid-t"><thead><tr><th>Team</th>${years.map((y) => `<th>${y}</th>`).join("")}</tr></thead><tbody>
     ${codes.map((c) => { const team = teamOf(c); return `<tr><td><span class="tm" data-team-hub="${esc(c)}">${teamLogo(team, { size: "1.4rem" })}<span class="nm"><span class="full">${esc(team.name)}</span><span class="ab">${esc(c)}</span></span></span></td>
       ${years.map((y) => { const g = grid[c][y]; return `<td><span class="gp ${g.status}" title="${esc(g.note)}${g.verified ? "" : " (terms unconfirmed)"}">${g.status === "own" ? "Own" : g.status === "swap" ? "Swap" : g.status === "protected" ? `Prot → ${esc(g.to || "")}` : `→ ${esc(g.to || "")}`}${g.verified ? "" : "*"}</span>${g.holds.map((h) => `<span class="gh">+${esc(h)}</span>`).join("")}</td>`; }).join("")}</tr>`; }).join("")}
-    </tbody></table></div><p class="odds-note">From draft_picks_2027_2029.json. * terms unconfirmed. Hover or long-press a pill for the exact protection.</p>`;
+    </tbody></table></div><p class="odds-note">* Unconfirmed</p>`;
 }
 function paintBoardMode() {
   paintScope();
@@ -626,9 +624,7 @@ function renderOdds(table) {
       </tr>`;
     }).join("")}</tbody></table>`;
   const relegated = F().relegated;
-  $("#oddsNote").textContent = format === "321"
-    ? `37 balls: seeds ${relegated.join("–")} get 2 (draft relegated), 4–10 get 3, 11–14 get 2, 15–16 get 1. All 16 picks are drawn by lottery. The three relegated teams can't fall past #${table[0]?.floor}; everyone else can fall as far as #16. Tied records split their balls evenly. Barring a team from #1 removes its balls from the first drawing only, which raises everyone else's #1 odds.`
-    : "1,000 combinations: 14% for each of the three worst records down to 0.5%. Four drawings; everyone else keeps their seed order, so the worst team can fall no lower than #5.";
+  $("#oddsNote").textContent = "";
 }
 $("#odds").addEventListener("click", (e) => {
   const b = e.target.closest("[data-restrict]"); if (!b || !b.dataset.restrict) return;
@@ -703,7 +699,7 @@ function render() {
   $("#board").dataset.picks = JSON.stringify(picks.map(({ pick, explanation, tradeNote, verified, originalTeam, owner }) => ({ pick, explanation, tradeNote, verified, originalTeam, owner })));
   const empty = !board().length;
   $("#autoBtn").disabled = empty;
-  $("#source").textContent = (simmed ? "Simulated lottery. " : "Projected order (no lottery yet). ")
+  $("#source").textContent = (simmed ? "Simulated lottery. " : "Projected order. ")
     + (standings ? `Based on live 2026–27 standings${year !== "2027" ? " — a projection for " + year : ""}.` : "Standings unavailable; using a placeholder order.")
     + (empty ? ` No prospects on the ${year} board yet — add them to prospects.json.` : "");
 }
@@ -814,8 +810,7 @@ function openControl({ start = false } = {}) {
     render(body) {
       const picks = allPicksNow(), counts = {};
       for (const p of picks) counts[p.owner] = (counts[p.owner] || 0) + 1;
-      body.innerHTML = `<p class="ctl-sub">Draft for any team you like: one, several or all 30. The CPU picks for the rest.</p>
-        <div class="ctl-presets"><button class="press" type="button" data-ctl="all">All 30 Teams</button><button class="press" type="button" data-ctl="lottery">Lottery Teams Only (1–${F().teams})</button><button class="press" type="button" data-ctl="none">Clear Selection</button></div>
+      body.innerHTML = `<div class="ctl-presets"><button class="press" type="button" data-ctl="all">All 30 Teams</button><button class="press" type="button" data-ctl="lottery">Lottery Teams Only (1–${F().teams})</button><button class="press" type="button" data-ctl="none">Clear Selection</button></div>
         <div class="ctl-grid" role="group" aria-label="NBA teams">${codes.map((c) => `<button class="ctl-team press" type="button" data-team="${c}" aria-pressed="${sel.has(c)}">${teamLogo(teamOf(c), { size: "2rem" })}<b>${c}</b><small>${counts[c] || 0} Pick${counts[c] === 1 ? "" : "s"}</small></button>`).join("")}</div>
         <div class="ctl-foot"><button class="btn primary ctl-start press" type="button" data-ctl="start">${label()}</button></div>`;
       body.onclick = (e) => {
@@ -885,7 +880,7 @@ function paintScope() {
   const started = Object.keys(yearState().picks || {}).length > 0;
   el.classList.toggle("compact", started);
   // shown on both board views: the length applies to the whole mock
-  el.innerHTML = `<div class="scope-h"><b>Choose your mock</b><small>Switch any time</small></div>
+  el.innerHTML = `<div class="scope-h"><b>Mock</b></div>
     <div class="scope-seg" role="group" aria-label="Mock draft length">${LENS.map((v) => `<button type="button" data-len="${v}" aria-pressed="${v === dlen}"><b>${v === "lottery" ? "Lottery" : v === "r1" ? "Round 1" : "2 Rounds"}</b><small>${lenRange(v)}</small></button>`).join("")}</div>`;
 }
 function chooseLen(v) {
@@ -975,8 +970,7 @@ function pickSheet(pickNo) {
             <span class="meta"><span class="nm">${p.rank ? `${p.rank}. ` : ""}${esc(p.name)}${fit ? '<span class="need">TEAM NEED</span>' : ""}</span><span class="sub">${esc([p.position, p.school || ORIGIN[p.type]].filter(Boolean).join(" · "))}</span></span>
             ${num ? `<span class="pk-num">${num}</span>` : line ? `<span class="pk-stat">${line.short}</span>` : p.type !== "college" ? `<span class="pk-stat">${p.type === "international" ? "Intl" : "HS"}</span>` : ""}</button>
           <button class="info" type="button" data-scout-only="${esc(p.id)}" aria-label="Scouting report for ${esc(p.name)}">i</button></li>`; }).join("")}</ul>`
-        : `<div class="empty">No available prospects match. <button class="link" type="button" data-reset style="background:none;border:0;color:var(--accent);font-weight:650;cursor:pointer">Reset Filters</button></div>`}
-        <p class="stat-note">List stats are the Nov 14 snapshot in prospects.json; open a report (i) for live numbers.</p>`;
+        : `<div class="empty">No available prospects match. <button class="link" type="button" data-reset style="background:none;border:0;color:var(--accent);font-weight:650;cursor:pointer">Reset Filters</button></div>`}`;
       body.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { pk[b.dataset.f] = b.dataset.v; if (b.dataset.f === "stat") store.set("draft:statMode", pk.stat); sheet.refresh(); }));
       body.querySelector("[data-sort]")?.addEventListener("change", (e) => { pk.sort = e.target.value; sheet.refresh(); });
       body.querySelectorAll("[data-reset]").forEach((b) => b.addEventListener("click", () => { pk.pos = "all"; pk.origin = "all"; pk.sort = "rank"; const sr = document.querySelector(".sheet .search"); if (sr) sr.value = ""; sheet.refresh(); }));

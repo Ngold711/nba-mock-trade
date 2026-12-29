@@ -374,7 +374,6 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
     <div class="groups" id="injuries"></div>
   </div></div></section>
 
-  <p class="fine">Data from ESPN’s public feeds, refreshed every 20 seconds while games are live and every 15–60 minutes for standings, injuries and rosters. Player photos are served by ESPN’s image CDN; players without one show their initials. Not affiliated with the NBA or ESPN.</p>
 </main>
 
 <script type="module">
@@ -578,7 +577,7 @@ function paintTopPerf(sb, shownDay) {
   const logoOf = (t) => t.logo || `https://a.espncdn.com/i/teamlogos/nba/500/${String(t.abbr).toLowerCase()}.png`;
   const match = (r) => `<span class="tp-match${r.live ? " live" : ""}"><img src="${esc(logoOf(r.team))}" alt="" loading="lazy" referrerpolicy="no-referrer">${esc(r.team.abbr)}<i>${r.home ? "vs" : "@"}</i><img src="${esc(logoOf(r.opp))}" alt="" loading="lazy" referrerpolicy="no-referrer">${esc(r.opp.abbr)}</span>`;
   const line = (r) => [r.reb != null ? `${r.reb} REB` : "", r.ast != null ? `${r.ast} AST` : "", r.live ? esc(r.clock || "Live") : "Final"].filter(Boolean).join(" • ");
-  el.innerHTML = `<div class="tp-head"><h3 id="topPerfH">Today's Top Performers</h3><span class="tp-sub">${rows.length ? label : ""}</span></div>
+  el.innerHTML = `<div class="tp-head"><h3 id="topPerfH">Top Performers</h3><span class="tp-sub">${rows.length ? label : ""}</span></div>
     <ol class="tp-list">${rows.length ? rows.slice(0, 5).map((r, i) => `<li><button type="button" class="tp-row press" data-player="${esc(r.a.id)}"><span class="tp-rank num">${i + 1}</span>${avatar({ name: r.a.name, headshotSmall: r.a.headshotSmall || r.a.headshot }, { size: "2.5rem", color: r.team.color ? `#${r.team.color}` : "#1B4332" })}
         <span class="tp-who"><b>${esc(r.a.name)}</b><span class="tp-sub2">${match(r)}<span class="tp-line">${line(r)}</span></span></span><span class="tp-pts num">${r.pts}<small>PTS</small></span></button></li>`).join("")
       : tpFallback && !tpFallback.rows ? Array.from({ length: 3 }, () => `<li class="sk-row" style="display:flex;gap:.6rem;padding:.6rem 0"><div class="sk c"></div><div class="sk-l"><div class="sk t"></div></div><div class="sk n"></div></li>`).join("")
@@ -733,7 +732,7 @@ function playsView(d) {
   return `<ul class="list plays">${d.plays.map((p) => `
     <li class="row${p.scoring ? " scoring" : ""}"><span class="pb-logo">${logos[p.teamId] ? teamLogo(logos[p.teamId], { size: "1.3rem" }) : ""}</span><span class="clk">${per(p)} ${esc(p.clock)}</span>
     <span class="txt">${esc(p.text)}</span><span class="scr">${p.awayScore ?? ""}–${p.homeScore ?? ""}</span></li>`).join("")}</ul>
-    <p class="fine" style="margin-top:.5rem">Latest ${d.plays.length} of ${d.playCount} plays · refreshes every 15 seconds while live.</p>`;
+    `;
 }
 
 /* LiveWire item → box score or detail sheet */

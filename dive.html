@@ -42,66 +42,66 @@
 /* Hoop Dive: retro dive-telemetry HUD. The whole page background sinks from a sunlit surface to a black void as your depth grows
    (10 m per point, 7,000 m max). Panels stay dark and high-contrast at every depth so text is always readable. */
 .dive { --hd-panel: #0D1117; --hd-ink: #EDEFF2; --hd-dim: #8B95A5; --hd-edge: #EDEFF2; --hd-hard: #000; --hd-acc: #36E2FF; --hd-hot: #FF3B5C;
-  --hd-mono: "JetBrains Mono", ui-monospace, monospace; --hd-ease: cubic-bezier(0.22, 1, 0.36, 1); position: relative; z-index: 1; }
+  --hd-mono: "JetBrains Mono", ui-monospace, monospace; --hd-line: rgba(255,255,255,.12); --hd-shadow: 0 12px 32px rgba(0,0,0,.22); --hd-ease: cubic-bezier(0.22, 1, 0.36, 1); position: relative; z-index: 1; }
 .hd-sea { position: fixed; inset: 0; z-index: 0; background: var(--sea, #BFE6FF); transition: background-color 1.4s var(--hd-ease, ease); pointer-events: none; }
 .hd-sea canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hd-scan { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: .04; background: repeating-linear-gradient(0deg, #000 0 1px, transparent 1px 3px); }
 body.hd-on { background: transparent; } body.hd-on .hub-page.dive { background: transparent; }
 .dive .large-title { color: var(--hd-title, #0D1117); transition: color 1s; }
 .dive .g-note { color: var(--hd-title, inherit); opacity: .75; }
-.hd-hud { position: sticky; top: calc(env(safe-area-inset-top) + 3.6rem); z-index: 30; margin-top: .6rem; border: 2px solid var(--hd-edge); background: var(--hd-panel); color: var(--hd-ink); box-shadow: 4px 4px 0 var(--hd-hard); font-family: var(--hd-mono); }
+.hd-hud { position: sticky; top: calc(env(safe-area-inset-top) + 3.6rem); z-index: 30; margin-top: .6rem; border: 1px solid var(--hd-line); border-radius: 1rem; overflow: hidden; background: var(--hd-panel); color: var(--hd-ink); box-shadow: var(--hd-shadow); }
 .hd-timer { height: 3px; background: rgba(255,255,255,.1); } .hd-timer i { display: block; height: 100%; background: var(--hd-acc); transform-origin: left; transform: scaleX(var(--f, 0)); }
 .hd-timer.low i { background: var(--hd-hot); box-shadow: 0 0 8px var(--hd-hot); }
 .hd-row { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .5rem .7rem; }
-.hd-row small { display: block; font-size: .58rem; letter-spacing: .14em; color: var(--hd-dim); }
-.hd-row b { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.hd-row small { display: block; font: 600 .62rem var(--font-sans); letter-spacing: .04em; color: var(--hd-dim); }
+.hd-row b { font-family: var(--hd-mono); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .hd-row .mid { text-align: center; } .hd-row .end { text-align: right; }
 .hd-secs.low { color: var(--hd-hot); animation: hdPulse 1s ease-in-out infinite; }
 @keyframes hdPulse { 50% { opacity: .45; } }
 .hd-body { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem; gap: .8rem; margin-top: 1rem; align-items: start; }
 /* depth ruler: a long tape that pans so the current depth sits at the needle */
-.hd-ruler { position: sticky; top: 9.5rem; height: 24rem; overflow: hidden; border: 2px solid var(--hd-edge); background: var(--hd-panel); box-shadow: 4px 4px 0 var(--hd-hard); font-family: var(--hd-mono); color: var(--hd-dim); }
+.hd-ruler { position: sticky; top: 9.5rem; height: 24rem; overflow: hidden; border: 1px solid var(--hd-line); border-radius: 1rem; background: var(--hd-panel); box-shadow: var(--hd-shadow); font-family: var(--hd-mono); color: var(--hd-dim); }
 .hd-tape { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(calc(var(--y, 0) * -1px)); transition: transform 1.6s var(--hd-ease); }
 .hd-tick { position: absolute; right: 0; height: 1px; width: .45rem; background: rgba(255,255,255,.22); }
 .hd-tick.k { width: .9rem; background: rgba(255,255,255,.5); }
 .hd-tick span { position: absolute; right: 1.15rem; top: -.4rem; font-size: .55rem; white-space: nowrap; }
-.hd-ms { position: absolute; left: .3rem; right: .3rem; transform: translateY(-50%); font-size: .5rem; line-height: 1.2; letter-spacing: .04em; color: var(--hd-acc); text-transform: uppercase; padding-top: .3rem; border-top: 1px dashed var(--hd-acc); }
+.hd-ms { position: absolute; left: .3rem; right: .3rem; transform: translateY(-50%); font-size: .5rem; line-height: 1.2; letter-spacing: .02em; color: var(--hd-acc); padding-top: .3rem; border-top: 1px dashed var(--hd-acc); }
 .hd-ms.hit { color: #FFD24A; border-color: #FFD24A; }
 .hd-needle { position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px solid var(--hd-hot); z-index: 2; }
 .hd-needle::before { content: ""; position: absolute; left: 0; top: -6px; border: 5px solid transparent; border-left: 7px solid var(--hd-hot); }
 .hd-ruler::before, .hd-ruler::after { content: ""; position: absolute; left: 0; right: 0; height: 3rem; z-index: 1; pointer-events: none; }
 .hd-ruler::before { top: 0; background: linear-gradient(var(--hd-panel), transparent); } .hd-ruler::after { bottom: 0; background: linear-gradient(transparent, var(--hd-panel)); }
 /* stage cards */
-.hd-card { position: relative; padding: 1.1rem 1rem 1rem; border: 2px solid var(--hd-edge); background: var(--hd-panel); color: var(--hd-ink); box-shadow: 4px 4px 0 var(--hd-hard); }
+.hd-card { position: relative; padding: 1.3rem 1.15rem 1.15rem; border: 1px solid var(--hd-line); border-radius: 1rem; background: var(--hd-panel); color: var(--hd-ink); box-shadow: var(--hd-shadow); }
 .hd-card.in { animation: hdIn .45s var(--hd-ease) both; } .hd-card.out { animation: hdOut .24s ease-in both; }
 @keyframes hdIn { from { opacity: 0; transform: translateY(30px); } } @keyframes hdOut { to { opacity: 0; transform: translateY(-30px); } }
 .hd-card.pop { animation: hdPopC .32s var(--hd-ease); } @keyframes hdPopC { 50% { transform: scale(1.03); } }
-.hd-lab { font: 700 .68rem var(--hd-mono); letter-spacing: .14em; color: var(--hd-acc); }
+.hd-lab { font: 600 .74rem var(--font-sans); letter-spacing: .02em; color: var(--hd-acc); }
 .hd-q { margin: .55rem 0 0; font: 800 1.35rem/1.2 var(--font-sans); letter-spacing: -.015em; }
 .hd-pills { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
-.hd-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .55rem; border: 1px solid rgba(255,255,255,.35); font: 600 .68rem var(--hd-mono); letter-spacing: .04em; color: var(--hd-ink); }
+.hd-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 99px; background: rgba(255,255,255,.08); font: 600 .72rem var(--font-sans); color: var(--hd-ink); }
 .hd-pill img { width: 1.05rem; height: 1.05rem; object-fit: contain; }
 .hd-input { margin-top: .9rem; }
-.hd-input .ak-search input { border-radius: 0; border: 2px solid var(--hd-edge); background: #000; color: var(--hd-ink); font-family: var(--hd-mono); transition: border-color .3s; }
+.hd-input .ak-search input { border-radius: .85rem; border: 1px solid var(--hd-line); background: rgba(255,255,255,.06); color: var(--hd-ink); transition: border-color .3s; }
 .hd-input .ak-search input::placeholder { color: #5B6472; }
-.hd-input .ak-list { border-radius: 0; border: 2px solid var(--hd-edge); background: var(--hd-panel); box-shadow: 4px 4px 0 var(--hd-hard); }
-.hd-input .ak-opt { border-radius: 0; color: var(--hd-ink); } .hd-input .ak-opt.hi, .hd-input .ak-opt:hover { background: rgba(54,226,255,.14); } .hd-input .ak-opt small { color: var(--hd-dim); }
+.hd-input .ak-list { border-radius: .9rem; border: 1px solid var(--hd-line); background: var(--hd-panel); box-shadow: var(--hd-shadow); }
+.hd-input .ak-opt { border-radius: .6rem; color: var(--hd-ink); } .hd-input .ak-opt.hi, .hd-input .ak-opt:hover { background: rgba(54,226,255,.14); } .hd-input .ak-opt small { color: var(--hd-dim); }
 .hd-input.bad .ak-search input { border-color: var(--hd-hot); animation: hdShake .3s; }
 @keyframes hdShake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } 100% { transform: none; } }
 .hd-msg { min-height: 1.2em; margin: .5rem 0 0; font: 600 .74rem var(--hd-mono); color: var(--hd-hot); }
 /* arcade buttons */
-.hd-btn { display: block; width: 100%; min-height: 3.1rem; margin-top: 1rem; border: 2px solid var(--hd-edge); background: var(--hd-acc); color: #001018; font: 800 .95rem var(--hd-mono); letter-spacing: .1em; cursor: pointer; box-shadow: 4px 4px 0 var(--hd-hard); position: relative; overflow: hidden; }
-.hd-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--hd-hard); }
-.hd-btn.alt { background: var(--hd-panel); color: var(--hd-ink); }
+.hd-btn { display: block; width: 100%; min-height: 3.1rem; margin-top: 1.1rem; border: 0; border-radius: .9rem; background: var(--hd-acc); color: #001018; font: 700 1rem var(--font-sans); cursor: pointer; position: relative; overflow: hidden; }
+.hd-btn:active { transform: scale(.98); }
+.hd-btn.alt { background: rgba(255,255,255,.1); color: var(--hd-ink); }
 .hd-btn .auto { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #001018; transform-origin: left; animation: hdAuto 2.2s linear forwards; } @keyframes hdAuto { from { transform: scaleX(0); } }
 /* reveal: your answer, the stamped tier, the points */
 .hd-ans { display: flex; align-items: center; gap: .8rem; margin-top: 1rem; }
-.hd-ans .ak-face { border-radius: 0; box-shadow: 0 0 0 2px var(--tc); }
+.hd-ans .ak-face { box-shadow: 0 0 0 2px var(--tc); }
 .hd-ans b { display: block; font: 800 1.2rem/1.2 var(--font-sans); }
-.hd-stamp { display: inline-block; margin-top: 1rem; padding: .4rem .75rem; border: 2px solid var(--tc); color: var(--tc); font: 800 1rem var(--hd-mono); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-3deg); box-shadow: 3px 3px 0 var(--tc); }
-.hd-stamp.slam { animation: hdSlam .38s .12s var(--hd-ease) both; } @keyframes hdSlam { from { transform: scale(1.4) rotate(-3deg); opacity: 0; } to { transform: scale(1) rotate(-3deg); opacity: 1; } }
+.hd-stamp { display: inline-block; margin-top: 1rem; padding: .4rem .85rem; border-radius: 99px; background: var(--tc); color: #0D1117; font: 700 .95rem var(--font-sans); }
+.hd-stamp.slam { animation: hdSlam .38s .12s var(--hd-ease) both; } @keyframes hdSlam { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .hd-gain { margin-top: .9rem; font: 800 1.8rem/1 var(--hd-mono); color: var(--tc); font-variant-numeric: tabular-nums; } .hd-gain small { font-size: .9rem; color: var(--hd-ink); }
-.hd-misscard { margin-top: 1rem; font: 800 1.1rem var(--hd-mono); letter-spacing: .08em; color: var(--hd-dim); }
+.hd-misscard { margin-top: 1rem; font: 700 1.05rem var(--font-sans); color: var(--hd-dim); }
 .t-unicorn { --tc: #FFD24A; } .t-deep { --tc: #36E2FF; } .t-sleeper { --tc: #6E8BFF; } .t-starter { --tc: #3DDC84; } .t-cult { --tc: #FF9F43; } .t-star { --tc: #D0D5DD; } .t-none { --tc: #5B6472; }
 .hd-spark { position: absolute; width: 5px; height: 5px; background: var(--tc); pointer-events: none; animation: hdSpark .8s ease-out forwards; }
 @keyframes hdSpark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
@@ -114,11 +114,11 @@ body.hd-on { background: transparent; } body.hd-on .hub-page.dive { background: 
 .hd-log { font-family: var(--hd-mono); }
 .hd-log .tot { margin-top: .6rem; font: 800 3rem/1 var(--hd-mono); font-variant-numeric: tabular-nums; } .hd-log .tot small { font-size: 1rem; color: var(--hd-dim); }
 .hd-log .dep { margin-top: .35rem; color: var(--hd-dim); font-size: .8rem; letter-spacing: .06em; }
-.hd-rank { display: inline-block; margin-top: .8rem; padding: .35rem .7rem; background: #FFD24A; color: #1A1300; font: 800 .8rem var(--hd-mono); letter-spacing: .1em; text-transform: uppercase; box-shadow: 3px 3px 0 var(--hd-hard); border: 2px solid var(--hd-edge); }
+.hd-rank { display: inline-block; margin-top: .8rem; padding: .35rem .8rem; border-radius: 99px; background: #FFD24A; color: #1A1300; font: 700 .85rem var(--font-sans); }
 .hd-rows { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px dashed rgba(255,255,255,.3); }
 .hd-rows li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto 2.4rem; gap: .5rem; align-items: center; padding: .5rem 0; border-bottom: 1px dashed rgba(255,255,255,.18); font-size: .76rem; }
 .hd-rows li > span { min-width: 0; overflow-wrap: anywhere; } .hd-rows li > span small { display: block; color: var(--hd-dim); font-size: .62rem; line-height: 1.3; margin-top: .1rem; }
-.hd-rows .chip { padding: .1rem .35rem; border: 1px solid var(--tc); color: var(--tc); font-size: .58rem; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; } .hd-rows em { font-style: normal; text-align: right; color: var(--tc); font-weight: 800; }
+.hd-rows .chip { padding: .12rem .45rem; border-radius: 99px; background: var(--tc); color: #0D1117; font: 600 .62rem var(--font-sans); white-space: nowrap; } .hd-rows em { font-style: normal; text-align: right; color: var(--tc); font-weight: 800; }
 .hd-emoji { margin-top: 1rem; font-size: 1.45rem; letter-spacing: .14em; text-align: center; }
 .hd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 @media (max-width: 639px) { .hd-body.done { grid-template-columns: minmax(0, 1fr); } .hd-body.done .hd-ruler { position: relative; top: 0; height: 9rem; } }
@@ -127,19 +127,18 @@ body.hd-on { background: transparent; } body.hd-on .hub-page.dive { background: 
 </style>
 </head>
 <body>
-<div class="hd-sea" id="sea" aria-hidden="true"><canvas id="dust"></canvas></div><div class="hd-scan" aria-hidden="true"></div>
+<div class="hd-sea" id="sea" aria-hidden="true"><canvas id="dust"></canvas></div>
 <header class="bar" id="bar"></header>
 <main class="hub-page game dive">
   <h1 class="large-title">Hoop Dive</h1>
   <div class="gr-src" id="src"></div>
   <section class="hd-hud" aria-label="Dive status">
     <div class="hd-timer" id="timer"><i id="timerI"></i></div>
-    <div class="hd-row"><div><small>PROMPT</small><b id="pn">01 / 07</b></div><div class="mid"><small>DEPTH</small><b id="depth">0M</b></div><div class="end"><small id="tl">SCORE</small><b id="hudR">0</b></div></div>
+    <div class="hd-row"><div><small>Prompt</small><b id="pn">01 / 07</b></div><div class="mid"><small>Depth</small><b id="depth">0M</b></div><div class="end"><small id="tl">Score</small><b id="hudR">0</b></div></div>
   </section>
-  <div class="hd-body" id="body"><div id="stage"><div class="hd-card"><span class="hd-lab">ESTABLISHING SIGNAL…</span></div></div>
+  <div class="hd-body" id="body"><div id="stage"><div class="hd-card"><span class="hd-lab">Loading…</span></div></div>
     <div class="hd-ruler" aria-hidden="true"><div class="hd-tape" id="tape"></div><div class="hd-needle"></div></div></div>
   <div id="after"></div>
-  <p class="g-note">Every prompt is a query over season-by-season records for all 5,100+ NBA/BAA players (Basketball-Reference data; current rosters checked against ESPN). A prompt is only used when at least 12 players fit. Team prompts count seasons under the team's current name. Tap a row in your logbook to see the record that proves it.</p>
 </main>
 <script src="data.js"></script>
 <script type="module">
@@ -198,7 +197,7 @@ function setSea(m) {
 function buildTape() {
   const max = G.round * 100 * M(); let h = "";
   for (let m = 0; m <= max; m += 100) h += `<div class="hd-tick${m % 500 ? "" : " k"}" style="top:${m * PX}px"></div>`;
-  h += MS.map(([m, l]) => `<div class="hd-ms" data-m="${m}" style="top:${m * PX}px">${fmt(m)}M<br>${esc(l)}</div>`).join("");
+  h += MS.map(([m, l]) => `<div class="hd-ms" data-m="${m}" style="top:${m * PX}px">${fmt(m)} m<br>${esc(l)}</div>`).join("");
   $("#tape").innerHTML = h;
 }
 function setRuler(m) { $("#tape").style.setProperty("--y", String(m * PX)); $("#tape").querySelectorAll(".hd-ms").forEach((e) => e.classList.toggle("hit", m >= +e.dataset.m)); }
@@ -214,7 +213,7 @@ function odo(el, to, f = (v) => v) {
 function hud() {
   const sc = total(), m = sc * M();
   $("#pn").textContent = `${two(Math.min(S.i + 1, G.round))} / ${two(G.round)}`;
-  odo($("#depth"), m, (v) => `${fmt(v)}M`); odo($("#hudR"), sc, (v) => `${Math.round(v)}`);
+  odo($("#depth"), m, (v) => `${fmt(v)} m`); odo($("#hudR"), sc, (v) => `${Math.round(v)}`);
   setRuler(m); setSea(m);
 }
 function setTimer(frac, low = false) { $("#timerI").style.setProperty("--f", String(frac)); $("#timer").classList.toggle("low", low); }
@@ -230,7 +229,7 @@ async function load(opts = {}) {
   clearInterval(timer); clearTimeout(auto);
   const qs = new URLSearchParams(src === "daily" ? { mode: "daily", ...(opts.date ? { date: opts.date } : {}) } : { mode: "endless", seed: newSeed() });
   const j = await fetch(`/api/arcade/dive?${qs}`).then((r) => r.json()).catch(() => null);
-  if (!j?.data) { swap(`<div class="hd-card"><span class="hd-lab">SIGNAL LOST</span><h2>Couldn't load a dive.</h2><button class="hd-btn" type="button" id="retry">RETRY</button></div>`); return; }
+  if (!j?.data) { swap(`<div class="hd-card"><h2>Couldn't load a dive.</h2><button class="hd-btn" type="button" id="retry">Retry</button></div>`); return; }
   G = j.data; today = G.today; if (G.date) date = G.date;
   S = LS.get(key(), null) || { i: 0, res: [], live: null, done: false };
   seen.add("dive", G.seed); drawSrc(); buildTape(); draw();
@@ -248,30 +247,30 @@ function draw() {
   drawPrompt();
 }
 function drawIntro() {
-  swap(S.i === 0 ? `<div class="hd-card"><span class="hd-lab">DIVE BRIEFING</span><h2>Give the rarest valid answer.</h2>
-    <ol><li>${G.round} prompts · ${G.seconds} seconds each.</li><li>Wrong names don't cost you. Keep guessing until the clock runs out.</li><li>Your first correct answer locks in. The more obscure he is, the deeper you sink: ${M()} m per point, ${fmt(G.round * 100 * M())} m max.</li></ol>
-    <div class="hd-legend">${G.tiers.map((t) => `<div class="t-${t.id}"><i></i><span>${esc(t.label.toUpperCase())}</span><em>${t.pts} PTS / ${fmt(t.pts * M())}M</em></div>`).join("")}</div>
-    <button class="hd-btn" type="button" id="go">BEGIN DESCENT ↓</button></div>`
-    : `<div class="hd-card"><span class="hd-lab">PROMPT ${two(S.i + 1)} // ${two(G.round)}</span><h2>Standing by.</h2><button class="hd-btn" type="button" id="go">NEXT PROMPT ↓</button></div>`);
+  swap(S.i === 0 ? `<div class="hd-card"><span class="hd-lab">${G.round} prompts · ${G.seconds}s each</span><h2>Hoop Dive</h2>
+    <p style="margin:.5rem 0 0;color:var(--hd-dim)">Name the rarest player who fits.</p>
+    <div class="hd-legend">${G.tiers.map((t) => `<div class="t-${t.id}"><i></i><span>${esc(t.label)}</span><em>${t.pts} pts</em></div>`).join("")}</div>
+    <button class="hd-btn" type="button" id="go">Start</button></div>`
+    : `<div class="hd-card"><span class="hd-lab">Prompt ${S.i + 1} of ${G.round}</span><button class="hd-btn" type="button" id="go">Next ↓</button></div>`);
 }
 function startPrompt() { clearTimeout(auto); S.live = { until: Date.now() + G.seconds * 1000 }; save(); draw(); }
 function drawPrompt() {
   const p = G.prompts[S.i];
-  const pills = [...[p.team, p.team2].filter(Boolean).map((t) => `<span class="hd-pill"><img src="${logo(t)}" alt="" referrerpolicy="no-referrer">${esc(t)}</span>`), p.sub ? `<span class="hd-pill">${esc(p.sub)}</span>` : "", `<span class="hd-pill">${p.n} VALID</span>`].join("");
-  swap(`<div class="hd-card" id="qcard"><span class="hd-lab">PROMPT ${two(S.i + 1)} // ${two(G.round)}</span><p class="hd-q">${esc(p.label)}</p><div class="hd-pills">${pills}</div>
+  const pills = [...[p.team, p.team2].filter(Boolean).map((t) => `<span class="hd-pill"><img src="${logo(t)}" alt="" referrerpolicy="no-referrer">${esc(t)}</span>`), p.sub ? `<span class="hd-pill">${esc(p.sub)}</span>` : "", `<span class="hd-pill">${p.n} fit</span>`].join("");
+  swap(`<div class="hd-card" id="qcard"><span class="hd-lab">Prompt ${S.i + 1} of ${G.round}</span><p class="hd-q">${esc(p.label)}</p><div class="hd-pills">${pills}</div>
     <div class="hd-input" id="inp"><div id="search"></div></div><p class="hd-msg" id="msg" role="status"></p></div>`, () => {
-    ps = playerSearch($("#search"), { placeholder: "TYPE A PLAYER…", onPick: guess });
-    $("#search").addEventListener("ak-nomatch", () => wrong("NO MATCH · PICK A NAME FROM THE LIST"));
+    ps = playerSearch($("#search"), { placeholder: "Player name", onPick: guess });
+    $("#search").addEventListener("ak-nomatch", () => wrong("Pick a name from the list"));
     ps.focus();
   });
-  $("#tl").textContent = "TIME"; tick(); clearInterval(timer); timer = setInterval(tick, 50);
+  $("#tl").textContent = "Time"; tick(); clearInterval(timer); timer = setInterval(tick, 50);
 }
 function tick() {
   if (!S.live) return clearInterval(timer);
   const left = Math.max(0, S.live.until - Date.now()), low = left <= 5000;
   setTimer(left / (G.seconds * 1000), low);
-  const r = $("#hudR"); r.dataset.v = ""; r.textContent = `${(left / 1000).toFixed(1)}S`; r.classList.toggle("hd-secs", true); r.classList.toggle("low", low);
-  if (left <= 0) { clearInterval(timer); lock({ pts: 0, tier: "none", why: "TIME EXPIRED" }); }
+  const r = $("#hudR"); r.dataset.v = ""; r.textContent = `${(left / 1000).toFixed(1)}s`; r.classList.toggle("hd-secs", true); r.classList.toggle("low", low);
+  if (left <= 0) { clearInterval(timer); lock({ pts: 0, tier: "none", why: "Time's up" }); }
 }
 function wrong(text) {
   const box = $("#inp"); if (!box) return;
@@ -280,28 +279,28 @@ function wrong(text) {
 }
 async function guess(c) {
   if (!S.live || busy) return;
-  if (S.res.some((r) => r?.player?.id === c.id)) return wrong(`${c.name.toUpperCase()} · ALREADY LOGGED`);
+  if (S.res.some((r) => r?.player?.id === c.id)) return wrong(`Already used`);
   busy = true;
   const r = await post("/api/arcade/dive-guess", { seed: G.seed, idx: S.i, playerId: c.id }).catch((e) => ({ error: e.message }));
   busy = false; if (!S.live) return;
-  if (r.error) return wrong(r.error.toUpperCase());
-  if (!r.ok) return wrong(`${c.name.toUpperCase()} · DOESN'T FIT`);
+  if (r.error) return wrong(r.error);
+  if (!r.ok) return wrong(`Not ${c.name}`);
   $("#qcard")?.classList.add("pop");
   lock({ player: r.player, pts: r.pts, tier: r.tier, proof: r.proof }, true);
 }
 function lock(r, fresh = false) {
   clearInterval(timer); S.res[S.i] = r; S.live = null; save(); setTimer(0);
-  const h = $("#hudR"); h.classList.remove("hd-secs", "low"); h.dataset.v = String(total() - (r.pts || 0)); $("#tl").textContent = "SCORE";
+  const h = $("#hudR"); h.classList.remove("hd-secs", "low"); h.dataset.v = String(total() - (r.pts || 0)); $("#tl").textContent = "Score";
   setTimeout(() => { hud(); drawLock(r, fresh); }, fresh && !calm ? 260 : 0);
 }
 function drawLock(r, fresh = false) {
   const last = S.i >= G.round - 1, t = tierInfo(r.tier);
-  swap(`<div class="hd-card t-${t.id}" id="lockCard"><span class="hd-lab">${r.player ? "SIGNAL LOCK" : "NO SIGNAL"} · PROMPT ${two(S.i + 1)} // ${two(G.round)}</span>
+  swap(`<div class="hd-card t-${t.id}" id="lockCard"><span class="hd-lab">${r.player ? "Locked in" : "Missed"} · Prompt ${S.i + 1} of ${G.round}</span>
     ${r.player ? `<div class="hd-ans">${face(r.player, "3.2rem")}<div><b>${esc(r.player.name)}</b></div></div>
       <div class="hd-stamp${fresh ? " slam" : ""}">${t.emoji} ${esc(t.label)}</div>
-      <div class="hd-gain">+<span id="gp">${fresh ? 0 : r.pts}</span> PTS <small>/ +<span id="gm">${fresh ? 0 : fmt(r.pts * M())}</span>M</small></div>`
-      : `<div class="hd-misscard">${esc(r.why || "NO ANSWER")} · +0 PTS / +0M</div>`}
-    <button class="hd-btn" type="button" id="${last ? "end" : "nextP"}">${last ? "OPEN LOGBOOK ↓" : "NEXT PROMPT ↓"}${fresh && !last ? '<span class="auto"></span>' : ""}</button></div>`, () => {
+      <div class="hd-gain">+<span id="gp">${fresh ? 0 : r.pts}</span> pts <small>· +<span id="gm">${fresh ? 0 : fmt(r.pts * M())}</span> m</small></div>`
+      : `<div class="hd-misscard">${esc(r.why || "NO ANSWER")} · +0</div>`}
+    <button class="hd-btn" type="button" id="${last ? "end" : "nextP"}">${last ? "Results" : "Next ↓"}${fresh && !last ? '<span class="auto"></span>' : ""}</button></div>`, () => {
     if (!fresh) return;
     if (r.player) { odo($("#gp"), r.pts, (v) => Math.round(v)); odo($("#gm"), r.pts * M(), fmt); if (!calm) burst($("#lockCard"), t.id); }
     if (!last) { clearTimeout(auto); auto = setTimeout(() => { if (S.res[S.i] && !S.live && $("#nextP")) next(); }, 2200); }
@@ -324,11 +323,11 @@ function finish() {
   if (!S.saved) { S.saved = true; save(); post("/api/arcade/finish", { game: "dive", seed: G.seed, score: sc, result: { picks: S.res.map((r) => (r?.player ? { id: r.player.id, pts: r.pts, tier: r.tier } : null)) } }).catch(() => {}); }
   const rows = G.prompts.map((p, i) => { const r = S.res[i] || {}, t = tierInfo(r.tier);
     return `<li class="t-${t.id}" title="${esc(r.proof || "")}"><span>${two(i + 1)}</span><span>${esc(r.player?.name || r.why || "No answer")}<small>${esc(p.label)}</small></span><span class="chip">${esc(r.player ? t.label : "Miss")}</span><em>+${r.pts || 0}</em></li>`; }).join("");
-  swap(`<div class="hd-card hd-log"><span class="hd-lab">DIVE LOGBOOK · ${esc(label.toUpperCase())}</span>
-    <div class="tot"><span id="tot">0</span><small> / ${G.round * 100}</small></div><div class="dep">FINAL DEPTH ${fmt(m)}M</div><span class="hd-rank">${esc(rank)}</span>
+  swap(`<div class="hd-card hd-log"><span class="hd-lab">${esc(label)}</span>
+    <div class="tot"><span id="tot">0</span><small> / ${G.round * 100}</small></div><div class="dep">${fmt(m)} m</div><span class="hd-rank">${esc(rank)}</span>
     <ol class="hd-rows">${rows}</ol><div class="hd-emoji">${emoji}</div>
-    <div class="hd-actions"><button class="hd-btn" type="button" id="share">SHARE</button><button class="hd-btn alt" type="button" id="postIt">POST</button></div>
-    ${src === "endless" ? `<button class="hd-btn alt" type="button" id="again">NEW PRACTICE DIVE ↓</button>` : ""}</div>`, () => {
+    <div class="hd-actions"><button class="hd-btn" type="button" id="share">Share</button><button class="hd-btn alt" type="button" id="postIt">Post</button></div>
+    ${src === "endless" ? `<button class="hd-btn alt" type="button" id="again">New dive</button>` : ""}</div>`, () => {
     odo($("#tot"), sc, (v) => Math.round(v));
     $("#share").onclick = async () => {
       const txt = `Hoop Dive · ${label}\n${sc}/${G.round * 100} · ${fmt(m)}m · ${rank}\n${emoji}\nnba-mock-trade.onrender.com/dive.html`;
@@ -348,7 +347,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#end")) { S.done = true; save(); return draw(); }
   if (e.target.closest("#again") || e.target.closest("#retry")) return load({ date });
   const leaving = S?.live && !S.done;
-  const nav = (fn) => { if (leaving && !confirm("Leave this prompt? It will count as a miss.")) return; if (leaving) { S.res[S.i] = { pts: 0, tier: "none", why: "SKIPPED" }; S.live = null; save(); } fn(); };
+  const nav = (fn) => { if (leaving && !confirm("Leave this prompt? It will count as a miss.")) return; if (leaving) { S.res[S.i] = { pts: 0, tier: "none", why: "Skipped" }; S.live = null; save(); } fn(); };
   if (e.target.closest("#prev")) return nav(() => { src = "daily"; load({ date: shift(date, -1) }); });
   if (e.target.closest("#next")) return nav(() => { src = "daily"; load({ date: shift(date, 1) }); });
   if (e.target.closest("#dailyBtn")) return nav(() => { src = "daily"; load({ date }); });

@@ -93,6 +93,5 @@ export function timelineHtml(history, { kind = "all", logo = () => "" } = {}) {
     <div class="pills" data-hk="lhkind">${KINDS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${kind === k}">${l}</button>`).join("")}</div>
     ${eras || `<p class="empty">Nothing in this category.</p>`}
     ${kind === "all" || kind === "teams" ? most : ""}
-    <p class="poll-foot">Milestones are from the league's official history; title counts, streaks and the latest champion are computed from Hooptrax's champions list (${f.seasons} Finals, 1947–${f.latest?.year ?? ""}).</p>
   </section>`;
 }

@@ -72,14 +72,13 @@ export function renderAllStarExtra(el, { conf, ballot, model, byId, narrative, m
   const chip = (p, extra = "") => `<li><button class="as-chip press" type="button" data-player="${esc(p.id)}">${avatar(p, { size: "2rem", color: p.team?.color || "#64748B" })}<span><b>${esc(p.name)}</b><small>${esc(p.team?.abbr || p.teamAbbr || "")}${extra}</small></span></button></li>`;
   el.innerHTML = `
     <section class="card as-returns" aria-label="Voting returns">
-      <div class="grp"><span>Fan Voting Returns · ${esc(conf)}</span></div>
+      <div class="grp"><span>Fan Returns</span></div>
       ${reported.length
-        ? `<ol class="as-ret">${reported.map((r, i) => `<li><span class="rk">${i + 1}</span><b>${esc(r.name)}</b>${r.votes ? `<span class="num">${Number(r.votes).toLocaleString()}</span>` : ""}</li>`).join("")}</ol>
-           <p class="poll-foot">As reported in the news${narrative?.lastSynced ? ` · synced ${esc(new Date(narrative.lastSynced).toLocaleDateString([], { month: "short", day: "numeric" }))}` : ""}.</p>`
-        : `<p class="as-empty">The NBA hasn’t released fan-vote returns yet. The first returns usually arrive in late December; they’ll appear here once they’re reported. <a href="${RETURNS_URL}" target="_blank" rel="noopener noreferrer">Vote on NBA.com ›</a></p>`}
+        ? `<ol class="as-ret">${reported.map((r, i) => `<li><span class="rk">${i + 1}</span><b>${esc(r.name)}</b>${r.votes ? `<span class="num">${Number(r.votes).toLocaleString()}</span>` : ""}</li>`).join("")}</ol>`
+        : `<p class="as-empty">No returns yet. <a href="${RETURNS_URL}" target="_blank" rel="noopener noreferrer">Vote on NBA.com ›</a></p>`}
     </section>
     <section class="card as-snubs" aria-label="Honorable mentions and snubs">
-      <div class="grp"><span>Snub Watch</span><span class="muted small">${mine.size ? "Model All-Stars missing from your ballot" : "First cuts in the live model"}</span></div>
+      <div class="grp"><span>Snub Watch</span></div>
       ${mine.size
         ? (snubs.length ? `<ul class="as-chips">${snubs.map((p) => chip(p)).join("")}</ul>` : `<p class="as-empty">Your ${esc(conf)} 12 matches the model’s. No snubs.</p>`)
         : ""}
@@ -122,7 +121,7 @@ export function renderPredictions(el, { model, league, news, client, toast }) {
         const face = o.player ? avatar(o.player, { size: "1.9rem", color: o.player.team?.color }) : teamLogo(o.logo, { size: "1.9rem" });
         return `<li><button class="poll-opt${mine === o.id ? " mine" : ""}" type="button" data-vote="${esc(o.id)}" ${show ? "disabled" : ""} aria-label="Predict ${esc(o.name)}">
           <span class="poll-bar" style="width:${show ? pc : 0}%"></span>${face}<span class="poll-n">${esc(o.name)}<small>${esc(o.sub || "")}</small></span>${show ? `<span class="poll-pc num">${pc}%</span>` : ""}</button></li>`; }).join("")}</ul>
-      <p class="poll-foot">${show ? `${r.total} prediction${r.total === 1 ? "" : "s"} · thanks for voting` : "Tap your pick to see the community consensus"}</p></section>`;
+      <p class="poll-foot">${show ? `${r.total} vote${r.total === 1 ? "" : "s"}` : "Tap to vote"}</p></section>`;
   };
 
   const w = weeks[wk];
@@ -136,14 +135,11 @@ export function renderPredictions(el, { model, league, news, client, toast }) {
           <label class="sr-only" for="wkSel">Week</label>
           <select id="wkSel" class="wk-sel">${weeks.map((x, i) => `<option value="${i}" ${i === wk ? "selected" : ""}>Week ${x.week} · ${new Date(x.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</option>`).join("")}</select></div>
         <div class="pow-pair"><div><div class="pow-c">East</div>${personRow(w.east[0], w.east[1], players)}</div><div><div class="pow-c">West</div>${personRow(w.west[0], w.west[1], players)}</div></div>
-        ${w.source === "espn" ? `<p class="poll-foot">Detected from ESPN news.</p>` : ""}
       </section>
       <section class="card"><h4>Upcoming Honors & Straw Polls</h4>
-        <ul class="sched">${SCHEDULE.map(([when, what, note]) => `<li><span class="when">${esc(when)}</span><span class="what">${esc(what)}${note ? `<small>${esc(note)}</small>` : ""}</span></li>`).join("")}</ul>
-        <p class="poll-foot">Expected windows; the league sets exact dates.</p></section>
+        <ul class="sched">${SCHEDULE.map(([when, what, note]) => `<li><span class="when">${esc(when)}</span><span class="what">${esc(what)}${note ? `<small>${esc(note)}</small>` : ""}</span></li>`).join("")}</ul></section>
     </div>
-    ${items.length ? `<section class="card"><h4>Latest honors news</h4><ul class="news">${items.slice(0, 6).map((n) => `<li>${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.headline)}</a>` : esc(n.headline)}</li>`).join("")}</ul></section>` : ""}
-    <p class="fine">Ladders are the Hooptrax awards model on live ESPN stats; they aren’t betting odds. Community consensus is the share of Hooptrax predictions (one per award per browser).</p>`;
+    ${items.length ? `<section class="card"><h4>Latest honors news</h4><ul class="news">${items.slice(0, 6).map((n) => `<li>${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.headline)}</a>` : esc(n.headline)}</li>`).join("")}</ul></section>` : ""}`;
 
   el.querySelector("#wkSel")?.addEventListener("change", (e) => { store.set("weekly:wk", +e.target.value); rerender(); });
   el.querySelectorAll("[data-vote]").forEach((b) => b.addEventListener("click", async () => {

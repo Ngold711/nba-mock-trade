@@ -1862,3 +1862,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
   padding: 0.5rem 0.5rem 0.5rem 0.9rem; border-radius: 99px; background: var(--surface-2); color: var(--label); box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 0 0 1px var(--sep); font: 600 0.82rem var(--font-sans); }
 .load-fail button { border: 0; border-radius: 99px; padding: 0.4rem 0.8rem; background: var(--accent); color: var(--on-accent); font: 800 0.8rem var(--font-sans); cursor: pointer; }
 .load-fail .lf-x { background: transparent; color: var(--label-3); padding: 0.4rem; }
+
+/* ---------- Simplification pass: one card language site-wide (rounded-2xl, hairline, soft elevation, more air) ---------- */
+:root { --r-lg: 1rem; }
+.hw-card, .ax-tile, .card, .myteam { border-radius: 1rem; }
+.hw-card { padding: 1.2rem; gap: 0.8rem; }
+.ax-grid { gap: 0.9rem; }
+.ax-tile { padding: 1rem; box-shadow: 0 6px 18px rgba(19,34,56,.10); }
+.hw-head { margin-bottom: 0.9rem; }
+.hub-page > section + section, .hub-page > .card + .card { margin-top: 1rem; }
+.hub-lede, .arch-sub { display: none !important; }

@@ -285,25 +285,24 @@ body.has-votebar main { padding-bottom: 6rem; }
 <header class="bar" id="bar"></header>
 
 <main>
-  <div class="toolbar"><h2>All-Star Ballots &amp; NBA Award Predictions</h2></div>
-  <p class="lede" id="lede" hidden>Live model built on ESPN season stats and standings. Switch any section to your own ballot; it’s saved in this browser.</p>
+  <div class="toolbar"><h2>Awards</h2></div>
   <div id="banner"></div>
   <div class="pills views" id="views" role="group" aria-label="Awards view">
-    <button type="button" data-view="allstar" aria-pressed="true">All-Star Ballots</button><button type="button" data-view="awards" aria-pressed="false">NBA Award Predictions</button></div>
+    <button type="button" data-view="allstar" aria-pressed="true">All-Star</button><button type="button" data-view="awards" aria-pressed="false">Awards</button></div>
 
   <p class="model-updated" id="modelUpdated" aria-live="polite"></p>
   <div id="intelPill"></div>
   <section id="view-allstar" aria-label="All-Star Voting">
     <div class="as-bar">
       <span class="seg mode" role="group" aria-label="Ballot mode" id="asMode"><span class="thumb"></span>
-        <button type="button" data-mode="ballot" aria-pressed="true">My Ballot</button><button type="button" data-mode="model" aria-pressed="false">Live Model Projection</button></span>
+        <button type="button" data-mode="ballot" aria-pressed="true">My Ballot</button><button type="button" data-mode="model" aria-pressed="false">Projection</button></span>
       <span class="seg confs" role="group" aria-label="Conference" id="confTabs"><span class="thumb"></span>
         <button type="button" data-conf="East" aria-pressed="true">Eastern Conference</button><button type="button" data-conf="West" aria-pressed="false">Western Conference</button></span>
     </div>
     <div id="lineup"><div class="skel"></div></div>
     <div class="as-extra" id="asExtra"></div>
     <section class="card pool" id="poolCard" aria-label="Player pool">
-      <div class="pool-head"><h4>Vote for players</h4><span class="muted small" id="poolSource">Loading players…</span></div>
+      <div class="pool-head"><h4>Players</h4><span class="muted small" id="poolSource">Loading players…</span></div>
       <div class="pool-tools">
         <input class="search" id="poolSearch" type="search" placeholder="Search players or teams" autocomplete="off" aria-label="Search players" />
         <div class="pool-filters" id="poolFilters" role="group" aria-label="Position filter">
@@ -320,10 +319,8 @@ body.has-votebar main { padding-bottom: 6rem; }
     <nav class="mtabs" id="mtabs" aria-label="Awards"><button type="button" data-mtab="mvp" aria-pressed="true">MVP</button><button type="button" data-mtab="roy" aria-pressed="false">ROY</button><button type="button" data-mtab="dpoy" aria-pressed="false">DPOY</button><button type="button" data-mtab="mip" aria-pressed="false">MIP</button><button type="button" data-mtab="smoy" aria-pressed="false">6MOY</button><button type="button" data-mtab="clutch" aria-pressed="false">Clutch</button><button type="button" data-mtab="coy" aria-pressed="false">COY</button><button type="button" data-mtab="allNba" aria-pressed="false">All-NBA</button></nav>
     <div class="awards-grid" id="awards"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     <div id="predictions"></div>
-    <p class="fine"><a href="reference.html?browse=awards">Past winners: Champions &amp; Awards in NBA Wikipedia ›</a></p>
+    <p class="fine"><a href="reference.html?browse=awards">Past winners ›</a></p>
   </section>
-
-  <p class="fine">AwardScore = live 2026–27 per-game production (a Game Score blend of points, rebounds, assists, steals, blocks, turnovers and shooting) plus a true-shooting adjustment vs. league average, scaled by team win % with a bonus for a top-6 conference seed. Missed games are not docked. The 65-game rule only removes a player from the MVP, DPOY, Sixth Man, Most Improved and All-NBA ladders once 65 games are out of reach (an 18th missed game, or a confirmed long-term absence from the ESPN injury report); before that a “Pace” badge is shown for information only. All-Star and Rookie of the Year are exempt. Stats, standings and injuries refresh within minutes of each final and the models re-rank every 5 minutes. Games started come from ESPN box scores; rookies are inferred (no 2025–26 stats, age 24 or under). ESPN doesn’t publish All-Star selection counts, so career honors from ESPN are shown instead. A statistical model, not a prediction of votes. Not affiliated with the NBA or ESPN.</p>
 </main>
 <div class="vote-bar" id="voteBar" hidden><span class="vp" id="voteProgress"></span><button class="btn primary press" type="button" id="viewBallot">View &amp; Share Ballot</button></div>
 
@@ -442,7 +439,7 @@ function renderLineup() {
   $("#lineup").innerHTML = `
     ${editable ? "" : `<div class="model-note"><span>Live model projection for the ${conf}${model ? "" : " (from roster stats while the full model loads)"}.</span><button class="btn press" type="button" id="useModel">Use as My Ballot</button></div>`}
     <section class="court" aria-label="${conf} starting lineup">
-      <div class="court-head"><h4>Starting Lineup</h4><span class="num">${count(src.starters)}/5 · 2 backcourt + 3 frontcourt</span></div>
+      <div class="court-head"><h4>Starters</h4><span class="num">${count(src.starters)}/5</span></div>
       <div class="court-floor">
         <div class="court-row two">${s("starters", 0)}${s("starters", 1)}</div>
         <div class="court-row three">${s("starters", 2)}${s("starters", 3)}${s("starters", 4)}</div>
@@ -451,7 +448,7 @@ function renderLineup() {
     <section class="bench card">
       <div class="grp"><span>Reserves</span><span class="num">${count(src.reserves)}/7</span></div>
       <div class="slot-grid seven">${src.reserves.map((_, i) => s("reserves", i)).join("")}</div>
-      <div class="grp"><span>Honorable Mentions · First Cuts</span><span class="num">${count(src.hm)}/3</span></div>
+      <div class="grp"><span>Honorable Mentions</span><span class="num">${count(src.hm)}/3</span></div>
       <div class="slot-grid three">${src.hm.map((_, i) => s("hm", i)).join("")}</div>
     </section>`;
   $("#useModel")?.addEventListener("click", () => {
@@ -709,7 +706,7 @@ function renderAwards() {
   const myList = (picks.allNba || []).map((id) => byId[id]).filter(Boolean);
   const list = mode === "model" ? modelList : myList;
   const anRow = (p, i) => `<li><span class="rk">${i + 1}</span>${who(p)}<div class="val"><b>${line(p)}</b>Score ${f1(p.score)}</div>${mode === "picks" ? `<div class="ctrl"><button class="mini" type="button" data-up="allNba:${i}" ${i === 0 ? "disabled" : ""}>↑</button><button class="mini" type="button" data-down="allNba:${i}" ${i === myList.length - 1 ? "disabled" : ""}>↓</button><button class="mini" type="button" data-remove="allNba:${i}">Remove</button></div>` : ""}</li>`;
-  html += `<section class="card allnba" data-award="allNba" data-tab="allNba"><div class="head"><div class="t"><h4>All-NBA Teams</h4><p class="note">Positionless top 15 by AwardScore · excludes players who can no longer reach 65 games</p></div>
+  html += `<section class="card allnba" data-award="allNba" data-tab="allNba"><div class="head"><div class="t"><h4>All-NBA Teams</h4></div>
     <span class="seg toggle" role="group" aria-label="All-NBA view"><span class="thumb" style="transform:translateX(${mode === "picks" ? 100 : 0}%)"></span>
       <button type="button" data-amode="allNba:model" aria-pressed="${mode === "model"}">Model</button><button type="button" data-amode="allNba:picks" aria-pressed="${mode === "picks"}">My picks</button></span></div>
     <div class="teams">${teamsOf(list).map(([t, ps], k) => `<div><div class="grp"><span>${t}</span><span>${ps.length}/5</span></div><ul class="plist">${ps.map((p, i) => anRow(p, k * 5 + i)).join("") || `<li class="empty-picks">${mode === "picks" ? "Empty" : "—"}</li>`}</ul></div>`).join("")}</div>
@@ -778,7 +775,7 @@ let dataAt = 0;
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m <= 0 ? "just now" : m === 1 ? "1 min ago" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
 function paintUpdated() {
   const el = $("#modelUpdated"); if (!el) return;
-  el.innerHTML = dataAt ? `<span class="dot" aria-hidden="true"></span>Live model · stats &amp; standings updated <time datetime="${new Date(dataAt).toISOString()}" title="${new Date(dataAt).toLocaleString()}">${ago(dataAt)}</time>` : "";
+  el.innerHTML = "";                                                // the shell's sync chip already shows freshness
 }
 setInterval(paintUpdated, 30e3);
 setInterval(() => { if (!document.hidden) load(); }, 5 * 60e3);
@@ -808,9 +805,6 @@ async function load() {
   modelCache = null;
   const missing = [["season stats", players], ["live rosters", league], ["standings", standings], ["last season's stats", prevPlayers], ["games started", starts]].filter(([, v]) => !v).map(([k]) => k);
   $("#banner").innerHTML = missing.length ? `<div class="banner">Some ESPN data didn’t load (${missing.join(", ")}). Everything that depends on it will fill in automatically.</div>` : "";
-  $("#lede").textContent = model
-    ? `Vote your All-Star ballot or compare it with the live model, built on ESPN season stats, ${model.teamGamesMax} team games in. Your picks are saved in this browser.`
-    : "Vote your All-Star ballot from live ESPN rosters. Your picks are saved in this browser.";
   shell.setStatus(players ? "on" : "err", players ? "Live Sync" : "Partial data");
   renderAllStar(); renderAwards(); applyTab(); renderExtra();
   loadHonors();

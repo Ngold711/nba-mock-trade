@@ -37,13 +37,12 @@ export async function mountIntelPill(el, { kinds, title = "Recent Intel", sheet,
 
 export function drawerHtml({ items, lastSynced, sources }) {
   const down = Object.values(sources || {}).filter((s) => !s.ok).map((s) => s.label);
-  return `<p class="intel-sub">Headlines our engine read since the last updates. Ranks, blurbs and tags are pulled from these articles only, then blended with live stats.</p>
-    ${items.length ? `<ul class="intel-list">${items.map((it) => `<li>
+  return `${items.length ? `<ul class="intel-list">${items.map((it) => `<li>
         <div class="intel-top"><span class="intel-kind k-${esc(it.kind)}">${esc(KIND[it.kind] || it.kind)}</span><span class="intel-when">${esc(it.source)} · ${esc(ago(it.publishedAt))}</span></div>
         ${it.url ? `<a class="intel-title" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>` : `<b class="intel-title">${esc(it.title)}</b>`}
         ${it.changes?.length ? `<div class="intel-chg">${it.changes.map((c) => `<span>${esc(c)}</span>`).join("")}</div>` : it.processed ? "" : `<div class="intel-chg"><span class="q">Queued for the next pass</span></div>`}
       </li>`).join("")}</ul>` : traxLoading("No matching headlines in the last 30 days yet.")}
-    <p class="intel-foot">Last sync ${esc(ago(lastSynced))}${down.length ? ` · unreachable this pass: ${esc(down.join(", "))}` : ""} · refreshes every 2 hours</p>`;
+    <p class="intel-foot">Synced ${esc(ago(lastSynced))}${down.length ? ` · unreachable this pass: ${esc(down.join(", "))}` : ""}</p>`;
 }
 
 export function openIntelDrawer(sheet, data) {

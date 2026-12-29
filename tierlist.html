@@ -50,7 +50,7 @@
     <option value="kicks">Active Signature Sneaker Lines</option>
     <option value="at_pg">All-Time Point Guards</option><option value="at_sg">All-Time Shooting Guards</option><option value="at_sf">All-Time Small Forwards</option>
     <option value="at_pf">All-Time Power Forwards</option><option value="at_c">All-Time Centers</option><option value="top75">All-Time Top 75 Legends</option><option value="teams">All 30 NBA Teams</option></select></label>
-  <p class="g-note" id="hint">Tap a player, then tap a tier. Or drag. Tap a ranked player to send them back.</p>
+  <p class="g-note" id="hint" hidden></p>
   <div class="tl-add">
     <input class="search" id="addQ" type="search" placeholder="+ Add any player (5,400+ in NBA Wikipedia)" autocomplete="off" aria-label="Add any player" />
     <ul class="tl-results" id="addRes" hidden></ul>
@@ -133,8 +133,7 @@ function load() {
   st.tray.push(...list.map((x) => x.id).filter((id) => !placed.has(id)));
   sel = null; render();
   const s = SRC[cat];
-  $("#srcNote").textContent = s === "starters" ? `One per team: each team's ${CATS[cat].replace("30 Starting ", "").replace(/s$/, "").toLowerCase()} from its latest box-score starting five (refreshed after every game), placed by the same positions used across Hooptrax.`
-    : s === "alltime" ? "Hooptrax's picks: legends and active greats at their primary position. Use + Add any player to bring in anyone else." : s || "";
+  $("#srcNote").textContent = "";
 }
 const persist = () => LS.set(key(), st);
 function move(id, to) {
@@ -235,7 +234,7 @@ if (itemId) {
     if (p.key && CATS[p.key]) { cat = p.key; $("#cat").value = cat; }
     items = {}; st = { S: [], A: [], B: [], C: [], D: [], F: [], tray: [] };
     for (const k of TIERS) for (const x of p.tiers[k] || []) { const id = x.id || x.n; items[id] = { id, n: x.n, t: x.t, img: /^team:/.test(id) ? logo(x.t) : /^\d+$/.test(id) ? `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png` : null, team: /^team:/.test(id) }; st[k].push(id); }
-    render(); $("#srcNote").textContent = `Viewing @${it.username || "a fan"}'s ${p.category} tier list. Change the category to start your own.`;
+    render(); $("#srcNote").textContent = `@${it.username || "a fan"}'s list`;
   } else load();
 } else load();
 </script>

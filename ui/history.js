@@ -73,9 +73,7 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
         <span class="hr-rank num">${rank(i)}</span>${avatar(face(r), { size: "2.25rem", color: "#64748B" })}
         <span class="hr-who"><b>${esc(r.name)}</b><span>${sub(r)}</span></span>
         <span class="hr-v num">${val(r)}</span></button></li>`).join("") || `<li class="empty">No records loaded.</li>`}</ol>
-      ${isCareer ? `<p class="poll-foot">Regular-season totals from ESPN, live for active players. Pre-1974 rebound totals are official NBA figures (ESPN's feed starts later). Steals and blocks have been tracked since 1973–74; threes since 1979–80.</p>`
-        : isGame ? `<p class="poll-foot">Regular-season single-game records from the official NBA box scores (compiled from Wikipedia's single-game leaders lists, as of ${esc(gameDate(history.singleGame?.asOf))}). Ties share a rank. Steals and blocks have been tracked since 1973–74; threes since 1979–80.</p>`
-        : `<p class="poll-foot">Since 1975–76 from ESPN season data (min. 70% of games). Marquee earlier records:</p>
+      ${isCareer || isGame ? "" : `<p class="poll-foot">Earlier records</p>
            <ul class="pre75">${history.pre75.map(([k, n, s, v]) => `<li><b>${esc(n)}</b> · ${esc(s)} · ${typeof v === "number" ? `${v} ${k}` : esc(v)}</li>`).join("")}</ul>`}
     </section>`;
   } else if (st.tab === "story") {
@@ -90,7 +88,6 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
       <div class="pills" data-hk="award"><button type="button" data-v="all" aria-pressed="${st.award === "all"}">All</button>${AWARDS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${st.award === k}">${l}</button>`).join("")}</div>
       <div class="hist-count">${rows.length} entries${rows.length > 400 ? " · showing the latest 400" : ""}</div>
       <div class="tl-years">${[...byYear.entries()].map(([y, list]) => `<div class="tl-year"><b class="num">${y}</b><ul>${list.map((r) => `<li><span class="aw ${r.award}">${SHORT[r.award]}</span><span class="tl-n">${r.award === "champ" || r.award === "coy" || !ids.get(r.name) ? esc(r.name) : `<button class="link" type="button" data-player="${esc(ids.get(r.name))}" data-name="${esc(r.name)}">${esc(r.name)}</button>`}</span><span class="tl-d">${esc(r.detail)}${r.verified === false ? ' <span title="Not confirmed by the ESPN award record">*</span>' : ""}</span></li>`).join("")}</ul></div>`).join("") || `<div class="empty">Nothing matches.</div>`}</div>
-      <p class="poll-foot">Player awards and Finals MVPs are checked against ESPN award records (* = ESPN has no record to confirm). Coach of the Year is editorial. 1948 champion Baltimore Bullets is a defunct franchise.</p>
     </section>`;
   } else if (st.tab === "retired") {
     const fr = Object.entries(history.franchises || {}).sort((a, b) => (TEAM_NAMES[a[0]] || a[0]).localeCompare(TEAM_NAMES[b[0]] || b[0]));
@@ -100,7 +97,6 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
       <ul class="rj-teams">${fr.map(([code, f]) => `<li class="rj-team"><div class="rj-head"><img src="https://a.espncdn.com/i/teamlogos/nba/500/${SLUG[code] || code.toLowerCase()}.png" alt="" width="26" height="26" loading="lazy" referrerpolicy="no-referrer"><b>${esc(TEAM_NAMES[code] || code)}</b><span class="rj-n">${(f.retired || []).length}</span><button class="link" type="button" data-team-hub="${esc(code)}">Team Hub ›</button></div>
         ${(f.retired || []).length ? `<ul class="rj-nums">${f.retired.map((r) => `<li><span class="rj-num num">${esc(r.num)}</span><span class="rj-who"><b>${esc(r.name)}</b><small>${esc(r.years || "")}${r.retiredOn ? ` · retired ${esc(r.retiredOn)}` : ""}${r.hof ? " · Hall of Fame" : ""}</small></span></li>`).join("")}</ul>` : `<p class="rj-none">No retired numbers yet.</p>`}
         ${(f.upcomingRetirements || []).length ? `<p class="rj-up">Coming: ${f.upcomingRetirements.map((u) => `#${esc(u.num)} ${esc(u.name)} (${esc(u.date)})`).join(", ")}</p>` : ""}</li>`).join("")}</ul>
-      <p class="poll-foot">Years are each player's seasons with the franchise. Audited against team announcements, Nov 2026.</p>
     </section>`;
   } else {
     const q = st.draftQ.trim().toLowerCase();
@@ -114,7 +110,6 @@ export function renderHistory(el, { history, tab = null, cat = null } = {}) {
       <ul class="d1">${no1.map((p) => `<li><b class="num">${p.year}</b><span><button class="link" type="button" data-player="${esc(ids.get(p.name) || "")}" data-name="${esc(p.name)}">${esc(p.name)}</button> · ${esc(p.team)} · ${esc(p.from)}${p.note ? `<small>${esc(p.note)}</small>` : ""}</span></li>`).join("") || `<li class="empty">No matches.</li>`}</ul>
       <h4 class="hist-h">Notable steals</h4>
       <ul class="d1">${steals.map((p) => `<li><b class="num">${p.year}</b><span>${esc(p.name)} · <span class="num">#${p.pick}</span> by ${esc(p.team)}</span></li>`).join("") || `<li class="empty">No matches.</li>`}</ul>
-      <p class="poll-foot">Draft slots are checked against ESPN draft records. Lottery notes are editorial.</p>
     </section>`;
   }
   el.innerHTML = tabs + body;
