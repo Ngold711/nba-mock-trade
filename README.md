@@ -1341,3 +1341,12 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - New prompts: NBA MVP, #1 pick / top-5 pick with no All-Star team, draft classes, teammates of 14 stars (same team, same season), All-Star with a team.
 - All-Star and title prompts (and HoopGrids season awards) only count seasons the player spent entirely with that team.
 - Player search forgives small spelling mistakes.
+
+## Round 62: Hoop Dive telemetry HUD
+- Retro dive-telemetry look: monospaced HUD (`PROMPT 01 / 07`, depth, score/time), hard-shadow arcade buttons, faint scanlines.
+- Full-page background sinks with your depth: sunlit surface → twilight blue (1,000 m) → midnight indigo (3,000 m) → black (6,000–7,000 m), with drifting dust that thickens as you go deeper.
+- Depth ruler on the right pans to your new depth with a spring ease while the odometer ticks up; milestones from 200 m "Leaving Sunlit Court" to 7,000 m "The Hardwood Trench".
+- Razor-thin 25 s bar across the HUD; red with a pulsing countdown in the last 5 s.
+- Wrong guess: shake, red border for 300 ms, input cleared. Lock-in: card pop, tier stamp slams in, tier-coloured spark burst.
+- Prompts slide up and out; the next slides in from below. Reveal shows only your answer, tier and +pts / +m, with NEXT PROMPT ↓ (auto-advances after 2.2 s).
+- The "other answers" lists are gone from the reveal and the summary. The end screen is a logbook: score /700, final depth, rank, 7 rows, emoji grid, Share.
