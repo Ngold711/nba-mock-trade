@@ -358,7 +358,7 @@ button.po-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 
   </section>
   <section class="view" id="view-standings" hidden><div id="standings"></div></section>
   <section class="view" id="view-feed" hidden><div class="feed" id="feed"></div></section>
-  <section class="view" id="view-moves" hidden><div class="panel moves"><div class="news-pills" role="tablist" aria-label="News sections"><button type="button" role="tab" data-nf="move" aria-selected="true">Transactions</button><button type="button" role="tab" data-nf="rumor" aria-selected="false">Rumors</button><button type="button" role="tab" data-nf="injuries" aria-selected="false">Injuries</button></div><div class="news-inj-mode" id="injModeWrap" hidden><div class="seg" id="injMode" role="group" aria-label="Injury view"><span class="thumb"></span><button type="button" data-im="current" aria-pressed="true">Current report</button><button type="button" data-im="log" aria-pressed="false">Season log</button></div></div>
+  <section class="view" id="view-moves" hidden><div class="panel moves"><div id="dailyCard"></div><div class="news-pills" role="tablist" aria-label="News sections"><button type="button" role="tab" data-nf="move" aria-selected="true">Transactions</button><button type="button" role="tab" data-nf="rumor" aria-selected="false">Rumors</button><button type="button" role="tab" data-nf="injuries" aria-selected="false">Injuries</button></div><div class="news-inj-mode" id="injModeWrap" hidden><div class="seg" id="injMode" role="group" aria-label="Injury view"><span class="thumb"></span><button type="button" data-im="current" aria-pressed="true">Current report</button><button type="button" data-im="log" aria-pressed="false">Season log</button></div></div>
     <div class="news-tools" id="newsTools"><input class="search" id="newsQ" type="search" placeholder="Search players, teams or moves" autocomplete="off" /><select id="newsTeam" aria-label="Team"><option value="">All teams</option></select></div>
     <p class="sync-line" id="movesSync" aria-live="polite"></p><div id="moves" class="news-list"></div><button type="button" class="news-more" id="newsMore" hidden>Load more</button><div class="news-inj" id="newsInj" hidden>
     <div class="filters">
@@ -924,6 +924,7 @@ createClient().then((c) => {
 });
 
 import("./ui/myteam.js").then((m) => m.mountMyTeam(document.getElementById("myTeam"), { shell })).catch(() => {});
+import("./ui/daily.js").then((m) => m.mountDailyCard(document.getElementById("dailyCard"))).catch(() => {});
 </script>
 </body>
 </html>

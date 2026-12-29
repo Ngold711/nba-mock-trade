@@ -750,6 +750,54 @@ async function geminiJson(prompt) {
   }
   throw new Error("model-unavailable");
 }
+/* ---------------- The Hooptrax Daily: one front page per day, put to bed at 10:00 PM ET ----------------
+   Built only from verified feeds (ESPN scoreboards, the news archive, ESPN articles); Gemini only picks and words, and its
+   copy is number-checked against the facts (service/daily-edition.js). Finished editions are stored by date (daily_editions
+   in Postgres, or the JSON store) and never rebuilt, so unfolding one is instant. Without a database they live in memory. */
+import { buildEdition, latestEditionDate, shiftDate, FIRST_EDITION } from "./service/daily-edition.js";
+const editionMem = new Map(), editionBuilding = new Map();
+const editionStore = () => Promise.race([acct().catch(() => null), new Promise((r) => setTimeout(r, 1500, null))]);
+async function composeEdition(date) {
+  const ymd = (d) => d.replace(/-/g, "");
+  const [sbs, articles] = await Promise.all([
+    Promise.all([shiftDate(date, -1), date].map((d) => store.get("scoreboard", { date: ymd(d) }).then((r) => r.data).catch(() => null))),
+    store.get("news", {}).then((r) => r.data || []).catch(() => []),
+    seedArchive(),
+  ]);
+  const players = await store.get("players", {}).then((r) => r.data).catch(() => null);
+  const faces = new Map((Array.isArray(players) ? players : players?.players || []).filter((p) => p?.name && p.headshot).map((p) => [p.name.toLowerCase(), p.headshot]));
+  return buildEdition(date, { scoreboards: sbs.filter(Boolean), archive: [...newsArchive.items.values()], articles, ai: process.env.GEMINI_API_KEY ? geminiJson : null,
+    faceFor: (name) => faces.get(String(name).toLowerCase()) || null });
+}
+/** The stored edition for `date`, building (once) and storing it if it has gone to press but isn't saved yet. */
+export function getEdition(date) {
+  if (editionMem.has(date)) return Promise.resolve(editionMem.get(date));
+  if (editionBuilding.has(date)) return editionBuilding.get(date);
+  const p = (async () => {
+    const db = await editionStore();
+    const saved = await db?.getEdition?.(date).catch(() => null);
+    if (saved) { editionMem.set(date, saved); return saved; }
+    const ed = await composeEdition(date);
+    if (!ed.lead) return ed;                                         // feeds unreachable: serve it, don't keep it
+    editionMem.set(date, ed);
+    await db?.putEdition?.(date, ed).catch((e) => log(`[daily] save ${date} failed (${e.message})`));
+    log(`[daily] edition ${date} No. ${ed.number}: ${ed.scores.length} finals, ${ed.wire.length} briefs, editor ${ed.editor}`);
+    return ed;
+  })().finally(() => editionBuilding.delete(date));
+  editionBuilding.set(date, p);
+  return p;
+}
+const editionDates = (n = 7) => { const out = []; for (let d = latestEditionDate(); out.length < n && d >= FIRST_EDITION; d = shiftDate(d, -1)) out.push(d); return out; };
+async function dailyRoute(req, res, m, q) {
+  const dates = editionDates(), date = q.get("date") || dates[0];
+  if (!dates.includes(date)) return json(res, 404, { error: "No edition for that date" });
+  const edition = await getEdition(date);
+  return json(res, 200, { data: { edition, dates } });
+}
+/** The press: every 5 min, put the newest edition to bed once 10:00 PM ET has passed (and backfill the week). */
+async function runPress() { for (const d of editionDates()) await getEdition(d).catch((e) => log(`[daily] ${d} failed (${e.message})`)); }
+export const _daily = { editionMem, composeEdition };
+
 /* ---------------- GM Lab card: live award-ladder leaders from the same model awards.html runs (5-min cache) ---------------- */
 import { computeAwards } from "./service/awards.js";
 let awardMemo = { at: 0, body: null };
@@ -1722,6 +1770,7 @@ const routes = [
   }],
   [/^\/api\/transactions$/, (req, res) => serve(res, "transactions", {})],
   [/^\/api\/news-feed$/, newsFeedRoute],
+  [/^\/api\/daily$/, dailyRoute],
   [/^\/api\/transactions\/status$/, async (req, res) => { await Promise.race([store.get("transactions").catch(() => {}), new Promise((r) => setTimeout(r, 300))]); res.setHeader("cache-control", "no-store"); return json(res, 200, { data: transactionsStatus() }); }],
 ];
 
@@ -2014,6 +2063,8 @@ export function startPolling() {
   stops.push(store.watch("injuries", {}, (list) => { seedArchive().then(() => newsArchive.add(injuryReportItems(list))); }));
   setTimeout(() => sweepNews("full").catch((e) => log(`[news] sweep failed (${e.message})`)), 20e3).unref?.();
   const newsHot = setInterval(() => sweepNews("hot").catch(() => {}), 3 * 60e3); newsHot.unref?.();
+  setTimeout(() => runPress(), 45e3).unref?.();                     // after the archive seeds
+  const press = setInterval(() => runPress(), 5 * 60e3); press.unref?.();
   const newsFull = setInterval(() => sweepNews("full").catch(() => {}), 30 * 60e3); newsFull.unref?.();
   setTimeout(() => pollRumorRss().catch(() => {}), 30e3).unref?.();
   const newsRss = setInterval(() => pollRumorRss().catch(() => {}), 10 * 60e3); newsRss.unref?.();

@@ -1366,3 +1366,10 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - Signed-in accounts pick their team on the card or in their profile; it is saved on the account (server, keyed by the session user). New accounts start with none.
 - Arcade progress (daily states, streaks, bests, seen lists) is stored per account on the device, so two accounts on one browser never see each other's progress.
 - New test: favorite team per account, guest 401, a userId in the body is ignored, logout returns 401.
+
+## Round 66: The Hooptrax Daily
+- News opens with a folded front page; Unfold Edition opens a full-screen broadsheet (blackletter masthead, lead story + photo, In Brief column, Final Scores strip) with a date switcher for the last 5 editions.
+- One edition per day, put to bed at 10:00 PM ET. It covers the 24 hours up to press time: ESPN final scores and top scorers, official transaction logs, and ESPN news, player news and injury report. Rumors, mock trades and aggregated web headlines are never used.
+- With GEMINI_API_KEY set, Gemini picks the lead and briefs and writes the copy from a numbered fact sheet; every number it writes must appear in its facts, or the copy written straight from the data is used. Scores are never written by the model.
+- Editions are stored by date (daily_editions in Postgres, or the JSON store) and served instantly; a 5-minute press job builds the newest one after 10 PM ET and backfills the week.
+- Code: service/daily-edition.js, ui/daily.js, /api/daily. Tests: test/daily-edition.test.js.

@@ -23,8 +23,8 @@ export class TakenError extends Error { constructor(field) { super(`${field} tak
 
 /* ------------------------------------------------------------------ JSON file */
 export function createJsonStore(file) {
-  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [], intel: [], prospects: {} }, loaded = null, timer = null, writing = Promise.resolve();
-  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [], intel: j.intel || [], prospects: j.prospects || {} }; }).catch(() => {}));
+  let db = { users: [], items: [], threads: [], picks: {}, arcade: [], comments: [], rumors: [], intel: [], prospects: {}, editions: {} }, loaded = null, timer = null, writing = Promise.resolve();
+  const load = () => (loaded ||= readFile(file, "utf8").then((t) => { const j = JSON.parse(t); db = { users: j.users || [], items: j.items || [], threads: j.threads || [], picks: j.picks || {}, arcade: j.arcade || [], comments: j.comments || [], rumors: j.rumors || [], intel: j.intel || [], prospects: j.prospects || {}, editions: j.editions || {} }; }).catch(() => {}));
   const flush = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -188,6 +188,10 @@ export function createJsonStore(file) {
     },
     /* ---- draft_prospects: consensus rank + scouting blurb per prospect (stats stay in prospects.json / live college feeds) ---- */
     async getProspects(year) { await load(); return Object.values(db.prospects[year] || {}); },
+    /* ---- daily_editions: The Hooptrax Daily, one finished front page per date (YYYY-MM-DD) ---- */
+    async getEdition(date) { await load(); return db.editions[date] || null; },
+    async putEdition(date, edition) { await load(); db.editions[date] = edition; flush(); return true; },
+    async editionDates(limit = 14) { await load(); return Object.keys(db.editions).sort().reverse().slice(0, limit); },
     async upsertProspects(year, rows) {
       await load(); const t = (db.prospects[year] ||= {});
       for (const r of rows) t[r.id] = { ...(t[r.id] || {}), ...r, updatedAt: new Date().toISOString() };
@@ -324,6 +328,11 @@ CREATE TABLE IF NOT EXISTS news_intel (
   extraction jsonb
 );
 CREATE INDEX IF NOT EXISTS news_intel_kind ON news_intel (kind, published_at DESC);
+CREATE TABLE IF NOT EXISTS daily_editions (
+  edition_date text PRIMARY KEY,
+  edition jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS draft_prospects (
   year integer NOT NULL,
   id text NOT NULL,
@@ -538,6 +547,19 @@ export async function createPgStore(url, { Pool } = {}) {
     async listIntel({ kind = null, days = 30, limit = 50 } = {}) {
       const { rows } = await q(`SELECT * FROM news_intel WHERE published_at > now() - ($1 || ' days')::interval ${kind ? "AND kind = $3" : ""} ORDER BY published_at DESC LIMIT $2`, kind ? [String(days), limit, kind] : [String(days), limit]);
       return rows.map(intelRow);
+    },
+    async getEdition(date) {
+      const { rows } = await q("SELECT edition FROM daily_editions WHERE edition_date = $1", [date]);
+      return rows[0]?.edition || null;
+    },
+    async putEdition(date, edition) {
+      await q(`INSERT INTO daily_editions (edition_date, edition) VALUES ($1, $2)
+        ON CONFLICT (edition_date) DO UPDATE SET edition = EXCLUDED.edition, created_at = now()`, [date, JSON.stringify(edition)]);
+      return true;
+    },
+    async editionDates(limit = 14) {
+      const { rows } = await q("SELECT edition_date FROM daily_editions ORDER BY edition_date DESC LIMIT $1", [limit]);
+      return rows.map((r) => r.edition_date);
     },
     async getProspects(year) {
       const { rows } = await q("SELECT * FROM draft_prospects WHERE year = $1", [year]);
