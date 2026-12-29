@@ -35,13 +35,20 @@ export const CULT = new Set(["Alex Caruso", "Bol Bol", "Boban Marjanović", "Tac
   "Matthew Dellavedova", "Kyle Korver", "Jeremy Lin", "Nate Robinson", "Manute Bol", "Shawn Bradley", "Darko Miličić", "Adam Morrison", "Hasheem Thabeet",
   "Sasha Vujačić", "Luc Mbah a Moute", "Kendrick Perkins", "Steven Adams", "Patrick Beverley", "Marcus Smart", "Bruce Brown"]);
 export const TIERS = [
-  { id: "unicorn", label: "Unicorn", pts: 100, emoji: "🦄" },        // the 1–2 least famous players who fit
-  { id: "deep", label: "Deep Bench", pts: 85, emoji: "🟪" },         // bottom 25% by fame
-  { id: "sleeper", label: "Sleeper", pts: 60, emoji: "🟦" },         // 25th–55th fame percentile
-  { id: "starter", label: "Starter", pts: 30, emoji: "🟩" },         // 55th–85th
-  { id: "cult", label: "Cult Hero", pts: 15, emoji: "🟨" },          // a famous role player (CULT)
-  { id: "star", label: "Household Name", pts: 10, emoji: "🟧" },     // top 15% most famous
+  { id: "unicorn", label: "Unicorn", pts: 100, emoji: "🦄" },        // one in a million: the 1–2 least famous players who fit
+  { id: "deep", label: "Deep Cut", pts: 85, emoji: "🟪" },           // bottom 25% by fame
+  { id: "sleeper", label: "Sixth Man", pts: 60, emoji: "🟦" },       // 25th–55th fame percentile: rare
+  { id: "starter", label: "Rotation Player", pts: 30, emoji: "🟩" }, // 55th–85th: solid, well known
+  { id: "cult", label: "Trivia Trap", pts: 15, emoji: "🟨" },        // feels obscure, but it's the cliché trivia pick (CULT)
+  { id: "star", label: "Common", pts: 10, emoji: "🟧" },             // top 15%: the headline answer everyone picks first
 ];
+/** 10 meters of depth per point: a perfect dive is 700 points, 7,000 m. */
+export const METERS = 10;
+export const ZONES = [[0, "Tip-off"], [1000, "Second Unit"], [2500, "End of the Bench"], [4000, "Two-Way Contract"], [5500, "G League Abyss"], [7000, "The Hardwood Trench"]];
+/** Overall rank title for a dive score (out of 700). */
+export const RANKS = [[0, "Rookie"], [151, "Starter"], [251, "All-Star"], [351, "All-NBA"], [450, "Hall of Fame Unicorn"]];
+export const rankFor = (score) => RANKS.filter(([m]) => score >= m).at(-1)[1];
+
 const T = Object.fromEntries(TIERS.map((t) => [t.id, t]));
 /** Tier for the player at rank i (0 = least famous) of n valid answers. */
 export function tierAt(i, n, name) {
@@ -85,6 +92,9 @@ export function enrich(players, niche, history, ratings) {
       titles: rows.filter((r) => titles.has(`${r[0]}|${r[1]}`)), awards: (awards.get(fold(p.n)) || []).filter((a) => a.year >= p.f && a.year <= p.t + 1),   // career window guards same-name players
       seasons: new Set(all.map((r) => r[0])).size, g: all.reduce((s, r) => s + r[2], 0), fame: fame(p, p.act ? ovr.get(fold(p.n)) : 0) };
   });
+  mateIdx = new Map();                                                  // star -> Set("seasonEnd|bbrefTeam")
+  const done = (niche?.latestSeason || 9999);
+  for (const [n] of TEAMMATE_OF) { const st = out.find((x) => x.p.n === n); if (st) mateIdx.set(n, new Set(st.all.filter((r) => r[0] < done).map((r) => `${r[0]}|${r[8]}`))); }
   enriched.set(players, out);
   return out;
 }
@@ -108,6 +118,21 @@ const draftLine = (d) => `${d.round === 1 ? "1st" : d.round === 2 ? "2nd" : `${d
 const AWARD = { smoy: "Sixth Man of the Year", mip: "Most Improved Player", dpoy: "Defensive Player of the Year", roy: "Rookie of the Year", fmvp: "Finals MVP", mvp: "MVP" };
 const awardProof = (x, key) => { const a = x.awards.filter((y) => y.key === key); return a.length ? `${AWARD[key]} ${a.map((y) => `${y.year}${y.team ? ` (${y.team})` : ""}`).join(", ")}` : null; };
 
+// Teammate prompts: same team, same season (from the season-by-team rows).
+const TEAMMATE_OF = [["Michael Jordan", "mj"], ["Kobe Bryant", "kobe"], ["Tim Duncan", "duncan"], ["LeBron James", "lebron"],
+  ["Stephen Curry", "curry"], ["Dirk Nowitzki", "dirk"], ["Kevin Garnett", "kg"], ["Kareem Abdul-Jabbar", "kareem"], ["Larry Bird", "bird"], ["Magic Johnson", "magic"],
+  ["Hakeem Olajuwon", "hakeem"], ["Giannis Antetokounmpo", "giannis"], ["Nikola Jokić", "jokic"]];
+// Only stars who never changed teams during a season are used, and only completed seasons count, so a shared team-season
+// always means a shared roster.
+let mateIdx = null;
+function mateProof(x, star) {
+  if (x.p.n === star || !mateIdx) return null;
+  const m = mateIdx.get(star); if (!m) return null;
+  const r = x.all.find((y) => m.has(`${y[0]}|${y[8]}`));
+  return r ? `${season(r[0])} ${NICK[r[8]] || r[8]} with ${star}${r[2] ? ` · ${r[2]} GP` : ""}` : null;
+}
+// A season he spent with one team only: an All-Star pick or a title in a season he was traded can't be pinned to one team.
+const oneTeam = (x, end) => x.all.filter((r) => r[0] === end).length === 1;
 const SINGLE = [
   ...Object.entries(COLLEGES).map(([k, [lab]]) => ({ id: `col:${k}`, kind: "college", text: `Played college ball at ${lab}`, test: (x) => (wentTo(x.p, k) ? `College: ${lab}` : null) })),
   { id: "r2ten", kind: "draft", text: "2nd-round pick who lasted 10+ seasons", test: (x) => (x.draft?.round === 2 && x.seasons >= 10 ? `${draftLine(x.draft)} · ${x.seasons} seasons` : null) },
@@ -116,6 +141,15 @@ const SINGLE = [
   { id: "top3", kind: "draft", text: "Top-3 draft pick", test: (x) => (x.draft?.round === 1 && x.draft.pick <= 3 && x.draft.year >= 1966 ? draftLine(x.draft) : null) },
   { id: "undraft10", kind: "draft", text: "Undrafted, lasted 8+ seasons", sub: "Debuted 1985 or later", test: (x) => (!x.draft && x.p.f >= 1985 && x.seasons >= 8 ? `Undrafted · ${x.seasons} seasons` : null) },
   ...["smoy", "mip", "dpoy", "roy", "fmvp"].map((k) => ({ id: `aw:${k}`, kind: "award", text: `Won ${AWARD[k]}`, test: (x) => awardProof(x, k) })),
+  { id: "aw:mvp", kind: "award", text: "Won NBA MVP", test: (x) => awardProof(x, "mvp") },
+  { id: "pick1noas", kind: "draft", text: "#1 overall pick who never made an All-Star team", sub: "Drafted 1966–2021",
+    test: (x) => (x.draft?.pick === 1 && x.draft.round === 1 && x.draft.year >= 1966 && x.draft.year <= 2021 && !x.allStar.length ? `${draftLine(x.draft)} · 0 All-Star teams` : null) },
+  { id: "lot0as", kind: "draft", text: "Top-5 pick who never made an All-Star team", sub: "Drafted 1980–2021",
+    test: (x) => (x.draft?.round === 1 && x.draft.pick <= 5 && x.draft.year >= 1980 && x.draft.year <= 2021 && !x.allStar.length ? `${draftLine(x.draft)} · 0 All-Star teams` : null) },
+  ...[1984, 1996, 2003, 2009, 2011, 2014, 2016, 2018, 2020].map((y) => ({ id: `class:${y}`, kind: "class", text: `Picked in the ${y} NBA Draft`, sub: "Played at least one NBA game",
+    test: (x) => (x.draft?.year === y && x.g > 0 ? `${draftLine(x.draft)} · ${x.seasons} season${x.seasons === 1 ? "" : "s"}` : null) })),
+  ...TEAMMATE_OF.map(([n, slug]) => ({ id: `mate:${slug}`, kind: "mates", text: `Was a teammate of ${n}`, sub: "Same team, same season",
+    test: (x) => mateProof(x, n) })),
   { id: "as1", kind: "allstar", text: "One-time All-Star", test: (x) => (x.allStar.length === 1 ? `All-Star ${season(x.allStar[0])}` : null) },
   { id: "as10", kind: "allstar", text: "10-time All-Star (or more)", test: (x) => (x.allStar.length >= 10 ? `${x.allStar.length}× All-Star` : null) },
   { id: "pts20k", kind: "milestone", text: "Scored 20,000+ career points", test: (x) => (x.p.pts >= 20000 ? `${x.p.pts.toLocaleString("en-US")} career points` : null) },
@@ -132,8 +166,10 @@ function teamPrompts(t) {
       test: (x) => { const r = x.byTeam[t]?.find((y) => y[0] >= 2011); return r ? rowProof(r) : null; } },
     ...STATS.map((s) => ({ id: `${t}@${s.id}`, kind: "stat", team: t, text: `${s.lab} in a ${n} season`, sub: `${QUAL}+ games with the ${n} that season`,
       test: (x) => { const r = x.byTeam[t]?.find((y) => y[2] >= QUAL && y[s.i] >= s.min); return r ? `${season(r[0])} ${n} · ${r[2]} GP, ${r[s.i]} ${s.u}` : null; } })),
-    { id: `${t}@title`, kind: "title", team: t, text: `Won a title with the ${n}`, sub: "On the roster in a championship season",
-      test: (x) => { const r = x.titles.filter((y) => y[1] === t); return r.length ? `Champion ${r.map((y) => y[0]).join(", ")} · ${r[0][2]} GP` : null; } },
+    { id: `${t}@as`, kind: "allstar", team: t, text: `Made an All-Star team with the ${n}`, sub: `All-Star in a season he spent entirely with the ${n}`,
+      test: (x) => { const r = x.byTeam[t]?.find((y) => x.allStar.includes(y[0]) && oneTeam(x, y[0])); return r ? `All-Star ${season(r[0])} · ${n}` : null; } },
+    { id: `${t}@title`, kind: "title", team: t, text: `Won a title with the ${n}`, sub: "Spent the whole championship season with them",
+      test: (x) => { const r = x.titles.filter((y) => y[1] === t && oneTeam(x, y[0])); return r.length ? `Champion ${r.map((y) => y[0]).join(", ")} · ${r[0][2]} GP` : null; } },
     { id: `${t}@ten5`, kind: "tenure", team: t, text: `Played 5+ seasons for the ${n}`,
       test: (x) => { const k = new Set((x.byTeam[t] || []).map((r) => r[0])).size; return k >= 5 ? `${k} seasons with the ${n} (${stint(x, t)})` : null; } },
     { id: `${t}@lifer`, kind: "tenure", team: t, text: `Played his whole career for the ${n}`, sub: "100+ games, no other franchise",
@@ -185,7 +221,9 @@ export function answers(E, key) {
   if (answerMemo.has(key) && answerMemo.get(key).E === E) return answerMemo.get(key).list;
   const hits = []; for (const x of E) { const proof = c.test(x); if (proof) hits.push({ x, proof }); }
   hits.sort((a, b) => a.x.fame - b.x.fame || a.x.g - b.x.g);
-  const list = hits.map((h, i) => { const t = tierAt(i, hits.length, h.x.p.n); return { id: h.x.p.id, p: h.x.p, rank: i + 1, tier: t.id, label: t.label, pts: t.pts, proof: h.proof }; });
+  // est: modelled share of players who would name him (fame-weighted). Shown as an estimate until real pick counts exist.
+  const w = hits.map((h) => (h.x.fame + 0.4) ** 1.6), W = w.reduce((a, b) => a + b, 0) || 1;
+  const list = hits.map((h, i) => { const t = tierAt(i, hits.length, h.x.p.n); return { id: h.x.p.id, p: h.x.p, rank: i + 1, tier: t.id, label: t.label, pts: t.pts, proof: h.proof, est: Math.max(0.1, Math.round((w[i] / W) * 1000) / 10) }; });
   answerMemo.set(key, { E, list }); if (answerMemo.size > 400) answerMemo.delete(answerMemo.keys().next().value);
   return list;
 }
@@ -194,6 +232,6 @@ export function answers(E, key) {
 export function check(E, key, id) {
   const list = answers(E, key); if (!list) return { ok: false, error: "Unknown prompt" };
   const a = list.find((y) => y.id === id);
-  return a ? { ok: true, pts: a.pts, tier: a.tier, label: a.label, rank: a.rank, n: list.length, proof: a.proof } : { ok: false, n: list.length };
+  return a ? { ok: true, pts: a.pts, tier: a.tier, label: a.label, rank: a.rank, n: list.length, proof: a.proof, est: a.est } : { ok: false, n: list.length };
 }
 export const dailyKey = (date) => `daily:${date}`;

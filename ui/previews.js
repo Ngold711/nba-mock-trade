@@ -94,7 +94,7 @@ export function rushPreview(el, players) {
 /** Hoop Dive: a depth gauge filling down through the tiers (static, no data needed). */
 export function rarePreview(el) {
   if (!el) return;
-  const rows = [["🦄 Unicorn", 100, "#E27BFF"], ["🟦 Sleeper", 60, "#4FB3FF"], ["🟧 Household Name", 10, "#FF9A4D"]];
+  const rows = [["🦄 Unicorn", 100, "#AF52DE"], ["🟦 Sixth Man", 60, "#0A84FF"], ["🟧 Common", 10, "#FF8A00"]];
   el.innerHTML = `<div class="pv-rare" aria-hidden="true">${rows.map(([t, n, c]) => `<span><b>${t}</b><i style="--w:${n}%;--c:${c}"></i><em>+${n}</em></span>`).join("")}</div>`;
 }
 

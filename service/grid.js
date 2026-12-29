@@ -87,11 +87,13 @@ export function attachSeasons(players, niche, history) {
   const titles = new Set((history?.champions || []).map((c) => `${c.year}|${c.code}`));
   const fmvp = new Map((history?.champions || []).filter((c) => c.fmvp).map((c) => [`${c.year}|${c.code}`, c.fmvp]));
   for (const p of players) {
-    const rows = (niche.seasons[p.id] || []).filter((r) => NICK[r[8]] === TEAMS[r[1]]);
+    const all = niche.seasons[p.id] || [], rows = all.filter((r) => NICK[r[8]] === TEAMS[r[1]]);
+    const cnt = {}; for (const r of all) cnt[r[0]] = (cnt[r[0]] || 0) + 1;
+    const traded = new Set(Object.keys(cnt).filter((k) => cnt[k] > 1).map(Number));   // seasons split between teams
     const aw = { ...(niche.awards?.[p.id] || {}), as: niche.allStar?.[p.id] || [] };
     aw.champ = rows.filter((r) => titles.has(`${r[0]}|${r[1]}`)).map((r) => r[0]);
     aw.fmvp = rows.filter((r) => fmvp.get(`${r[0]}|${r[1]}`) === p.n).map((r) => r[0]);
-    Object.defineProperty(p, "_s", { value: { rows, aw }, enumerable: false, configurable: true });
+    Object.defineProperty(p, "_s", { value: { rows, aw, traded }, enumerable: false, configurable: true });
   }
   return players;
 }
@@ -109,7 +111,8 @@ const rowTxt = (r, id) => `${seasonTxt(r[0])} ${TEAMS[r[1]]}${r[2] ? ` · ${r[2]
 function seasonMatch(p, team, cat) {
   const rows = p._s.rows.filter((r) => r[1] === team.team);
   if (SEASONAL[cat.id]) return rows.find(SEASONAL[cat.id]) || null;
-  if (SEASON_AWARD[cat.id]) { const ys = new Set(p._s.aw[cat.id] || []); return rows.find((r) => ys.has(r[0])) || null; }
+  // A season award can only be pinned to a team if he spent that whole season there (Finals MVP is tied to the champion itself).
+  if (SEASON_AWARD[cat.id]) { const ys = new Set(p._s.aw[cat.id] || []); return rows.find((r) => ys.has(r[0]) && (cat.id === "fmvp" || !p._s.traded.has(r[0]))) || null; }
   return undefined;                                                    // not season-level
 }
 /** Does player p fit the cell a × b?  → proof string, or null. */

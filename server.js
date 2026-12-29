@@ -1349,7 +1349,7 @@ async function standingsHubRoute(req, res, m, q) {
   return json(res, 200, { data: { phase: last ? "playoffs" : phase, year, season: `${year - 1}–${String(year).slice(2)}`, last, regular: standings, cup, playoffs, asOf: new Date().toISOString() } });
 }
 /* ---------------- Arcade trivia: HoopGrids (player_facts.json, mirrored to Postgres) ---------------- */
-import { enrich as diveEnrich, makeRound as diveRound, check as diveCheck, answers as diveAnswers, dailyKey as diveDaily, TIERS as DIVE_TIERS, ROUND as DIVE_ROUND, SECONDS as DIVE_SECONDS } from "./service/dive-engine.js";
+import { enrich as diveEnrich, makeRound as diveRound, check as diveCheck, answers as diveAnswers, dailyKey as diveDaily, TIERS as DIVE_TIERS, ROUND as DIVE_ROUND, SECONDS as DIVE_SECONDS, METERS as DIVE_METERS, ZONES as DIVE_ZONES, RANKS as DIVE_RANKS } from "./service/dive-engine.js";
 import { attachSeasons, cellProof, makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 let factsP = null;
 // HoopGrids checks team squares season by season, so the season table (niche_seasons.json) is joined in here.
@@ -1482,6 +1482,17 @@ async function pullDiveSeasons() {
 }
 const diveRounds = new Map();
 const diveRoundFor = (E, seed) => { if (!diveRounds.has(seed)) { diveRounds.set(seed, diveRound(E, seed)); if (diveRounds.size > 5000) diveRounds.delete(diveRounds.keys().next().value); } return diveRounds.get(seed); };
+/** Levenshtein distance between a and b if it is at most max, otherwise max + 1 (cheap early exit). */
+function editWithin(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let lo = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < lo) lo = cur[j]; }
+    if (lo > max) return max + 1; prev = cur;
+  }
+  return prev[b.length];
+}
 async function arcadeRoute(req, res, m, q) {
   noStore(res);
   // The games run on the bundled player_facts.json; the database only adds pick percentages, history and leaderboards.
@@ -1493,8 +1504,17 @@ async function arcadeRoute(req, res, m, q) {
   switch (what) {
     case "players": {                                        // predictive search over every NBA/BAA player
       const k = F.fold(q.get("q") || "").trim(); if (k.length < 2) return json(res, 200, { data: [] });
-      const hits = F.keyed.filter((x) => x.k.includes(k)).map((x) => ({ x, r: x.k.startsWith(k) ? 0 : x.last.startsWith(k) ? 1 : x.k.split(" ").some((w) => w.startsWith(k)) ? 2 : 3 }))
-        .sort((a, b) => a.r - b.r || (b.x.p.aw?.as || 0) - (a.x.p.aw?.as || 0) || b.x.p.g - a.x.p.g).slice(0, 8);
+      let hits = F.keyed.filter((x) => x.k.includes(k)).map((x) => ({ x, r: x.k.startsWith(k) ? 0 : x.last.startsWith(k) ? 1 : x.k.split(" ").some((w) => w.startsWith(k)) ? 2 : 3 }));
+      // Forgiving spelling: when few names contain the text, add names within a small edit distance ("Giannis Antetokounpo", "lebron jame").
+      if (hits.length < 8 && k.replace(/ /g, "").length >= 4) {
+        const have = new Set(hits.map((h) => h.x)), tol = k.length >= 9 ? 2 : 1;
+        for (const x of F.keyed) {
+          if (have.has(x)) continue;
+          const d = Math.min(editWithin(k, x.k.slice(0, k.length + tol), tol), ...x.k.split(" ").map((w) => editWithin(k, w, tol)));
+          if (d <= tol) hits.push({ x, r: 4 + d });
+        }
+      }
+      hits = hits.sort((a, b) => a.r - b.r || (b.x.p.aw?.as || 0) - (a.x.p.aw?.as || 0) || b.x.p.g - a.x.p.g).slice(0, 8);
       return json(res, 200, { data: hits.map(({ x }) => card(x.p)) });
     }
     case "grid": {
@@ -1544,7 +1564,7 @@ async function arcadeRoute(req, res, m, q) {
       const mode = q.get("mode") === "endless" ? "endless" : "daily", date = okDate(q.get("date"));
       const seed = mode === "daily" ? diveDaily(date) : `rand:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
       const rd = diveRoundFor(await diveFacts(F), seed);
-      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: DIVE_SECONDS, round: DIVE_ROUND, tiers: DIVE_TIERS } });
+      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: DIVE_SECONDS, round: DIVE_ROUND, tiers: DIVE_TIERS, meters: DIVE_METERS, zones: DIVE_ZONES, ranks: DIVE_RANKS } });
     }
     case "dive-guess": {
       const { seed, idx, playerId } = body || {};
@@ -1555,13 +1575,14 @@ async function arcadeRoute(req, res, m, q) {
       const c = diveCheck(E, pr.key, p.id);
       if (!c.ok) return json(res, 200, { data: { ok: false, player: card(p) } });
       const r = await store.recordPick(`dive:${seed}`, String(+idx), p.id).catch(() => null);
-      return json(res, 200, { data: { ...c, player: card(p), pct: r?.total >= 20 ? Math.round((r.count / r.total) * 1000) / 10 : null } });
+      // Real "% who picked him" once 20+ people have answered this prompt; before that, a labelled fame-based estimate.
+      return json(res, 200, { data: { ...c, player: card(p), pct: r?.total >= 20 ? Math.round((r.count / r.total) * 1000) / 10 : null, picks: r?.total || 0 } });
     }
     case "dive-reveal": {                                    // after a prompt: the least-famous answers and the most famous ones
       const seed = String(q.get("seed") || ""), idx = +q.get("idx");
       if (!/^(daily:\d{4}-\d{2}-\d{2}|rand:[a-z0-9]{1,24})$/i.test(seed)) return json(res, 400, { error: "Unknown round" });
       const E = await diveFacts(F), pr = diveRoundFor(E, seed).prompts[idx]; if (!pr) return json(res, 400, { error: "Unknown prompt" });
-      const list = diveAnswers(E, pr.key), row = (x) => ({ ...card(x.p), tier: x.tier, label: x.label, pts: x.pts, proof: x.proof, rank: x.rank });
+      const list = diveAnswers(E, pr.key), row = (x) => ({ ...card(x.p), tier: x.tier, label: x.label, pts: x.pts, proof: x.proof, rank: x.rank, est: x.est });
       return json(res, 200, { data: { n: list.length, rarest: list.slice(0, 3).map(row), famous: list.slice(-3).reverse().map(row) } });
     }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history

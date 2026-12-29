@@ -42,3 +42,21 @@ test("Hoop Dive: tiers follow fame; cult heroes score 15; unknown prompt fails",
   assert.equal(check(E, "nope", id("Kobe Bryant")).ok, false);
   assert.ok(Object.keys(PROMPTS).length > 500);
 });
+
+test("Hoop Dive: draft, MVP, teammate and team All-Star prompts are proven", async () => {
+  const { RANKS, rankFor, METERS, ZONES } = await import("../service/dive-engine.js");
+  assert.equal(ok("pick1noas", "Greg Oden"), true);
+  assert.equal(ok("pick1noas", "LeBron James"), false);
+  assert.equal(ok("aw:mvp", "Derrick Rose"), true);
+  assert.equal(ok("mate:mj", "Scottie Pippen"), true);
+  assert.equal(ok("mate:mj", "Michael Jordan"), false);       // not his own teammate
+  assert.equal(ok("mate:kobe", "Shaquille O'Neal"), true);
+  assert.equal(ok("mate:kobe", "Tim Duncan"), false);
+  assert.equal(ok("CHI@as", "Michael Jordan"), true);
+  assert.equal(ok("CHI@as", "Kobe Bryant"), false);
+  assert.equal(ok("class:2003", "Dwyane Wade"), true);
+  assert.equal(METERS * 700, 7000); assert.equal(ZONES.at(-1)[1], "The Hardwood Trench");
+  assert.deepEqual([0, 150, 151, 250, 251, 351, 449, 450, 700].map(rankFor), ["Rookie", "Rookie", "Starter", "Starter", "All-Star", "All-NBA", "All-NBA", "Hall of Fame Unicorn", "Hall of Fame Unicorn"]);
+  assert.equal(RANKS.length, 5);
+  const a = answers(E, "aw:mvp"); assert.ok(a.every((x) => x.est > 0) && a.at(-1).est > a[0].est);
+});

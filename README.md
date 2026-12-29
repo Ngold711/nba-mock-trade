@@ -1331,3 +1331,13 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - A section that times out with no saved copy shows one "Couldn't load part of this page · Retry" bar.
 - `.github/workflows/keep-awake.yml` pings `/api/health` every 10 minutes so the free Render instance doesn't sleep.
 - Startup log names the database host (never credentials) to diagnose `DATABASE_URL`.
+
+## Round 61: Hoop Dive redesign
+- Clean card layout in the site's light/dark palette. Header shows round, score and depth; a 25 s bar shrinks under it.
+- Side depth rail: 10 m per point, 7,000 m max, with milestones down to The Hardwood Trench.
+- Tiers: Unicorn 100 · Deep Cut 85 · Sixth Man 60 · Rotation Player 30 · Trivia Trap 15 · Common 10 · Miss 0.
+- Reveal card flips in with tier, points, meters, % picked (a labelled fame-based estimate until 20+ real picks), rarer answers you could have picked, and the most common pick.
+- Summary: score /700, depth, rank title (Rookie, Starter, All-Star, All-NBA, Hall of Fame Unicorn), every round with badges, Share.
+- New prompts: NBA MVP, #1 pick / top-5 pick with no All-Star team, draft classes, teammates of 14 stars (same team, same season), All-Star with a team.
+- All-Star and title prompts (and HoopGrids season awards) only count seasons the player spent entirely with that team.
+- Player search forgives small spelling mistakes.
