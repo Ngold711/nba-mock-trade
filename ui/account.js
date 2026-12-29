@@ -106,6 +106,11 @@ export const account = {
   /** Run `action` now if signed in; otherwise ask the guest to sign up, then run it (their work stays in memory). */
   requireAuth(action, message = GUEST_MSG) { if (me) return action(); openAuth({ mode: "signup", message, then: action }); },
   save, openAuth, openProfile, saveFlow,
+  /** Signed-in only: save the favorite team on the account (server-side, keyed by the session's user). */
+  async setFavoriteTeam(code) {
+    if (!me) { openAuth({ mode: "login", message: "Sign in to follow your team." }); throw new Error("signed out"); }
+    const d = await api("/api/me", { method: "POST", body: { favoriteTeam: code || null } }); me = d.user; emit(); return me;
+  },
 };
 
 /* ---------- sheet + toast (shared singletons) ---------- */

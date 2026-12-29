@@ -56,7 +56,7 @@ import { avatar, teamLogo, esc } from "./ui/avatar.js";
 import { arcadeReact } from "./ui/arcade-kit.js";
 mountShell({ active: "whoplays" });
 const $ = (s) => document.querySelector(s);
-const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+import { LS } from "./ui/arcade-kit.js";                     // per-account progress (ui/scoped.js userKey)
 const ROUNDS = 10;
 /** Difficulty: who's in the pool, the shot clock, what's shown before the reveal, and the points multiplier. */
 const MODES = {

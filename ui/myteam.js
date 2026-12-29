@@ -1,6 +1,7 @@
 // "My Team" bento card (Hardwood Classic): team-themed card with logo, record and seed over a faint court texture,
-// plus five quick-action tiles (Team Info, Roster, Trades, Cap, Schedule). Signed-in fans use their profile's
-// favorite team; guests can pick one here (saved in this browser). Data: /api/my-team (warm caches only).
+// plus five quick-action tiles (Team Info, Roster, Trades, Cap, Schedule). The team is the signed-in account's
+// favorite team (stored on the account, never in this browser). Guests see a sign-in prompt and can't pick one.
+// Data: /api/my-team (warm caches only).
 import { account } from "./account.js";
 import { esc } from "./avatar.js";
 
@@ -8,9 +9,7 @@ export const TEAMS = { ATL: "Atlanta Hawks", BOS: "Boston Celtics", BKN: "Brookl
   DET: "Detroit Pistons", GSW: "Golden State Warriors", HOU: "Houston Rockets", IND: "Indiana Pacers", LAC: "LA Clippers", LAL: "Los Angeles Lakers", MEM: "Memphis Grizzlies", MIA: "Miami Heat",
   MIL: "Milwaukee Bucks", MIN: "Minnesota Timberwolves", NOP: "New Orleans Pelicans", NYK: "New York Knicks", OKC: "Oklahoma City Thunder", ORL: "Orlando Magic", PHI: "Philadelphia 76ers",
   PHX: "Phoenix Suns", POR: "Portland Trail Blazers", SAC: "Sacramento Kings", SAS: "San Antonio Spurs", TOR: "Toronto Raptors", UTA: "Utah Jazz", WAS: "Washington Wizards" };
-const LS_KEY = "htx:myteam";
-const lsGet = () => { try { return localStorage.getItem(LS_KEY) || ""; } catch { return ""; } };
-const lsSet = (v) => { try { v ? localStorage.setItem(LS_KEY, v) : localStorage.removeItem(LS_KEY); } catch {} dispatchEvent(new Event("htx:myteam")); };
+try { localStorage.removeItem("htx:myteam"); } catch {}                // the old browser-wide guest pick: never read again
 const ord = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
 
 const TILE = {
@@ -24,12 +23,22 @@ const tile = (k, label, attrs) => `<a class="mt-tile press" ${attrs}><svg viewBo
 
 export function mountMyTeam(el, { shell = null } = {}) {
   async function draw() {
-    const code = account.user?.favoriteTeam || lsGet();
-    if (!code) {
+    const user = account.user;
+    if (!user) {                                                     // guests: no favorite team at all, just a way in
+      el.innerHTML = `<section class="myteam mt-empty"><div><b>My Team</b></div><button class="btn primary press" type="button" data-mt-signin>Sign in</button></section>`;
+      el.hidden = false;
+      el.querySelector("[data-mt-signin]").addEventListener("click", () => account.openAuth({ mode: "login", message: "Sign in to follow your team." }));
+      return;
+    }
+    const code = user.favoriteTeam || "";
+    if (!code) {                                                     // signed in, no team yet: pick one, saved to the account
       el.innerHTML = `<section class="myteam mt-empty"><div><b>My Team</b></div>
         <select aria-label="Choose your team" data-mt-pick><option value="">Choose…</option>${Object.entries(TEAMS).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("")}</select></section>`;
       el.hidden = false;
-      el.querySelector("[data-mt-pick]").addEventListener("change", (e) => { lsSet(e.target.value); draw(); });
+      el.querySelector("[data-mt-pick]").addEventListener("change", async (e) => {
+        const v = e.target.value; if (!v) return; e.target.disabled = true;
+        try { await account.setFavoriteTeam(v); } catch { e.target.disabled = false; }
+      });
       return;
     }
     const d = (await fetch(`/api/my-team?team=${encodeURIComponent(code)}`).then((r) => r.json()).catch(() => null))?.data;
@@ -51,11 +60,11 @@ export function mountMyTeam(el, { shell = null } = {}) {
         ${tile("cap", "Cap", `href="#" data-mt="roster" data-cap role="button" title="${esc(d.tier)} · $${d.payroll}M payroll"`)}
         ${tile("schedule", "Schedule", `href="#" data-mt="schedule" role="button"`)}
       </nav>
-      ${account.user?.favoriteTeam ? "" : `<button class="mt-change" type="button" data-mt-reset>Change team</button>`}
+      <button class="mt-change" type="button" data-mt-reset>Change team</button>
     </section>`;
     el.hidden = false;
     el.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); shell?.openTeam?.(code, b.dataset.mt); }));
-    el.querySelector("[data-mt-reset]")?.addEventListener("click", () => { lsSet(""); draw(); });
+    el.querySelector("[data-mt-reset]")?.addEventListener("click", () => account.openProfile());
   }
   account.onChange(draw);
   account.ready().then(draw).catch(() => draw());

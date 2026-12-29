@@ -1,3 +1,4 @@
+import { userKey } from "./scoped.js";
 // Shared pieces for the trivia games (HoopGrids): player faces (official NBA.com headshot → ESPN →
 // team-colored monogram), a fast predictive player search, team logos, and zero-repeat "seen" tracking.
 import { esc } from "./avatar.js";
@@ -47,10 +48,10 @@ export function playerSearch(root, { placeholder = "Type a player…", onPick, b
 
 /** Zero-repeat tracking: localStorage list per game (guests and signed-in users; the server adds account history). */
 export const seen = {
-  get(game) { try { return JSON.parse(localStorage.getItem(`seen:${game}`) || "[]"); } catch { return []; } },
-  add(game, ...keys) { try { const s = new Set(seen.get(game)); keys.forEach((k) => s.add(k)); localStorage.setItem(`seen:${game}`, JSON.stringify([...s].slice(-3000))); } catch {} },
+  get(game) { try { return JSON.parse(localStorage.getItem(userKey(`seen:${game}`)) || "[]"); } catch { return []; } },
+  add(game, ...keys) { try { const s = new Set(seen.get(game)); keys.forEach((k) => s.add(k)); localStorage.setItem(userKey(`seen:${game}`), JSON.stringify([...s].slice(-3000))); } catch {} },
 };
-export const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+export const LS = { get(k, d) { try { const v = localStorage.getItem(userKey(k)); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(userKey(k), JSON.stringify(v)); } catch {} } };
 export async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); return j.data;

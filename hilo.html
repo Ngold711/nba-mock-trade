@@ -58,7 +58,7 @@ import { mountShell } from "./ui/shell.js";
 import { avatar, teamLogo, esc } from "./ui/avatar.js";
 const shell = mountShell({ active: "hilo" });
 const $ = (s) => document.querySelector(s);
-const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+import { LS } from "./ui/arcade-kit.js";                     // per-account progress (ui/scoped.js userKey)
 const STATS = [["pts", "PPG"], ["reb", "RPG"], ["ast", "APG"]];
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let mode = LS.get("hilo:mode", "2k"), pools = { "2k": [], stats: [] }, teams = {}, A = null, B = null, stat = "pts", streak = 0, busy = false;

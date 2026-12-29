@@ -153,6 +153,7 @@ details.help p { margin: 0.4rem 0; line-height: 1.5; }
 <script src="data.js"></script>
 <script type="module">
 import { mountShell } from "./ui/shell.js";
+import { userKey } from "./ui/scoped.js";
 import { createClient } from "./ui/client.js";
 import { avatar, teamLogo, esc } from "./ui/avatar.js";
 import { Spring, createSheet, createToast } from "./ui/motion.js";
@@ -163,8 +164,8 @@ const shell = mountShell({ active: "mcconnell" });
 const sheet = createSheet();
 const toast = createToast();
 const store = {
-  get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  get(k, d = null) { try { const v = JSON.parse(localStorage.getItem(userKey(k))); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(userKey(k), JSON.stringify(v)); } catch {} },
 };
 
 let players = [], byId = {}, pool = [], teams = {}, stats = {};

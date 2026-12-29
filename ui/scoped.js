@@ -14,7 +14,7 @@
 /** Keys that hold personal work. Anything matching must go through sget/sset. */
 export const SCOPED = /^(archive:recent|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot:v2|awards:picks)$/;
 /** Legacy, un-scoped keys from before accounts existed (and the old global chat history). Purged on every load. */
-export const LEGACY = /^(hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;
+export const LEGACY = /^(htx:myteam|hooptrax_ai_threads|hooptrax_ai_active|chat:v1|trade:workspace:v1|draft:v2:\d{4}|draft:simcount:\d{4}|awards:ballot|awards:ballot:v2|awards:picks)$/;
 
 const mem = new Map();
 const LS = () => { try { return window.localStorage; } catch { return null; } };
@@ -22,6 +22,10 @@ const LS = () => { try { return window.localStorage; } catch { return null; } };
 export function currentUid() { try { return LS()?.getItem("htx:uid") || null; } catch { return null; } }
 export const isScoped = (k) => SCOPED.test(k);
 export const scopedKey = (k, uid) => `${k}::u:${uid}`;
+
+/** Storage key for per-person game progress (arcade states, streaks, bests): signed in → scoped to that account,
+ *  guest → the browser's guest slot. Accounts on one device never read each other's progress. */
+export function userKey(k) { const uid = currentUid(); return uid ? scopedKey(k, uid) : k; }
 
 export function sget(k) {
   const uid = currentUid();

@@ -1,10 +1,11 @@
+import { userKey } from "./scoped.js";
 // Daily Gauntlet: today's HoopGrids, NBA Wordle (mcconnell.html) and Hoop Dive in one card, with a combined streak
 // (days on which every daily game was finished; Hoop Dive counts from its launch day) and a shareable recap.
 // Reads each game's own saved state.
 import { gameNumber } from "../service/mcconnell.js";
 import { esc } from "./avatar.js";
 
-const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+const read = (k) => { try { return JSON.parse(localStorage.getItem(userKey(k)) || "null"); } catch { return null; } };
 const DIVE_START = "2026-12-21";                      // streak days before this only needed HoopGrids + Wordle
 const allDone = (s) => s.grids.done && s.mc.done && (s.dive.done || !s.dive.needed);
 const et = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });

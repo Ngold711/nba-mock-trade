@@ -3,6 +3,7 @@
 // viewer's own solved cells, live lottery odds. Nothing here reveals a daily answer (the NBA Wordle grid shows clue
 // colors only; Who He Play For? use players from the ratings feed, not today's puzzle).
 import { esc } from "./avatar.js";
+import { userKey } from "./scoped.js";
 
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 export const logoUrl = (code) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[code] || String(code).toLowerCase()}.png`;
@@ -57,7 +58,7 @@ export function gridsPreview(el, initial) {
   (async () => {
     const get = (u) => fetch(u).then((r) => r.json()).then((j) => j.data).catch(() => null);
     const today = await get("/api/arcade/grid?mode=daily");
-    let st = null; try { st = today && JSON.parse(localStorage.getItem(`grids:state:${today.seed}`) || "null"); } catch {}
+    let st = null; try { st = today && JSON.parse(localStorage.getItem(userKey(`grids:state:${today.seed}`)) || "null"); } catch {}
     const mine = st && Object.keys(st.cells || {}).length;
     if (mine) {
       const cells = today.rows.map((r, i) => today.cols.map((c, j) => { const x = st.cells[`${i}${j}`]; return x ? { name: x.player?.name, nba: x.player?.nba, espn: x.player?.espn, tag: x.pct != null ? pctText(x.pct) : "" } : null; }));

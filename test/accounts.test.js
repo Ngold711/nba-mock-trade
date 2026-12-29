@@ -220,3 +220,22 @@ test("tier lists: validation, post to the Community Feed, Tier Lists filter, fet
   const got = (await client().call(`/api/items/${it.id}`)).body.data.item;
   assert.equal(got.payloadJson.tiers.S[0].n, "Shai Gilgeous-Alexander");
 });
+
+test("favorite team belongs to each account: new accounts start empty, guests get 401, edits never cross accounts", async () => {
+  const a = client(), b = client(), g = client();
+  const IP = { "x-forwarded-for": "198.51.100.7" };                      // own rate-limit bucket for this test's sign-ups
+  await a.call("/api/auth/signup", { method: "POST", body: { email: "ft1@x.co", username: "fan_one", password: "password123", favoriteTeam: "LAL" }, headers: IP });
+  await b.call("/api/auth/signup", { method: "POST", body: { email: "ft2@x.co", username: "fan_two", password: "password123" }, headers: IP });
+  assert.equal((await b.call("/api/me")).body.data.user.favoriteTeam, null);                  // brand-new account: no team
+  assert.equal((await g.call("/api/me")).status, 401);                                           // guests: no profile, no team
+  assert.equal((await g.call("/api/me", { method: "POST", body: { favoriteTeam: "BOS" } })).status, 401);
+  // the client can't pick whose profile to edit: a userId in the body is ignored, the session decides
+  const aId = (await a.call("/api/me")).body.data.user.id;
+  await b.call("/api/me", { method: "POST", body: { favoriteTeam: "BOS", userId: aId, id: aId } });
+  assert.equal((await b.call("/api/me")).body.data.user.favoriteTeam, "BOS");
+  assert.equal((await a.call("/api/me")).body.data.user.favoriteTeam, "LAL");
+  await a.call("/api/me", { method: "POST", body: { favoriteTeam: "NYK" } });
+  assert.equal((await b.call("/api/me")).body.data.user.favoriteTeam, "BOS");
+  await a.call("/api/auth/logout", { method: "POST", body: {}, headers: IP });
+  assert.equal((await a.call("/api/me")).status, 401);                                           // logged out: nothing comes back
+});

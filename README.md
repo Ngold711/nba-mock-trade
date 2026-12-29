@@ -1360,3 +1360,9 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 
 ## Round 64
 - Removed the Daily Gauntlet card from the Arcade. The Live hub's Today row still shows progress in HoopGrids, NBA Wordle and Hoop Dive.
+
+## Round 65: Favorite team and progress are per account
+- Guests have no favorite team: the My Team card shows Sign in. The old browser-wide guest pick (htx:myteam) is deleted and never read.
+- Signed-in accounts pick their team on the card or in their profile; it is saved on the account (server, keyed by the session user). New accounts start with none.
+- Arcade progress (daily states, streaks, bests, seen lists) is stored per account on the device, so two accounts on one browser never see each other's progress.
+- New test: favorite team per account, guest 401, a userId in the body is ignored, logout returns 401.

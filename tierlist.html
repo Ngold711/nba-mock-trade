@@ -71,7 +71,7 @@ import { esc } from "./ui/avatar.js";
 import { saveFlow } from "./ui/account.js";
 const shell = mountShell({ active: "tierlist" });
 const $ = (s) => document.querySelector(s);
-const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+import { LS } from "./ui/arcade-kit.js";                     // per-account progress (ui/scoped.js userKey)
 const TIERS = ["S", "A", "B", "C", "D", "F"];
 const ESPN = { GSW: "gs", NOP: "no", NYK: "ny", SAS: "sa", UTA: "utah", WAS: "wsh" };
 const logo = (abbr) => `https://a.espncdn.com/i/teamlogos/nba/500/${ESPN[abbr] || String(abbr || "").toLowerCase()}.png`;

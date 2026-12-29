@@ -65,6 +65,7 @@
 <script src="data.js"></script>
 <script type="module">
 import { mountShell } from "./ui/shell.js";
+import { userKey } from "./ui/scoped.js";
 mountShell({ active: "arcade" });
 import { traxSvg } from "./ui/mascot.js";
 import { bootData, remember } from "./ui/boot.js";
@@ -78,7 +79,7 @@ $id("pvGrids").addEventListener("htx:preview", (e) => remember("gridPreview", e.
 remember("gridPreview", bootData("gridPreview"));
 rarePreview($id("pvRare"));
 topPlayers().then((ps) => { whoPreview($id("pvWho"), ps); tierPreview($id("pvTier"), ps); hiloPreview($id("pvHilo"), ps); rushPreview($id("pvRush"), ps); });
-try { const s = JSON.parse(localStorage.getItem("mc:stats") || "null"); if (s) document.getElementById("streak").textContent = `Streak ${s.streak || 0}`; } catch {}
+try { const s = JSON.parse(localStorage.getItem(userKey("mc:stats")) || "null"); if (s) document.getElementById("streak").textContent = `Streak ${s.streak || 0}`; } catch {}
 </script>
 </body>
 </html>
