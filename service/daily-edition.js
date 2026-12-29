@@ -1,7 +1,8 @@
 // The Hooptrax Daily: one front page per NBA slate (the night's games, by Eastern date).
 //
 // When it prints: 5 minutes after the slate's last game goes final (late West Coast games past midnight ET still count
-// toward that night). A date with no games prints at 10:00 PM ET. Each slate prints once (published_slates lock).
+// toward that night). A date with no games prints at 11:00 PM ET. Each slate prints once (published_slates lock), and
+// there is only ever one edition: a new one replaces the last in place (no archive).
 // What it covers: the whole news cycle since the previous edition (about 24 hours), on court AND off: trades, signings,
 // injuries, firings, ESPN-reported news and insider reports, plus the slate's games. The biggest story leads, whatever
 // it is; a game recap leads only when nothing bigger happened. Final scores sit in their own strip at the bottom.
@@ -12,7 +13,7 @@
 // and every number in its copy must appear in the referenced facts; anything that fails falls back to copy written
 // here straight from the data. Scores and stat lines are never written by the model.
 
-export const EDITION_HOUR = 22;                                       // 10:00 PM America/New_York
+export const EDITION_HOUR = 23;                                       // off days: 11:00 PM America/New_York
 export const FIRST_EDITION = "2026-12-06";                            // VOL. I · NO. 1
 const GAME_LEN_MS = 140 * 60e3;                                       // tip to final, for placing a game in a window
 
@@ -271,7 +272,7 @@ Answer JSON only: {"lead":{"ref":n,"headline":"","story":""},"briefs":[{"ref":n,
     else if (lc.kind === "game" && lc.top?.headshot) lead.photo = { src: lc.top.headshot, caption: `${lc.top.name}: ${lc.top.line} vs. ${lc.top.team === lc.home.abbr ? lc.away.name : lc.home.name}.`, portrait: true };
   }
   return {
-    date, number: editionNumber(date), publishedAt: new Date(publishedAt).toISOString(), offDay: !games.length,
+    id: `${date}@${new Date(publishedAt).toISOString()}`, date, number: editionNumber(date), publishedAt: new Date(publishedAt).toISOString(), offDay: !games.length,
     window: { start: new Date(win.start).toISOString(), end: new Date(win.end).toISOString() }, builtAt: now.toISOString(), editor,
     lead, wire: wireRefs.map(piece).filter(Boolean),
     scores: finals.map((g) => ({ gameId: g.gameId, away: g.away, home: g.home, ot: g.ot, periods: g.periods, top: g.top ? `${g.top.short || g.top.name}: ${g.top.line}` : "" })),

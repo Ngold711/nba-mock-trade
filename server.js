@@ -750,20 +750,25 @@ async function geminiJson(prompt) {
   }
   throw new Error("model-unavailable");
 }
-/* ---------------- The Hooptrax Daily: one front page per slate, 5 minutes after the final buzzer ----------------
-   The press checks every minute: once every game of a slate (Eastern date) is final, it waits 5 minutes, then builds that
-   night's edition from the whole news cycle since the previous one (service/daily-edition.js) and publishes it once
-   (published_slates lock + daily_editions row in Postgres, or the JSON store). No games that date: prints at 10 PM ET.
-   Without a database, editions live in memory and past ones are rebuilt from the feeds after a restart. */
+/* ---------------- The Hooptrax Daily: one active edition, replaced in place ----------------
+   The press checks every minute. Once every game of a slate (Eastern date) is final, it waits 5 minutes, then builds that
+   night's edition from the whole news cycle since the last one (service/daily-edition.js) and publishes it into the single
+   active slot (daily_editions keeps one row; the old edition is deleted in the same statement). A date with no games
+   prints at 11:00 PM ET. A published_slates lock makes each slate print once. There is no archive.
+   Without a database, the active edition lives in memory; after a restart the newest finished slate is rebuilt. */
 import { buildEdition, pressTime, etDate, shiftDate, FIRST_EDITION, PRINT_DELAY_MS } from "./service/daily-edition.js";
-const editionMem = new Map(), allFinalSeen = new Map(), pressing = new Map();
+let active = null;                                                    // the one live edition
+const allFinalSeen = new Map(), pressing = new Map();
 const editionStore = () => Promise.race([acct().catch(() => null), new Promise((r) => setTimeout(r, 1500, null))]);
 const slateGames = (date) => store.get("scoreboard", { date: date.replace(/-/g, "") }).then((r) => r.data?.games || null).catch(() => null);
-async function savedEdition(date) {
-  if (editionMem.has(date)) return editionMem.get(date);
-  const db = await editionStore(), ed = await db?.getEdition?.(date).catch(() => null);
-  if (ed) editionMem.set(date, ed);
-  return ed || null;
+let activeLoaded = null;
+/** The active edition (memory, else the database's single row). */
+async function activeEdition() {
+  if (active) return active;
+  activeLoaded ||= (async () => { const db = await editionStore(); const ed = await db?.activeEdition?.().catch(() => null); if (ed && (!active || ed.date > active.date)) active = ed; })()
+    .finally(() => { activeLoaded = null; });
+  await activeLoaded;
+  return active;
 }
 async function composeEdition(date, games, publishedAt) {
   const [articles, players, ratings] = await Promise.all([
@@ -775,8 +780,8 @@ async function composeEdition(date, games, publishedAt) {
   const faces = new Map((Array.isArray(players) ? players : players?.players || []).filter((p) => p?.name && p.headshot).map((p) => [p.name.toLowerCase(), { src: p.headshot, name: p.name }]));
   const stars = ratings.filter((p) => p?.name && +p.ovr >= 80).map((p) => [p.name, +p.ovr]).sort((x, y) => y[1] - x[1]);
   const starIn = (text) => { const t = String(text || ""); for (const [n, o] of stars) if (t.includes(n)) return o; return 0; };
-  // the news cycle: from the previous edition's press time (when we have it) to this one
-  const prev = await savedEdition(shiftDate(date, -1)), pa = prev ? Date.parse(prev.publishedAt) : NaN;
+  // the news cycle: from the outgoing edition's press time (when it's the night before) to this one
+  const prev = await activeEdition(), pa = prev && prev.date < date ? Date.parse(prev.publishedAt) : NaN;
   const start = pa > publishedAt - 36 * 3600e3 && pa < publishedAt - 6 * 3600e3 ? pa : publishedAt - 864e5;
   return buildEdition(date, { games, window: { start, end: publishedAt }, publishedAt, archive: [...newsArchive.items.values()], articles, starIn,
     ai: process.env.GEMINI_API_KEY ? geminiJson : null, faceFor });
@@ -788,13 +793,15 @@ async function composeEdition(date, games, publishedAt) {
     return null;
   }
 }
-/** Publish slate `date` if it's time and it isn't out yet. Idempotent: once per slate (in memory and in the database lock). */
+const slateDone = (g) => g.status?.completed || /POSTPONED|CANCEL|SUSPEND|FORFEIT/i.test(g.status?.name || "");
+/** Publish slate `date` into the active slot if it's time. Once per slate; never replaces a newer edition. */
 function pressSlate(date, now = Date.now()) {
   if (pressing.has(date)) return pressing.get(date);
   const p = (async () => {
-    if (await savedEdition(date)) return "published";
+    const cur = await activeEdition();
+    if (cur && cur.date >= date) return cur.date === date ? "published" : "superseded";
     const games = await slateGames(date); if (!games) return "no-data";
-    if (games.length && games.every((g) => g.status?.completed || /POSTPONED|CANCEL|SUSPEND|FORFEIT/i.test(g.status?.name || ""))) { if (!allFinalSeen.has(date)) allFinalSeen.set(date, now); }
+    if (games.length && games.every(slateDone)) { if (!allFinalSeen.has(date)) allFinalSeen.set(date, now); }
     else allFinalSeen.delete(date);
     const t = pressTime(date, games, { now, seenAt: allFinalSeen.get(date) ?? null });
     if (!t.ready) return t.offDay ? "off-day" : t.at ? "settling" : "in-progress";
@@ -802,10 +809,10 @@ function pressSlate(date, now = Date.now()) {
     if (!ed.lead && !ed.scores.length) return "empty";                // feeds unreachable: try again next tick
     const db = await editionStore();
     if (db?.claimSlate && !(await db.claimSlate(date).catch(() => true))) {   // another instance printed it: use theirs
-      if (await savedEdition(date)) return "published";
-      editionMem.set(date, ed); return "published";                    // locked but never saved: serve ours, don't overwrite
+      const theirs = await db.activeEdition?.().catch(() => null);
+      active = theirs && theirs.date >= date ? theirs : ed; return "published";
     }
-    editionMem.set(date, ed);
+    active = ed;                                                      // swap: the old edition is gone the moment this lands
     await db?.putEdition?.(date, ed).catch((e) => log(`[daily] save ${date} failed (${e.message})`));
     log(`[daily] published ${date} No. ${ed.number} at ${ed.publishedAt}: lead "${ed.lead?.headline || "-"}" (${ed.lead?.kind || "-"}), ${ed.scores.length} finals, editor ${ed.editor}`);
     return "published";
@@ -815,38 +822,31 @@ function pressSlate(date, now = Date.now()) {
 }
 /** Tonight's slate: yesterday's if it hasn't printed yet (late West Coast games), else today's. */
 async function tonight() {
-  const today = etDate(), y = shiftDate(today, -1);
-  const date = (await savedEdition(y)) || (await pressSlate(y)) === "published" ? today : y;
+  const today = etDate(), y = shiftDate(today, -1), cur = await activeEdition();
+  const date = cur && cur.date >= y ? today : y;
   const games = (await slateGames(date)) || [];
-  const done = games.filter((g) => g.status?.completed || /POSTPONED|CANCEL|SUSPEND/i.test(g.status?.name || "")).length;
-  const published = Boolean(await savedEdition(date));
+  const done = games.filter(slateDone).length, published = Boolean(cur && cur.date >= date);
   return { date, games: games.length, final: done, published, offDay: !games.length,
     state: published ? "published" : !games.length ? "off-day" : done < games.length ? (games.some((g) => g.status?.state === "in") ? "live" : "scheduled") : "settling",
-    printsAt: !games.length ? null : allFinalSeen.has(date) ? new Date(allFinalSeen.get(date) + PRINT_DELAY_MS).toISOString() : null };
+    printsAt: !games.length || published ? null : allFinalSeen.has(date) ? new Date(allFinalSeen.get(date) + PRINT_DELAY_MS).toISOString() : null };
 }
-let backfilled = null;
-/** After a start: put the past week's slates on file (oldest first, so each knows its predecessor's press time). */
-function backfill() {
-  return (backfilled ||= (async () => {
+let started = null;
+/** After a start with nothing on file: print the newest slate that's finished (today, else the nights before). */
+function ensureActive() {
+  return (started ||= (async () => {
     await seedArchive();
+    if (await activeEdition()) return;
     const today = etDate();
-    for (let i = 7; i >= 1; i--) { const d = shiftDate(today, -i); if (d >= FIRST_EDITION) await pressSlate(d); }
+    for (let i = 0; i <= 7; i++) { const d = shiftDate(today, -i); if (d < FIRST_EDITION) break; if ((await pressSlate(d)) === "published") break; }
   })());
 }
 async function runPress() { const today = etDate(); for (const d of [shiftDate(today, -1), today]) await pressSlate(d); }
-const listDates = async () => {
-  const db = await editionStore(), saved = (await db?.editionDates?.(14).catch(() => [])) || [];
-  return [...new Set([...editionMem.keys(), ...saved])].sort().reverse().slice(0, 7);
-};
-async function dailyRoute(req, res, m, q) {
-  if (!editionMem.size) await backfill();
-  const [dates, now] = await Promise.all([listDates(), tonight().catch(() => null)]);
-  const date = q.get("date") || dates[0];
-  const edition = date ? await savedEdition(date) : null;
-  if (q.get("date") && !edition) return json(res, 404, { error: "No edition for that date" });
-  return json(res, 200, { data: { edition, dates, tonight: now } });
+async function dailyRoute(req, res) {
+  if (!(await activeEdition())) await ensureActive();
+  const [edition, now] = await Promise.all([activeEdition(), tonight().catch(() => null)]);
+  return json(res, 200, { data: { edition, id: edition?.id || null, tonight: now } });
 }
-export const _daily = { editionMem, composeEdition, pressSlate };
+export const _daily = { composeEdition, pressSlate, get active() { return active; } };
 
 /* ---------------- GM Lab card: live award-ladder leaders from the same model awards.html runs (5-min cache) ---------------- */
 import { computeAwards } from "./service/awards.js";
@@ -2113,7 +2113,7 @@ export function startPolling() {
   stops.push(store.watch("injuries", {}, (list) => { seedArchive().then(() => newsArchive.add(injuryReportItems(list))); }));
   setTimeout(() => sweepNews("full").catch((e) => log(`[news] sweep failed (${e.message})`)), 20e3).unref?.();
   const newsHot = setInterval(() => sweepNews("hot").catch(() => {}), 3 * 60e3); newsHot.unref?.();
-  setTimeout(() => backfill().then(runPress), 20e3).unref?.();        // after the archive seeds
+  setTimeout(() => ensureActive().then(runPress), 20e3).unref?.();    // after the archive seeds
   const press = setInterval(() => runPress(), 60e3); press.unref?.(); // every minute: 5 min after the last final, it prints
   const newsFull = setInterval(() => sweepNews("full").catch(() => {}), 30 * 60e3); newsFull.unref?.();
   setTimeout(() => pollRumorRss().catch(() => {}), 30e3).unref?.();

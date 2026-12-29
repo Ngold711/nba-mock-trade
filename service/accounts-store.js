@@ -190,7 +190,8 @@ export function createJsonStore(file) {
     async getProspects(year) { await load(); return Object.values(db.prospects[year] || {}); },
     /* ---- daily_editions: The Hooptrax Daily, one finished front page per date (YYYY-MM-DD) ---- */
     async getEdition(date) { await load(); return db.editions[date] || null; },
-    async putEdition(date, edition) { await load(); db.editions[date] = edition; flush(); return true; },
+    async putEdition(date, edition) { await load(); db.editions = { [date]: edition }; flush(); return true; },   // replaces the active edition
+    async activeEdition() { await load(); const d = Object.keys(db.editions).sort().pop(); return d ? db.editions[d] : null; },
     /** Idempotency lock: true only for the first caller per slate. */
     async claimSlate(date) { await load(); if (db.slates[date]) return false; db.slates[date] = new Date().toISOString(); flush(); return true; },
     async editionDates(limit = 14) { await load(); return Object.keys(db.editions).sort().reverse().slice(0, limit); },
@@ -558,10 +559,16 @@ export async function createPgStore(url, { Pool } = {}) {
       const { rows } = await q("SELECT edition FROM daily_editions WHERE edition_date = $1", [date]);
       return rows[0]?.edition || null;
     },
+    /** One active edition: the new one goes in and every older one is removed, in one transaction. */
     async putEdition(date, edition) {
-      await q(`INSERT INTO daily_editions (edition_date, edition) VALUES ($1, $2)
+      await q(`WITH gone AS (DELETE FROM daily_editions WHERE edition_date <> $1)
+        INSERT INTO daily_editions (edition_date, edition) VALUES ($1, $2)
         ON CONFLICT (edition_date) DO UPDATE SET edition = EXCLUDED.edition, created_at = now()`, [date, JSON.stringify(edition)]);
       return true;
+    },
+    async activeEdition() {
+      const { rows } = await q("SELECT edition FROM daily_editions ORDER BY edition_date DESC LIMIT 1");
+      return rows[0]?.edition || null;
     },
     async claimSlate(date) {
       const { rows } = await q("INSERT INTO published_slates (slate_date) VALUES ($1) ON CONFLICT DO NOTHING RETURNING slate_date", [date]);

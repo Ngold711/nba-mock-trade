@@ -8,20 +8,17 @@ const FONTS = "https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&famil
 const KICKER = { game: "Final", trade: "Trade", agreed: "Agreement", signing: "Signing", contract: "Contract", release: "Release", fire: "Front Office", hire: "Front Office", suspension: "Discipline", injury: "Injury Report", news: "League", rumor: "Report", assignment: "Assignment", other: "Transaction" };
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
-const etToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-const shift = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const longDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" }).toUpperCase();
-const pillLabel = (d) => { const t = etToday(); if (d === t) return "Today"; if (d === shift(t, -1)) return "Yesterday"; const x = new Date(`${d}T12:00:00Z`); return `${x.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" })} ${x.getUTCDate()}`; };
 /** Volume = NBA season (I = 2026–27, which this paper launched in); a season turns over in October. */
 const volume = (d) => { const [y, m] = d.split("-").map(Number); const v = (m >= 10 ? y : y - 1) - 2026; return ROMAN[Math.max(0, v)] || String(v + 1); };
 
 /** GET /api/daily with retries while the server is still putting the edition together (503 "warming"). */
-async function load(date) {
+async function load() {
   const until = Date.now() + 25e3;
   for (;;) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12e3);
     try {
-      const r = await fetch(`/api/daily${date ? `?date=${date}` : ""}`, { signal: ctl.signal });
+      const r = await fetch("/api/daily", { signal: ctl.signal });
       if (r.ok) return (await r.json()).data;
       if (r.status !== 503 || Date.now() > until) return null;
     } catch { if (Date.now() > until) return null; } finally { clearTimeout(t); }
@@ -40,14 +37,15 @@ const etTime = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "A
 /** Tonight's edition, while it isn't out yet. */
 function statusLine(t) {
   if (!t || t.published) return "";
-  if (t.offDay) return "Tonight's edition · prints 10:00 PM ET";
+  if (t.offDay) return "Tonight's edition · prints 11:00 PM ET";
   if (t.printsAt) return `Tonight's edition · prints ${etTime(t.printsAt)} ET`;
   return "Tonight's edition · prints 5m after final buzzer";
 }
-/* unread: the newest edition date this person has opened (per account on shared devices) */
-const SEEN = "daily:seen";
-const seenDate = () => { try { return localStorage.getItem(userKey(SEEN)) || ""; } catch { return ""; } };
-const markSeen = (d) => { try { if (d) localStorage.setItem(userKey(SEEN), d); } catch {} dispatchEvent(new Event("htx:daily-seen")); };
+/* unread: the id of the last edition this person opened (per account on shared devices); a new edition id shows the dot */
+const SEEN = "daily:seen-id";
+const seenId = () => { try { return localStorage.getItem(userKey(SEEN)) || ""; } catch { return ""; } };
+const markSeen = (id) => { try { if (id) localStorage.setItem(userKey(SEEN), id); } catch {} dispatchEvent(new Event("htx:daily-seen")); };
+const idOf = (d) => d?.id || d?.edition?.id || (d?.edition ? `${d.edition.date}@${d.edition.publishedAt}` : "");
 
 let shared = null;                                                    // one /api/daily load for the card and the launcher
 const latest = () => (shared ||= load().then((d) => { if (!d) shared = null; return d; }));
@@ -82,7 +80,7 @@ export function mountDailyLauncher() {
   b.innerHTML = `${ICON}<span>Daily</span><i class="dly-dot" hidden aria-hidden="true"></i>`;
   document.body.append(b);
   const dot = b.querySelector(".dly-dot");
-  const paint = (d) => { const newest = d?.dates?.[0]; const fresh = Boolean(newest && newest !== seenDate()); dot.hidden = !fresh; b.setAttribute("aria-label", `Open The Hooptrax Daily${fresh ? " (new edition)" : ""}`); };
+  const paint = (d) => { const id = idOf(d); const fresh = Boolean(id && id !== seenId()); dot.hidden = !fresh; b.setAttribute("aria-label", `Open The Hooptrax Daily${fresh ? " (new edition)" : ""}`); };
   let data = null;
   const refresh = () => latest().then((d) => { data = d; paint(d); });
   refresh();
@@ -99,10 +97,10 @@ export function openDaily(preloaded = null, { from = null } = {}) {
   if (open) return; css();
   const ov = document.createElement("div");
   ov.className = "dly-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "The Hooptrax Daily");
-  ov.innerHTML = `<div class="dly-bar"><button type="button" class="dly-x" aria-label="Close">×</button><div class="dly-dates" role="tablist" aria-label="Edition"></div></div>
+  ov.innerHTML = `<div class="dly-bar"><button type="button" class="dly-x" aria-label="Close">×</button></div>
     <div class="dly-stage"><article class="dly-paper" tabindex="-1"><div class="dly-crease" aria-hidden="true"></div><div class="dly-body"><p class="dly-wait">Printing…</p></div></article></div>`;
   document.body.append(ov); document.documentElement.classList.add("dly-lock");
-  const paper = ov.querySelector(".dly-paper"), body = ov.querySelector(".dly-body"), datesEl = ov.querySelector(".dly-dates");
+  const paper = ov.querySelector(".dly-paper"), body = ov.querySelector(".dly-body");
   // unfold from the launcher: the paper scales out of (and back into) the button's corner
   const origin = () => {
     if (!from?.isConnected) { paper.style.transformOrigin = "50% 0"; return; }
@@ -123,19 +121,10 @@ export function openDaily(preloaded = null, { from = null } = {}) {
   ov.addEventListener("click", (e) => { if (e.target === ov || e.target.classList.contains("dly-stage")) close(); });
   open = { close };
 
-  let dates = [];
   const show = (d) => {
-    dates = d?.dates || dates;
-    const cur = d?.edition?.date;
-    datesEl.innerHTML = dates.slice(0, 5).map((x) => `<button type="button" role="tab" data-d="${x}" aria-selected="${x === cur}">${pillLabel(x)}</button>`).join("");
-    body.innerHTML = d?.edition ? page(d.edition) : `<p class="dly-wait">${d ? "No edition for this date." : "The press is offline. Try again shortly."}</p>`;
+    body.innerHTML = d?.edition ? page(d.edition) : `<p class="dly-wait">${d ? "The first edition prints after tonight's games." : "The press is offline. Try again shortly."}</p>`;
     paper.scrollTop = 0; ov.querySelector(".dly-stage").scrollTop = 0;
   };
-  datesEl.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-d]"); if (!b || b.getAttribute("aria-selected") === "true") return;
-    datesEl.querySelectorAll("[data-d]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-    body.classList.add("dim"); const d = await load(b.dataset.d); body.classList.remove("dim"); show(d);
-  });
   // swipe down (from the top of the sheet) to fold it away
   const stage = ov.querySelector(".dly-stage"); let y0 = null, dy = 0;
   stage.addEventListener("touchstart", (e) => { y0 = stage.scrollTop <= 0 ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
@@ -143,7 +132,7 @@ export function openDaily(preloaded = null, { from = null } = {}) {
   stage.addEventListener("touchend", () => { if (y0 == null) return; paper.style.transition = ""; paper.style.transform = ""; if (dy > 110) close(); y0 = null; });
   origin();
   requestAnimationFrame(() => requestAnimationFrame(() => { ov.classList.add("in"); paper.focus({ preventScroll: true }); }));
-  (preloaded ? Promise.resolve(preloaded) : load()).then((d) => { show(d); if (d?.edition && d.edition.date === d.dates?.[0]) markSeen(d.edition.date); });
+  (preloaded ? Promise.resolve(preloaded) : load()).then((d) => { show(d); markSeen(idOf(d)); });
 }
 
 function photo(p) {
@@ -158,7 +147,7 @@ function scoreBox(s) {
 function page(e) {
   const L = e.lead;
   return `<header class="dly-mast"><h1>The Hooptrax Daily</h1>
-      <div class="dly-meta"><span>VOL. ${volume(e.date)} · NO. ${e.number}</span><span>${longDate(e.date)}</span><span>${e.publishedAt ? `FINAL EDITION · PUBLISHED ${etTime(e.publishedAt).toUpperCase()} ET` : "FINAL EDITION"}</span></div></header>
+      <div class="dly-meta"><span>VOL. ${volume(e.date)} · NO. ${e.number}</span><span>${longDate(e.date)}${e.publishedAt ? ` · PUBLISHED ${etTime(e.publishedAt).toUpperCase()} ET` : ""}</span><span>FINAL EDITION</span></div></header>
     <div class="dly-grid">
       <section class="dly-lead">${L ? `<div class="dly-kick">${KICKER[L.kind] || "League"}</div><h2>${esc(L.headline)}</h2>${photo(L.photo)}<p class="dly-story${L.story.length > 150 ? " cap" : ""}">${esc(L.story)}</p>` : `<p class="dly-wait">A quiet day around the league.</p>`}</section>
       <aside class="dly-side"><h3>In Brief</h3>${e.wire.map((w) => `<div class="dly-brief"><div class="dly-kick">${KICKER[w.kind] || "League"}</div><h4>${esc(w.headline)}</h4><p>${esc(w.story)}</p></div>`).join("") || `<p class="dly-none">No other news.</p>`}</aside>
@@ -199,10 +188,7 @@ html.dly-lock .dly-fab{opacity:0;pointer-events:none;transition:opacity .2s}
 .dly-ov.out{background:rgba(10,10,10,0)}
 .dly-bar{display:flex;align-items:center;gap:.6rem;padding:max(.6rem,env(safe-area-inset-top)) .8rem .6rem;opacity:0;transition:opacity .3s .2s}
 .dly-ov.in .dly-bar{opacity:1}.dly-ov.out .dly-bar{opacity:0;transition-delay:0s}
-.dly-x{flex:none;width:2.25rem;height:2.25rem;border-radius:999px;border:0;background:rgba(255,255,255,.16);color:#fff;font:400 1.5rem/1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(10px)}
-.dly-dates{display:flex;gap:.3rem;overflow-x:auto;scrollbar-width:none;padding:.2rem;border-radius:999px;background:rgba(255,255,255,.14);backdrop-filter:blur(10px)}
-.dly-dates button{flex:none;border:0;border-radius:999px;padding:.42rem .75rem;background:transparent;color:rgba(255,255,255,.85);font:600 .78rem/1 -apple-system,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-.dly-dates button[aria-selected="true"]{background:#fff;color:#111}
+.dly-x{flex:none;margin-left:auto;width:2.25rem;height:2.25rem;border-radius:999px;border:0;background:rgba(255,255,255,.16);color:#fff;font:400 1.5rem/1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(10px)}
 .dly-stage{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;perspective:1400px;padding:0 .6rem max(1.2rem,env(safe-area-inset-bottom))}
 .dly-paper{position:relative;max-width:1080px;margin:0 auto;background:var(--paper);color:var(--ink);border-radius:3px;outline:none;
   box-shadow:0 30px 60px -20px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.25);transform-origin:50% 0;transform:rotateX(-88deg) scaleY(.6);opacity:0;

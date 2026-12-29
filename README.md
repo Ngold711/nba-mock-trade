@@ -1380,3 +1380,8 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - If Gemini picks a recap over clearly bigger off-court news, the bigger story keeps the banner.
 - Masthead: FINAL EDITION · PUBLISHED h:mm AM ET. The News card shows Tonight's edition · prints 5m after final buzzer while games are on.
 - Live has a floating Daily launcher (bottom-left, above the tab bar) with an unread dot for a new edition; the paper unfolds out of it and folds back on close, Esc or swipe down.
+
+## Round 68: One active edition
+- The Daily keeps exactly one edition. A new one replaces it in place (daily_editions holds one row; the old one is deleted in the same statement) the moment it publishes: 5 minutes after the slate's last final on game days, 11:00 PM ET on days with no games.
+- No date pills or archive: the masthead shows the edition's date and publish time. /api/daily returns { edition, id, tonight }.
+- The unread dot on the Live launcher keys on the edition id, so every new edition shows it until opened.

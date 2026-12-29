@@ -1,6 +1,10 @@
 // The Hooptrax Daily: press timing per slate, story selection by significance, and the number-check on the editor's copy.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createJsonStore } from "../service/accounts-store.js";
 import { etInstant, editionNumber, pressTime, PRINT_DELAY_MS, newsFacts, buildEdition, grounded, whoIn, gameWeight, slateFinals } from "../service/daily-edition.js";
 
 const lead = (cat, value, id, name) => ({ category: cat, value: String(value), athlete: { id, name, shortName: name.replace(/^(\w)\w* /, "$1. "), headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png` } });
@@ -11,13 +15,13 @@ const game = (id, date, [aa, as], [ha, hs], leaders = [], status = { completed: 
 });
 const WIN = { start: Date.parse("2026-12-28T06:00:00Z"), end: Date.parse("2026-12-29T06:00:00Z") };
 
-test("off days print at 10:00 PM Eastern (EST and EDT); editions number from Dec 6, 2026", () => {
-  assert.equal(new Date(etInstant("2026-12-29")).toISOString(), "2026-12-30T03:00:00.000Z");
-  assert.equal(new Date(etInstant("2026-07-01")).toISOString(), "2026-07-02T02:00:00.000Z");
+test("off days print at 11:00 PM Eastern (EST and EDT); editions number from Dec 6, 2026", () => {
+  assert.equal(new Date(etInstant("2026-12-29")).toISOString(), "2026-12-30T04:00:00.000Z");
+  assert.equal(new Date(etInstant("2026-07-01")).toISOString(), "2026-07-02T03:00:00.000Z");
   assert.equal(editionNumber("2026-12-29"), 24);
-  const t = pressTime("2027-02-13", [], { now: Date.parse("2027-02-14T02:59:00Z") });
+  const t = pressTime("2027-02-13", [], { now: Date.parse("2027-02-14T03:59:00Z") });
   assert.equal(t.offDay, true); assert.equal(t.ready, false);
-  assert.equal(pressTime("2027-02-13", [], { now: Date.parse("2027-02-14T03:00:00Z") }).ready, true);
+  assert.equal(pressTime("2027-02-13", [], { now: Date.parse("2027-02-14T04:00:00Z") }).ready, true);
 });
 
 test("a slate prints 5 minutes after its last game goes final, late West Coast games included", () => {
@@ -101,4 +105,14 @@ test("player names come out of official log lines; one item per story", () => {
     { id: "3", tab: "move", kind: "assignment", source: "playerNews", date: at, title: "Brooklyn recalled Saraf from the G League's Long Island Nets" },
   ], WIN);
   assert.equal(got.length, 1); assert.equal(got[0].w, 88);
+});
+
+test("one active edition: publishing replaces the last one in place; each slate is claimed once", async () => {
+  const st = createJsonStore(join(mkdtempSync(join(tmpdir(), "htx-daily-")), "s.json"));
+  await st.putEdition("2026-12-27", { id: "a", date: "2026-12-27" });
+  await st.putEdition("2026-12-28", { id: "b", date: "2026-12-28" });
+  assert.equal((await st.activeEdition()).id, "b");
+  assert.equal(await st.getEdition("2026-12-27"), null);                // the old edition is gone
+  assert.equal(await st.claimSlate("2026-12-29"), true);
+  assert.equal(await st.claimSlate("2026-12-29"), false);
 });
