@@ -1385,3 +1385,10 @@ This round replaces the Round 39 backdrop, the Round 2 LED board and the Whose K
 - The Daily keeps exactly one edition. A new one replaces it in place (daily_editions holds one row; the old one is deleted in the same statement) the moment it publishes: 5 minutes after the slate's last final on game days, 11:00 PM ET on days with no games.
 - No date pills or archive: the masthead shows the edition's date and publish time. /api/daily returns { edition, id, tonight }.
 - The unread dot on the Live launcher keys on the edition id, so every new edition shows it until opened.
+
+## Round 69: Hoop Dive rebuilt as a shot meter
+- Six shot tiers by fame among the valid answers: Half-Court 100, Logo Shot 70, Three-Pointer 50, Two-Pointer 35, Dunk 20 (also every cult-hero pick), Free Throw 10. Max 700; 250 wins.
+- One try per round: a wrong player is a Miss (0), the clock running out is an Airball (0). Players can be reused. Typing a name that is not in the list does not count as a shot.
+- The court is a live shot chart: the ball runs out from the free-throw line to the tier spot and flies to the rim; each round leaves a mark. A meter fills toward the 250 win line.
+- The reveal shows only your player and points. The "rarest/most famous answers" endpoint (dive-reveal) is removed.
+- Summary: score / 700, WIN (with daily win streak) or STREAK LOST, 7 round badges, emoji-grid Share.

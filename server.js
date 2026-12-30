@@ -1447,7 +1447,7 @@ async function standingsHubRoute(req, res, m, q) {
   return json(res, 200, { data: { phase: last ? "playoffs" : phase, year, season: `${year - 1}–${String(year).slice(2)}`, last, regular: standings, cup, playoffs, asOf: new Date().toISOString() } });
 }
 /* ---------------- Arcade trivia: HoopGrids (player_facts.json, mirrored to Postgres) ---------------- */
-import { enrich as diveEnrich, makeRound as diveRound, check as diveCheck, answers as diveAnswers, dailyKey as diveDaily, TIERS as DIVE_TIERS, ROUND as DIVE_ROUND, SECONDS as DIVE_SECONDS, METERS as DIVE_METERS, ZONES as DIVE_ZONES, RANKS as DIVE_RANKS } from "./service/dive-engine.js";
+import { enrich as diveEnrich, makeRound as diveRound, check as diveCheck, dailyKey as diveDaily, TIERS as DIVE_TIERS, ROUND as DIVE_ROUND, SECONDS as DIVE_SECONDS, MAX as DIVE_MAX, WIN as DIVE_WIN, MISS as DIVE_MISS, AIRBALL as DIVE_AIRBALL } from "./service/dive-engine.js";
 import { attachSeasons, cellProof, makeGrid, checkCell, makeReverse, checkReverse, answers as gridAnswers, CAT as GRID_CAT, dailySeed, rarityScore } from "./service/grid.js";
 let factsP = null;
 // HoopGrids checks team squares season by season, so the season table (niche_seasons.json) is joined in here.
@@ -1658,11 +1658,11 @@ async function arcadeRoute(req, res, m, q) {
       const pz = makeReverse(F.players, seed), r = checkReverse(F.players, pz, (rows || []).map(String), (cols || []).map(String));
       return json(res, 200, { data: { ...r, answer: r.ok ? pz.answer : undefined } });
     }
-    case "dive": {                                           // Hoop Dive: 7 prompts, any player who fits, rarer = more points
+    case "dive": {                                           // Hoop Dive: 7 prompts, one shot each, rarer player = longer shot = more points
       const mode = q.get("mode") === "endless" ? "endless" : "daily", date = okDate(q.get("date"));
       const seed = mode === "daily" ? diveDaily(date) : `rand:${String(q.get("seed") || Math.random().toString(36).slice(2, 10)).replace(/[^a-z0-9]/gi, "").slice(0, 24)}`;
       const rd = diveRoundFor(await diveFacts(F), seed);
-      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: DIVE_SECONDS, round: DIVE_ROUND, tiers: DIVE_TIERS, meters: DIVE_METERS, zones: DIVE_ZONES, ranks: DIVE_RANKS } });
+      return json(res, 200, { data: { ...rd, mode, date: mode === "daily" ? date : null, today: easternToday(), seconds: DIVE_SECONDS, round: DIVE_ROUND, tiers: DIVE_TIERS, miss: DIVE_MISS, airball: DIVE_AIRBALL, max: DIVE_MAX, win: DIVE_WIN } });
     }
     case "dive-guess": {
       const { seed, idx, playerId } = body || {};
@@ -1671,17 +1671,10 @@ async function arcadeRoute(req, res, m, q) {
       if (!pr) return json(res, 400, { error: "Unknown prompt" });
       if (!p) return json(res, 400, { error: "Pick a player from the list" });
       const c = diveCheck(E, pr.key, p.id);
-      if (!c.ok) return json(res, 200, { data: { ok: false, player: card(p) } });
+      if (!c.ok) return json(res, 200, { data: { ok: false, player: card(p) } });          // one try: the page books it as a Miss
       const r = await store.recordPick(`dive:${seed}`, String(+idx), p.id).catch(() => null);
       // Real "% who picked him" once 20+ people have answered this prompt; before that, a labelled fame-based estimate.
       return json(res, 200, { data: { ...c, player: card(p), pct: r?.total >= 20 ? Math.round((r.count / r.total) * 1000) / 10 : null, picks: r?.total || 0 } });
-    }
-    case "dive-reveal": {                                    // after a prompt: the least-famous answers and the most famous ones
-      const seed = String(q.get("seed") || ""), idx = +q.get("idx");
-      if (!/^(daily:\d{4}-\d{2}-\d{2}|rand:[a-z0-9]{1,24})$/i.test(seed)) return json(res, 400, { error: "Unknown round" });
-      const E = await diveFacts(F), pr = diveRoundFor(E, seed).prompts[idx]; if (!pr) return json(res, 400, { error: "Unknown prompt" });
-      const list = diveAnswers(E, pr.key), row = (x) => ({ ...card(x.p), tier: x.tier, label: x.label, pts: x.pts, proof: x.proof, rank: x.rank, est: x.est });
-      return json(res, 200, { data: { n: list.length, rarest: list.slice(0, 3).map(row), famous: list.slice(-3).reverse().map(row) } });
     }
     case "finish": {                                         // save a finished game (signed-in) → leaderboard + history
       const { game, seed, score, result } = body || {};

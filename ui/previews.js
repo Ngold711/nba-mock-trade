@@ -92,10 +92,10 @@ export function rushPreview(el, players) {
   el.innerHTML = `<div class="pv-rush" aria-hidden="true">${ps.map((p, i) => `<span style="--y:${i * 0.3}rem">${mini(p, "pr-face")}</span>`).join("")}</div>`;
 }
 
-/** Hoop Dive: a depth gauge filling down through the tiers (static, no data needed). */
+/** Hoop Dive: shot tiers, longest shot = most points (static, no data needed). */
 export function rarePreview(el) {
   if (!el) return;
-  const rows = [["🦄 Unicorn", 100, "#AF52DE"], ["🟦 Sixth Man", 60, "#0A84FF"], ["🟧 Common", 10, "#FF8A00"]];
+  const rows = [["Half-Court", 100, "#AF52DE"], ["Three", 50, "#0A84FF"], ["Free Throw", 10, "#8E8E93"]];
   el.innerHTML = `<div class="pv-rare" aria-hidden="true">${rows.map(([t, n, c]) => `<span><b>${t}</b><i style="--w:${n}%;--c:${c}"></i><em>+${n}</em></span>`).join("")}</div>`;
 }
 

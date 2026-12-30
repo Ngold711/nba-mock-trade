@@ -29,33 +29,32 @@ const NICK = { ATL: "Hawks", STL: "Hawks", MLH: "Hawks", BOS: "Celtics", BRK: "N
   TOR: "Raptors", UTA: "Jazz", NOJ: "Jazz", WAS: "Wizards" };
 const asTeam = (r) => NICK[r[8]] === TEAMS[r[1]];                       // a season played under today's nickname
 
-/* ---------- tiers ---------- */
-// Cult favourites: famous for being role players. Naming one is clever, not rare: a fixed 15 points.
+/* ---------- tiers: six shots, from the free-throw line out to half-court ---------- */
+// Cult favourites: famous for being role players. Naming one is the obvious "deep" pick, so it scores as a Dunk.
 export const CULT = new Set(["Alex Caruso", "Bol Bol", "Boban Marjanović", "Tacko Fall", "Brian Scalabrine", "J.R. Smith", "Lance Stephenson", "Robert Horry",
   "Matthew Dellavedova", "Kyle Korver", "Jeremy Lin", "Nate Robinson", "Manute Bol", "Shawn Bradley", "Darko Miličić", "Adam Morrison", "Hasheem Thabeet",
   "Sasha Vujačić", "Luc Mbah a Moute", "Kendrick Perkins", "Steven Adams", "Patrick Beverley", "Marcus Smart", "Bruce Brown"]);
+/** Rarest first. `ft` = shot distance from the rim, in feet, on the court meter. */
 export const TIERS = [
-  { id: "unicorn", label: "Unicorn", pts: 100, emoji: "🦄" },        // one in a million: the 1–2 least famous players who fit
-  { id: "deep", label: "Deep Cut", pts: 85, emoji: "🟪" },           // bottom 25% by fame
-  { id: "sleeper", label: "Sixth Man", pts: 60, emoji: "🟦" },       // 25th–55th fame percentile: rare
-  { id: "starter", label: "Rotation Player", pts: 30, emoji: "🟩" }, // 55th–85th: solid, well known
-  { id: "cult", label: "Trivia Trap", pts: 15, emoji: "🟨" },        // feels obscure, but it's the cliché trivia pick (CULT)
-  { id: "star", label: "Common", pts: 10, emoji: "🟧" },             // top 15%: the headline answer everyone picks first
+  { id: "half", label: "Half-Court", pts: 100, emoji: "🟪", ft: 41 },     // the 1–2 least famous players who fit
+  { id: "logo", label: "Logo Shot", pts: 70, emoji: "🟧", ft: 36 },       // bottom 25% by fame: deep cuts, short stints
+  { id: "three", label: "Three-Pointer", pts: 50, emoji: "🟦", ft: 25 },  // 25th–55th fame percentile: uncommon
+  { id: "two", label: "Two-Pointer", pts: 35, emoji: "🟩", ft: 18 },      // 55th–80th: solid rotation / veteran pull
+  { id: "dunk", label: "Dunk", pts: 20, emoji: "🟨", ft: 1 },             // 80th–93rd, and the cult-hero picks: common, well known
+  { id: "ft", label: "Free Throw", pts: 10, emoji: "⬜", ft: 13.75 },        // top 7%: the most obvious superstar
 ];
-/** 10 meters of depth per point: a perfect dive is 700 points, 7,000 m. */
-export const METERS = 10;
-export const ZONES = [[0, "Tip-off"], [1000, "Second Unit"], [2500, "End of the Bench"], [4000, "Two-Way Contract"], [5500, "G League Abyss"], [7000, "The Hardwood Trench"]];
-/** Overall rank title for a dive score (out of 700). */
-export const RANKS = [[0, "Rookie"], [151, "Starter"], [251, "All-Star"], [351, "All-NBA"], [450, "Hall of Fame Unicorn"]];
-export const rankFor = (score) => RANKS.filter(([m]) => score >= m).at(-1)[1];
-
+export const MISS = { id: "miss", label: "Miss", pts: 0, emoji: "🟥" };
+export const AIRBALL = { id: "airball", label: "Airball", pts: 0, emoji: "⬛" };
+/** 7 prompts × 100 max; 250 wins the day (and keeps the daily streak alive). */
+export const MAX = ROUND * 100;
+export const WIN = 250;
 const T = Object.fromEntries(TIERS.map((t) => [t.id, t]));
 /** Tier for the player at rank i (0 = least famous) of n valid answers. */
 export function tierAt(i, n, name) {
-  if (n >= 2 && i < Math.min(2, Math.max(1, Math.floor(n * 0.05)) + (n >= 30 ? 1 : 0))) return T.unicorn;
-  if (CULT.has(name)) return T.cult;
+  if (n >= 2 && i < Math.min(2, Math.max(1, Math.floor(n * 0.05)) + (n >= 30 ? 1 : 0))) return T.half;
+  if (CULT.has(name)) return T.dunk;
   const famePct = (i + 0.5) / n;                                   // 0 = least famous, 1 = most famous
-  return famePct < 0.25 ? T.deep : famePct < 0.55 ? T.sleeper : famePct < 0.85 ? T.starter : T.star;
+  return famePct < 0.25 ? T.logo : famePct < 0.55 ? T.three : famePct < 0.80 ? T.two : famePct < 0.93 ? T.dunk : T.ft;
 }
 
 /* ---------- fame ---------- */

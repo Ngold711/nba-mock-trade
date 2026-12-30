@@ -34,17 +34,18 @@ test("Hoop Dive: two-part prompts are true in the same seasons", () => {
   assert.equal(ok("aw:smoy", "Tim Duncan"), false);
 });
 
-test("Hoop Dive: tiers follow fame; cult heroes score 15; unknown prompt fails", () => {
+test("Hoop Dive: shot tiers follow fame (half-court = rarest, free throw = most obvious); cult heroes are dunks", () => {
   const a = answers(E, "LAL@dec:2010");
-  assert.equal(a[0].tier, "unicorn"); assert.equal(a.at(-1).tier, "star");
-  assert.equal(check(E, "LAL@dec:2010", id("Alex Caruso")).pts, 15);
-  assert.deepEqual(TIERS.map((t) => t.pts), [100, 85, 60, 30, 15, 10]);
+  assert.equal(a[0].tier, "half"); assert.equal(a.at(-1).tier, "ft");
+  assert.equal(check(E, "LAL@dec:2010", id("Alex Caruso")).pts, 20);
+  assert.deepEqual(TIERS.map((t) => [t.label, t.pts]), [["Half-Court", 100], ["Logo Shot", 70], ["Three-Pointer", 50], ["Two-Pointer", 35], ["Dunk", 20], ["Free Throw", 10]]);
+  for (const t of ["logo", "three", "two", "dunk"]) assert.ok(a.some((x) => x.tier === t), t);
   assert.equal(check(E, "nope", id("Kobe Bryant")).ok, false);
   assert.ok(Object.keys(PROMPTS).length > 500);
 });
 
 test("Hoop Dive: draft, MVP, teammate and team All-Star prompts are proven", async () => {
-  const { RANKS, rankFor, METERS, ZONES } = await import("../service/dive-engine.js");
+  const { MAX, WIN } = await import("../service/dive-engine.js");
   assert.equal(ok("pick1noas", "Greg Oden"), true);
   assert.equal(ok("pick1noas", "LeBron James"), false);
   assert.equal(ok("aw:mvp", "Derrick Rose"), true);
@@ -55,8 +56,6 @@ test("Hoop Dive: draft, MVP, teammate and team All-Star prompts are proven", asy
   assert.equal(ok("CHI@as", "Michael Jordan"), true);
   assert.equal(ok("CHI@as", "Kobe Bryant"), false);
   assert.equal(ok("class:2003", "Dwyane Wade"), true);
-  assert.equal(METERS * 700, 7000); assert.equal(ZONES.at(-1)[1], "The Hardwood Trench");
-  assert.deepEqual([0, 150, 151, 250, 251, 351, 449, 450, 700].map(rankFor), ["Rookie", "Rookie", "Starter", "Starter", "All-Star", "All-NBA", "All-NBA", "Hall of Fame Unicorn", "Hall of Fame Unicorn"]);
-  assert.equal(RANKS.length, 5);
+  assert.equal(MAX, 700); assert.equal(WIN, 250);
   const a = answers(E, "aw:mvp"); assert.ok(a.every((x) => x.est > 0) && a.at(-1).est > a[0].est);
 });

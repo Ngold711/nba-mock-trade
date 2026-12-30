@@ -6,7 +6,7 @@
 <script src="ui/team-logos.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Hoop Dive · Hooptrax</title>
-<meta name="description" content="Hoop Dive: seven NBA prompts, 25 seconds each. Name any player who fits; the less famous he is, the deeper you go. Every answer is checked against real season-by-season records." />
+<meta name="description" content="Hoop Dive: 7 NBA prompts, 25 seconds, one shot each. The rarer the player, the longer the shot. 250 wins." />
 <meta name="theme-color" content="#0A0D12" media="(prefers-color-scheme: dark)" />
 <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
 <meta name="color-scheme" content="dark light" />
@@ -23,7 +23,7 @@
 <meta property="og:site_name" content="Hooptrax" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Hoop Dive · Hooptrax" />
-<meta property="og:description" content="Hoop Dive: seven NBA prompts, 25 seconds each. Name any player who fits; the less famous he is, the deeper you go. Every answer is checked against real season-by-season records." />
+<meta property="og:description" content="Hoop Dive: 7 NBA prompts, 25 seconds, one shot each. The rarer the player, the longer the shot. 250 wins." />
 <meta property="og:url" content="https://nba-mock-trade.onrender.com/dive.html" />
 <meta property="og:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <meta property="og:image:width" content="1200" />
@@ -31,7 +31,7 @@
 <meta property="og:image:alt" content="Hooptrax: live NBA trade machine, 3-2-1 lottery simulator and draft hub" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Hoop Dive · Hooptrax" />
-<meta name="twitter:description" content="Hoop Dive: seven NBA prompts, 25 seconds each. Name any player who fits; the less famous he is, the deeper you go. Every answer is checked against real season-by-season records." />
+<meta name="twitter:description" content="Hoop Dive: 7 NBA prompts, 25 seconds, one shot each. The rarer the player, the longer the shot. 250 wins." />
 <meta name="twitter:image" content="https://nba-mock-trade.onrender.com/public/og-image.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,105 +39,108 @@
 <link rel="stylesheet" href="ui/base.css" />
 <link rel="stylesheet" href="ui/games.css" />
 <style>
-/* Hoop Dive: retro dive-telemetry HUD. The whole page background sinks from a sunlit surface to a black void as your depth grows
-   (10 m per point, 7,000 m max). Panels stay dark and high-contrast at every depth so text is always readable. */
-.dive { --hd-panel: #0D1117; --hd-ink: #EDEFF2; --hd-dim: #8B95A5; --hd-edge: #EDEFF2; --hd-hard: #000; --hd-acc: #36E2FF; --hd-hot: #FF3B5C;
-  --hd-mono: "JetBrains Mono", ui-monospace, monospace; --hd-line: rgba(255,255,255,.12); --hd-shadow: 0 12px 32px rgba(0,0,0,.22); --hd-ease: cubic-bezier(0.22, 1, 0.36, 1); position: relative; z-index: 1; }
-.hd-sea { position: fixed; inset: 0; z-index: 0; background: var(--sea, #BFE6FF); transition: background-color 1.4s var(--hd-ease, ease); pointer-events: none; }
-.hd-sea canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hd-scan { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: .04; background: repeating-linear-gradient(0deg, #000 0 1px, transparent 1px 3px); }
-body.hd-on { background: transparent; } body.hd-on .hub-page.dive { background: transparent; }
-.dive .large-title { color: var(--hd-title, #0D1117); transition: color 1s; }
-.dive .g-note { color: var(--hd-title, inherit); opacity: .75; }
-.hd-hud { position: sticky; top: calc(env(safe-area-inset-top) + 3.6rem); z-index: 30; margin-top: .6rem; border: 1px solid var(--hd-line); border-radius: 1rem; overflow: hidden; background: var(--hd-panel); color: var(--hd-ink); box-shadow: var(--hd-shadow); }
-.hd-timer { height: 3px; background: rgba(255,255,255,.1); } .hd-timer i { display: block; height: 100%; background: var(--hd-acc); transform-origin: left; transform: scaleX(var(--f, 0)); }
-.hd-timer.low i { background: var(--hd-hot); box-shadow: 0 0 8px var(--hd-hot); }
-.hd-row { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .5rem .7rem; }
-.hd-row small { display: block; font: 600 .62rem var(--font-sans); letter-spacing: .04em; color: var(--hd-dim); }
-.hd-row b { font-family: var(--hd-mono); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.hd-row .mid { text-align: center; } .hd-row .end { text-align: right; }
-.hd-secs.low { color: var(--hd-hot); animation: hdPulse 1s ease-in-out infinite; }
-@keyframes hdPulse { 50% { opacity: .45; } }
-.hd-body { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem; gap: .8rem; margin-top: 1rem; align-items: start; }
-/* depth ruler: a long tape that pans so the current depth sits at the needle */
-.hd-ruler { position: sticky; top: 9.5rem; height: 24rem; overflow: hidden; border: 1px solid var(--hd-line); border-radius: 1rem; background: var(--hd-panel); box-shadow: var(--hd-shadow); font-family: var(--hd-mono); color: var(--hd-dim); }
-.hd-tape { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(calc(var(--y, 0) * -1px)); transition: transform 1.6s var(--hd-ease); }
-.hd-tick { position: absolute; right: 0; height: 1px; width: .45rem; background: rgba(255,255,255,.22); }
-.hd-tick.k { width: .9rem; background: rgba(255,255,255,.5); }
-.hd-tick span { position: absolute; right: 1.15rem; top: -.4rem; font-size: .55rem; white-space: nowrap; }
-.hd-ms { position: absolute; left: .3rem; right: .3rem; transform: translateY(-50%); font-size: .5rem; line-height: 1.2; letter-spacing: .02em; color: var(--hd-acc); padding-top: .3rem; border-top: 1px dashed var(--hd-acc); }
-.hd-ms.hit { color: #FFD24A; border-color: #FFD24A; }
-.hd-needle { position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px solid var(--hd-hot); z-index: 2; }
-.hd-needle::before { content: ""; position: absolute; left: 0; top: -6px; border: 5px solid transparent; border-left: 7px solid var(--hd-hot); }
-.hd-ruler::before, .hd-ruler::after { content: ""; position: absolute; left: 0; right: 0; height: 3rem; z-index: 1; pointer-events: none; }
-.hd-ruler::before { top: 0; background: linear-gradient(var(--hd-panel), transparent); } .hd-ruler::after { bottom: 0; background: linear-gradient(transparent, var(--hd-panel)); }
-/* stage cards */
-.hd-card { position: relative; padding: 1.3rem 1.15rem 1.15rem; border: 1px solid var(--hd-line); border-radius: 1rem; background: var(--hd-panel); color: var(--hd-ink); box-shadow: var(--hd-shadow); }
-.hd-card.in { animation: hdIn .45s var(--hd-ease) both; } .hd-card.out { animation: hdOut .24s ease-in both; }
-@keyframes hdIn { from { opacity: 0; transform: translateY(30px); } } @keyframes hdOut { to { opacity: 0; transform: translateY(-30px); } }
-.hd-card.pop { animation: hdPopC .32s var(--hd-ease); } @keyframes hdPopC { 50% { transform: scale(1.03); } }
-.hd-lab { font: 600 .74rem var(--font-sans); letter-spacing: .02em; color: var(--hd-acc); }
-.hd-q { margin: .55rem 0 0; font: 800 1.35rem/1.2 var(--font-sans); letter-spacing: -.015em; }
+/* Hoop Dive: 7 prompts, one shot each. The rarer the player, the longer the shot; the court is a live shot chart. */
+.dive { --hd-ease: cubic-bezier(0.22, 1, 0.36, 1); --hd-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --fl: #E9CDA2; --ln: rgba(92, 52, 20, .5); --pt: rgba(193, 79, 28, .16); --lg: rgba(193, 79, 28, .22); --tx: rgba(92, 52, 20, .62); }
+:root[data-theme="dark"] .dive { --fl: #1B2331; --ln: rgba(255, 255, 255, .24); --pt: rgba(217, 93, 36, .14); --lg: rgba(217, 93, 36, .2); --tx: rgba(255, 255, 255, .45); }
+.t-half { --tc: #AF52DE; } .t-logo { --tc: #FF9500; } .t-three { --tc: #0A84FF; } .t-two { --tc: #30D158; } .t-dunk { --tc: #E6B800; } .t-ft { --tc: #8E8E93; }
+.t-miss, .t-airball { --tc: #FF3B30; }
+/* HUD */
+.hd-hud { position: sticky; top: calc(env(safe-area-inset-top) + 3.6rem); z-index: 30; margin-top: .6rem; border-radius: 1rem; overflow: hidden; background: var(--chrome); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border: 1px solid var(--sep); }
+.hd-row { display: flex; justify-content: space-between; align-items: baseline; padding: .55rem .9rem; font-variant-numeric: tabular-nums; }
+.hd-row b { font: 700 1rem var(--font-sans); letter-spacing: -.01em; } .hd-row small { font: 600 .7rem var(--font-sans); color: var(--label-2); margin-right: .35rem; }
+.hd-secs.low { color: var(--bad); }
+.hd-timer { height: 3px; background: var(--fill); } .hd-timer i { display: block; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--f, 0)); }
+.hd-timer.low i { background: var(--bad); }
+/* layout */
+.hd-body { display: grid; gap: .8rem; margin-top: .9rem; }
+.hd-card, .hd-courtcard { position: relative; border-radius: 1.25rem; background: var(--surface); border: 1px solid var(--sep); box-shadow: var(--shadow-sm); }
+.hd-card { padding: 1.2rem 1.1rem 1.1rem; }
+.hd-card.in { animation: hdIn .42s var(--hd-ease) both; } .hd-card.out { animation: hdOut .2s ease-in both; }
+@keyframes hdIn { from { opacity: 0; transform: translateX(28px); } } @keyframes hdOut { to { opacity: 0; transform: translateX(-28px); } }
+.hd-card.shake { animation: hdShake .42s; }
+@keyframes hdShake { 15% { transform: translateX(-8px); } 30% { transform: translateX(8px); } 45% { transform: translateX(-6px); } 60% { transform: translateX(5px); } 75% { transform: translateX(-2px); } }
+.hd-lab { font: 600 .75rem var(--font-sans); color: var(--label-2); }
+.hd-q { margin: .4rem 0 0; font: 800 1.4rem/1.18 var(--font-sans); letter-spacing: -.02em; }
 .hd-pills { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
-.hd-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 99px; background: rgba(255,255,255,.08); font: 600 .72rem var(--font-sans); color: var(--hd-ink); }
+.hd-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .6rem; border-radius: 99px; background: var(--fill); font: 600 .72rem var(--font-sans); }
 .hd-pill img { width: 1.05rem; height: 1.05rem; object-fit: contain; }
-.hd-input { margin-top: .9rem; }
-.hd-input .ak-search input { border-radius: .85rem; border: 1px solid var(--hd-line); background: rgba(255,255,255,.06); color: var(--hd-ink); transition: border-color .3s; }
-.hd-input .ak-search input::placeholder { color: #5B6472; }
-.hd-input .ak-list { border-radius: .9rem; border: 1px solid var(--hd-line); background: var(--hd-panel); box-shadow: var(--hd-shadow); }
-.hd-input .ak-opt { border-radius: .6rem; color: var(--hd-ink); } .hd-input .ak-opt.hi, .hd-input .ak-opt:hover { background: rgba(54,226,255,.14); } .hd-input .ak-opt small { color: var(--hd-dim); }
-.hd-input.bad .ak-search input { border-color: var(--hd-hot); animation: hdShake .3s; }
-@keyframes hdShake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } 100% { transform: none; } }
-.hd-msg { min-height: 1.2em; margin: .5rem 0 0; font: 600 .74rem var(--hd-mono); color: var(--hd-hot); }
-/* arcade buttons */
-.hd-btn { display: block; width: 100%; min-height: 3.1rem; margin-top: 1.1rem; border: 0; border-radius: .9rem; background: var(--hd-acc); color: #001018; font: 700 1rem var(--font-sans); cursor: pointer; position: relative; overflow: hidden; }
-.hd-btn:active { transform: scale(.98); }
-.hd-btn.alt { background: rgba(255,255,255,.1); color: var(--hd-ink); }
-.hd-btn .auto { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #001018; transform-origin: left; animation: hdAuto 2.2s linear forwards; } @keyframes hdAuto { from { transform: scaleX(0); } }
-/* reveal: your answer, the stamped tier, the points */
-.hd-ans { display: flex; align-items: center; gap: .8rem; margin-top: 1rem; }
-.hd-ans .ak-face { box-shadow: 0 0 0 2px var(--tc); }
-.hd-ans b { display: block; font: 800 1.2rem/1.2 var(--font-sans); }
-.hd-stamp { display: inline-block; margin-top: 1rem; padding: .4rem .85rem; border-radius: 99px; background: var(--tc); color: #0D1117; font: 700 .95rem var(--font-sans); }
-.hd-stamp.slam { animation: hdSlam .38s .12s var(--hd-ease) both; } @keyframes hdSlam { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.hd-gain { margin-top: .9rem; font: 800 1.8rem/1 var(--hd-mono); color: var(--tc); font-variant-numeric: tabular-nums; } .hd-gain small { font-size: .9rem; color: var(--hd-ink); }
-.hd-misscard { margin-top: 1rem; font: 700 1.05rem var(--font-sans); color: var(--hd-dim); }
-.t-unicorn { --tc: #FFD24A; } .t-deep { --tc: #36E2FF; } .t-sleeper { --tc: #6E8BFF; } .t-starter { --tc: #3DDC84; } .t-cult { --tc: #FF9F43; } .t-star { --tc: #D0D5DD; } .t-none { --tc: #5B6472; }
-.hd-spark { position: absolute; width: 5px; height: 5px; background: var(--tc); pointer-events: none; animation: hdSpark .8s ease-out forwards; }
-@keyframes hdSpark { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-/* intro */
-.hd-card h2 { margin: .5rem 0 0; font: 800 1.35rem/1.15 var(--font-sans); }
-.hd-card ol { margin: .7rem 0 0; padding-left: 1.1rem; color: var(--hd-dim); font-size: .88rem; line-height: 1.5; }
-.hd-legend { display: grid; gap: .25rem; margin-top: .8rem; font: 600 .7rem var(--hd-mono); }
-.hd-legend div { display: flex; gap: .5rem; } .hd-legend i { width: .7rem; height: .7rem; background: var(--tc); flex: none; margin-top: .1rem; } .hd-legend span { flex: 1; color: var(--hd-ink); } .hd-legend em { font-style: normal; color: var(--hd-dim); }
-/* logbook */
-.hd-log { font-family: var(--hd-mono); }
-.hd-log .tot { margin-top: .6rem; font: 800 3rem/1 var(--hd-mono); font-variant-numeric: tabular-nums; } .hd-log .tot small { font-size: 1rem; color: var(--hd-dim); }
-.hd-log .dep { margin-top: .35rem; color: var(--hd-dim); font-size: .8rem; letter-spacing: .06em; }
-.hd-rank { display: inline-block; margin-top: .8rem; padding: .35rem .8rem; border-radius: 99px; background: #FFD24A; color: #1A1300; font: 700 .85rem var(--font-sans); }
-.hd-rows { list-style: none; margin: 1rem 0 0; padding: 0; border-top: 1px dashed rgba(255,255,255,.3); }
-.hd-rows li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto 2.4rem; gap: .5rem; align-items: center; padding: .5rem 0; border-bottom: 1px dashed rgba(255,255,255,.18); font-size: .76rem; }
-.hd-rows li > span { min-width: 0; overflow-wrap: anywhere; } .hd-rows li > span small { display: block; color: var(--hd-dim); font-size: .62rem; line-height: 1.3; margin-top: .1rem; }
-.hd-rows .chip { padding: .12rem .45rem; border-radius: 99px; background: var(--tc); color: #0D1117; font: 600 .62rem var(--font-sans); white-space: nowrap; } .hd-rows em { font-style: normal; text-align: right; color: var(--tc); font-weight: 800; }
-.hd-emoji { margin-top: 1rem; font-size: 1.45rem; letter-spacing: .14em; text-align: center; }
+.hd-input { margin-top: .9rem; } .hd-input .ak-search input { border-radius: .9rem; }
+.hd-input.bad .ak-search input { border-color: var(--bad); animation: hdShake .3s; }
+.hd-msg { min-height: 1.1em; margin: .45rem 0 0; font: 600 .75rem var(--font-sans); color: var(--bad); }
+.hd-btn { display: block; width: 100%; min-height: 3rem; margin-top: 1rem; border: 0; border-radius: .95rem; background: var(--accent); color: var(--on-accent); font: 700 1rem var(--font-sans); cursor: pointer; position: relative; overflow: hidden; transition: transform .15s; }
+.hd-btn:active { transform: scale(.97); } .hd-btn.alt { background: var(--fill-strong); color: var(--label); }
+.hd-btn .auto { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: currentColor; opacity: .5; transform-origin: left; animation: hdAuto 2.2s linear forwards; } @keyframes hdAuto { from { transform: scaleX(0); } }
+/* intro legend */
+.hd-card h2 { margin: .3rem 0 0; font: 800 1.5rem/1.1 var(--font-sans); letter-spacing: -.02em; }
+.hd-legend { display: grid; gap: .3rem; margin-top: .9rem; }
+.hd-legend div { display: flex; align-items: center; gap: .55rem; font: 600 .85rem var(--font-sans); } .hd-legend i { width: .65rem; height: .65rem; border-radius: 50%; background: var(--tc); flex: none; }
+.hd-legend span { flex: 1; } .hd-legend em { font-style: normal; color: var(--label-2); font-variant-numeric: tabular-nums; }
+/* lock-in */
+.hd-ans { display: flex; align-items: center; gap: .8rem; margin-top: .9rem; }
+.hd-ans .ak-face { box-shadow: 0 0 0 2.5px var(--tc); } .hd-ans b { font: 800 1.25rem/1.2 var(--font-sans); letter-spacing: -.01em; }
+.hd-ans.dim b { color: var(--label-2); text-decoration: line-through; text-decoration-thickness: 2px; }
+.hd-stampbox { position: relative; margin-top: 1rem; }
+.hd-stamp { display: inline-block; padding: .45rem .9rem; border-radius: .7rem; background: var(--tc); color: #fff; font: 800 1.05rem var(--font-sans); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.t-dunk .hd-stamp { color: #1C1600; }
+.hd-stamp.slam { animation: hdSlam .46s .1s var(--hd-spring) both; } @keyframes hdSlam { from { transform: scale(1.8) rotate(-6deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.t-miss .hd-stamp, .t-airball .hd-stamp { background: transparent; color: var(--tc); box-shadow: inset 0 0 0 2.5px var(--tc); transform: rotate(-4deg); }
+.t-miss .hd-stamp.slam, .t-airball .hd-stamp.slam { animation-name: hdSlamBad; } @keyframes hdSlamBad { from { transform: scale(1.8) rotate(-12deg); opacity: 0; } to { transform: rotate(-4deg); opacity: 1; } }
+.hd-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--tc); pointer-events: none; animation: hdSpark .75s ease-out forwards; }
+@keyframes hdSpark { to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }
+/* court */
+.hd-courtcard { padding: .7rem; }
+.hd-courtbox { position: relative; aspect-ratio: 47 / 30; border-radius: .85rem; overflow: hidden; }
+.hd-svg { display: block; width: 100%; height: 100%; }
+.hd-svg .fl { fill: var(--fl); } .hd-svg .ln { stroke: var(--ln); stroke-width: 2.2; } .hd-svg .pt { fill: var(--pt); } .hd-svg .lg { fill: var(--lg); stroke: none; }
+.hd-svg .rim { stroke: #E2581D; stroke-width: 2.6; } .hd-svg .bb { stroke-width: 4; }
+.hd-svg .lbl { font: 700 10px var(--font-sans); fill: var(--tx); text-anchor: middle; letter-spacing: .04em; }
+.hd-svg .mk circle { fill: var(--tc); stroke: var(--fl); stroke-width: 2.5; } .hd-svg .mk text { font: 800 10px var(--font-sans); fill: #fff; text-anchor: middle; dominant-baseline: central; }
+.hd-svg .mk.x path { stroke: var(--tc); stroke-width: 3.2; stroke-linecap: round; }
+.hd-svg .mk.new { animation: hdMk .5s var(--hd-spring) both; transform-box: fill-box; transform-origin: center; } @keyframes hdMk { from { transform: scale(0); } }
+.hd-svg .trail { fill: none; stroke: var(--tc); stroke-width: 2.4; stroke-dasharray: 3 6; stroke-linecap: round; opacity: .8; }
+.hd-svg .rip { fill: none; stroke: var(--tc, #E2581D); stroke-width: 2.5; opacity: 0; }
+.hd-svg .rip.go { animation: hdRip .7s ease-out; } @keyframes hdRip { from { opacity: .9; r: 8px; } to { opacity: 0; r: 38px; } }
+.hd-fx { position: absolute; inset: 0; pointer-events: none; }
+/* win meter */
+.hd-meter { padding: .8rem .3rem .2rem; }
+.hd-mrow { display: flex; justify-content: space-between; align-items: baseline; }
+.hd-score { font: 800 1.7rem/1 var(--font-sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .hd-score small { font-size: .8rem; color: var(--label-2); font-weight: 700; margin-left: .2rem; }
+.hd-goal { font: 700 .72rem var(--font-sans); color: var(--label-2); } .hd-goal.won { color: var(--good); }
+.hd-track { position: relative; height: .6rem; margin-top: .55rem; border-radius: 99px; background: var(--fill-strong); }
+.hd-fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 100%); border-radius: inherit; background: var(--accent); transition: width 1.2s var(--hd-ease), background-color .4s; }
+.hd-track.won .hd-fill { background: var(--good); }
+.hd-line { position: absolute; top: -.3rem; bottom: -.3rem; left: calc(var(--w) * 100%); width: 2px; border-radius: 2px; background: var(--label); }
+.hd-line span { position: absolute; top: 1.05rem; left: 50%; transform: translateX(-50%); font: 700 .62rem var(--font-sans); color: var(--label-2); white-space: nowrap; }
+.hd-track + .hd-gap { height: 1rem; }
+/* summary */
+.hd-tot { margin-top: .5rem; font: 800 3.2rem/1 var(--font-sans); letter-spacing: -.04em; font-variant-numeric: tabular-nums; } .hd-tot small { font-size: 1.1rem; color: var(--label-2); letter-spacing: 0; }
+.hd-res { display: inline-block; margin-top: .8rem; padding: .4rem .85rem; border-radius: 99px; font: 800 .85rem var(--font-sans); letter-spacing: .04em; }
+.hd-res.win { background: var(--good-soft); color: var(--good); } .hd-res.lost { background: var(--bad-soft); color: var(--bad); }
+.hd-badges { padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; margin-top: 1.1rem; }
+.hd-badges li { list-style: none; display: grid; justify-items: center; gap: .15rem; padding: .45rem 0 .4rem; border-radius: .7rem; background: color-mix(in srgb, var(--tc) 16%, transparent); }
+.hd-badges b { font: 800 .62rem var(--font-sans); color: var(--tc); letter-spacing: .02em; } .hd-badges small { font: 700 .72rem var(--font-sans); font-variant-numeric: tabular-nums; } .hd-badges em { font: 600 .55rem var(--font-sans); font-style: normal; color: var(--label-2); }
 .hd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
-@media (max-width: 639px) { .hd-body.done { grid-template-columns: minmax(0, 1fr); } .hd-body.done .hd-ruler { position: relative; top: 0; height: 9rem; } }
-@media (min-width: 640px) { .hd-body { grid-template-columns: minmax(0, 1fr) 7rem; } .hd-ms { font-size: .56rem; } }
-@media (prefers-reduced-motion: reduce) { .dive *, .dive *::before, .dive *::after, .hd-sea { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dive *, .dive *::before, .dive *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="hd-sea" id="sea" aria-hidden="true"><canvas id="dust"></canvas></div>
 <header class="bar" id="bar"></header>
 <main class="hub-page game dive">
   <h1 class="large-title">Hoop Dive</h1>
   <div class="gr-src" id="src"></div>
-  <section class="hd-hud" aria-label="Dive status">
-    <div class="hd-timer" id="timer"><i id="timerI"></i></div>
-    <div class="hd-row"><div><small>Prompt</small><b id="pn">01 / 07</b></div><div class="mid"><small>Depth</small><b id="depth">0M</b></div><div class="end"><small id="tl">Score</small><b id="hudR">0</b></div></div>
+  <section class="hd-hud" aria-label="Round and time">
+    <div class="hd-row"><span><small>Round</small><b id="pn">1 / 7</b></span><span><b id="secs" class="hd-secs">25.0s</b></span></div>
+    <div class="hd-timer" id="timer"><i></i></div>
   </section>
-  <div class="hd-body" id="body"><div id="stage"><div class="hd-card"><span class="hd-lab">Loading…</span></div></div>
-    <div class="hd-ruler" aria-hidden="true"><div class="hd-tape" id="tape"></div><div class="hd-needle"></div></div></div>
+  <div class="hd-body">
+    <div id="stage"><div class="hd-card"><span class="hd-lab">Loading…</span></div></div>
+    <section class="hd-courtcard" aria-label="Shot chart and score">
+      <div class="hd-courtbox"><svg class="hd-svg" id="court" viewBox="0 100 470 300" aria-hidden="true"></svg><div class="hd-fx" id="fx"></div></div>
+      <div class="hd-meter"><div class="hd-mrow"><span class="hd-score"><span id="score">0</span><small>PTS</small></span><span class="hd-goal" id="goal">250 to win</span></div>
+        <div class="hd-track" id="track"><i class="hd-fill"></i><i class="hd-line" id="line"><span>WIN</span></i></div><div class="hd-gap"></div></div>
+    </section>
+  </div>
   <div id="after"></div>
 </main>
 <script src="data.js"></script>
@@ -147,199 +150,225 @@ import { esc } from "./ui/avatar.js";
 import { saveFlow } from "./ui/account.js";
 import { face, logo, playerSearch, seen, LS, post } from "./ui/arcade-kit.js";
 const shell = mountShell({ active: "dive" });
-document.body.classList.add("hd-on");
 const $ = (s) => document.querySelector(s);
 const toast = (m) => shell.toast?.(m);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let src = "daily", date = null, today = null, G = null, S = null, timer = 0, auto = 0, ps = null, busy = false;
-const PX = 0.11;                                                    // ruler pixels per meter
-const MS = [[200, "Leaving Sunlit Court"], [1000, "Midnight Zone"], [2200, "Second Unit Shelf"], [3800, "Deep Bench Wreck"], [5000, "Two-Way Trench"], [6000, "Hadal Trench"], [7000, "The Hardwood Trench"]];
-const SEA = [[0, [191, 230, 255]], [1000, [30, 78, 140]], [3000, [27, 20, 70]], [6000, [5, 6, 10]], [7000, [0, 0, 0]]];
-const key = () => `dive:state:${G.seed}`;
+const key = (seed = G.seed) => `dive:state:${seed}`;
 const save = () => LS.set(key(), S);
-const total = () => S.res.reduce((a, r) => a + (r?.pts || 0), 0);
-const M = () => G.meters || 10;
-const fmt = (n) => Math.round(n).toLocaleString("en-US");
-const two = (n) => String(n).padStart(2, "0");
-const rankOf = (sc) => G.ranks.filter(([z]) => sc >= z).at(-1)[1];
-const tierInfo = (id) => G.tiers.find((t) => t.id === id) || { id: "none", label: "No signal", pts: 0, emoji: "⬛" };
+const sum = (s) => (s.res || []).reduce((a, r) => a + (r?.pts || 0), 0);
+const total = () => sum(S);
 const shift = (d, n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const tierInfo = (id) => G.tiers.find((t) => t.id === id) || (id === "miss" ? G.miss : G.airball);
+const ABBR = { half: "HALF", logo: "LOGO", three: "3PT", two: "2PT", dunk: "DUNK", ft: "FT", miss: "MISS", airball: "AIR" };
+const bad = (r) => r.tier === "miss" || r.tier === "airball";
 
-/* ---------- the sea: background colour + drifting dust by depth ---------- */
-function seaColor(m) {
-  let i = SEA.findIndex(([z]) => z > m); if (i < 0) return SEA.at(-1)[1]; if (i === 0) return SEA[0][1];
-  const [z0, c0] = SEA[i - 1], [z1, c1] = SEA[i], k = (m - z0) / (z1 - z0);
-  return c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
+/* ---------- the court: a top-down half court, 10 units per foot, baseline at x=0, half-court line at x=470 ---------- */
+const HOOP = [52.5, 250], FT_X = 190, MISS_X = 262;
+const LANE = [250, 194, 306, 158, 342, 222, 278];                    // each round shoots from its own lane so marks never stack
+const spotX = (t) => Math.min(462, HOOP[0] + t.ft * 10);
+function drawCourt() {
+  const lbl = G.tiers.map((t) => `<text class="lbl" x="${Math.min(spotX(t), 452)}" y="392">${ABBR[t.id]}</text>`).join("");
+  $("#court").innerHTML = `<defs><radialGradient id="hdBall" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="#FFB46E"/><stop offset=".55" stop-color="#F26B1D"/><stop offset="1" stop-color="#B4410B"/></radialGradient>
+      <filter id="hdGlow" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="5"/></filter></defs>
+    <rect class="fl" x="0" y="0" width="470" height="500"/>
+    <g class="ln" fill="none"><rect class="pt" x="0" y="170" width="190" height="160"/><circle cx="190" cy="250" r="60"/>
+      <path d="M0 30H140A237.5 237.5 0 0 1 140 470H0"/><path d="M470 0V500"/><circle cx="470" cy="250" r="60"/><circle class="lg" cx="470" cy="250" r="26"/>
+      <path class="bb" d="M40 222V278"/><circle class="rim" cx="52.5" cy="250" r="7.5"/></g>
+    ${lbl}<g id="marks"></g><path id="trail" class="trail" d=""/>
+    <circle id="rip" class="rip" cx="52.5" cy="250" r="8"/>
+    <ellipse id="shadow" rx="9" ry="4" fill="rgba(0,0,0,.25)" opacity="0"/>
+    <g id="ball" opacity="0"><circle r="15" fill="#FF8A2A" filter="url(#hdGlow)" opacity=".7"/><circle r="9" fill="url(#hdBall)"/><path d="M-9 0H9M0 -9V9" stroke="#7A2C06" stroke-width="1.1" opacity=".6"/></g>`;
+  drawMarks();
 }
-let depthNow = 0;
-function setSea(m) {
-  depthNow = m; const c = seaColor(m);
-  $("#sea").style.setProperty("--sea", `rgb(${c.join(",")})`);
-  const light = c[0] * .3 + c[1] * .59 + c[2] * .11 > 140;
-  document.querySelector(".dive").style.setProperty("--hd-title", light ? "#0D1117" : "#EDEFF2");
+function markFor(i, r, fresh) {
+  const y = LANE[i], t = tierInfo(r.tier);
+  if (bad(r)) return `<g class="mk x t-${r.tier}${fresh ? " new" : ""}"><path d="M${MISS_X - 7} ${y - 7}l14 14M${MISS_X + 7} ${y - 7}l-14 14"/></g>`;
+  return `<g class="mk t-${t.id}${fresh ? " new" : ""}"><circle cx="${spotX(t)}" cy="${y}" r="10"/><text x="${spotX(t)}" y="${y + .5}">${i + 1}</text></g>`;
 }
-(function dust() {
-  const cv = $("#dust"), cx = cv.getContext("2d"); let W, H, P = [];
-  const size = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; P = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + .4, v: Math.random() * .35 + .1, w: Math.random() * 6 })); };
-  size(); addEventListener("resize", size);
-  const frame = (t) => {
-    const deep = Math.min(1, depthNow / 4000), n = Math.round(12 + deep * 58);
-    cx.clearRect(0, 0, W, H);
-    for (let i = 0; i < n; i++) { const p = P[i]; if (!calm) { p.y -= p.v * (0.5 + deep); if (p.y < -4) { p.y = H + 4; p.x = Math.random() * W; } }
-      cx.globalAlpha = (0.15 + deep * 0.45) * (0.6 + 0.4 * Math.sin(t / 900 + p.w)); cx.fillStyle = deep > .2 ? "#9FE8FF" : "#FFFFFF";
-      cx.beginPath(); cx.arc(p.x + Math.sin(t / 1400 + p.w) * 6, p.y, p.r, 0, 7); cx.fill(); }
-    if (!calm) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-})();
+function drawMarks(freshI = -1) { $("#marks").innerHTML = S ? S.res.map((r, i) => (r ? markFor(i, r, i === freshI) : "")).join("") : ""; }
 
-/* ---------- ruler ---------- */
-function buildTape() {
-  const max = G.round * 100 * M(); let h = "";
-  for (let m = 0; m <= max; m += 100) h += `<div class="hd-tick${m % 500 ? "" : " k"}" style="top:${m * PX}px"></div>`;
-  h += MS.map(([m, l]) => `<div class="hd-ms" data-m="${m}" style="top:${m * PX}px">${fmt(m)} m<br>${esc(l)}</div>`).join("");
-  $("#tape").innerHTML = h;
+/** Animate one shot: the ball runs out from the free-throw line to the shot spot, then flies to the rim. */
+function shoot(i, r, done) {
+  const ball = $("#ball"), sh = $("#shadow"), trail = $("#trail"), y = LANE[i], t = tierInfo(r.tier);
+  const sx = bad(r) ? MISS_X : spotX(t);
+  if (calm) { drawMarks(i); return done?.(); }
+  $(".hd-courtcard").className = `hd-courtcard t-${t.id}`;
+  const place = (x, yy, s = 1, lift = 0) => { ball.setAttribute("transform", `translate(${x} ${yy - lift}) scale(${s})`); sh.setAttribute("cx", x); sh.setAttribute("cy", yy + 2); };
+  const run = (dur, f, then) => { const t0 = performance.now(); const step = (n) => { const k = Math.min(1, (n - t0) / dur); f(k); if (k < 1) requestAnimationFrame(step); else then?.(); }; requestAnimationFrame(step); };
+  const ease = (k) => 1 - (1 - k) ** 3;
+  ball.setAttribute("opacity", "1"); sh.setAttribute("opacity", "1"); trail.setAttribute("d", "");
+  run(520, (k) => place(FT_X + (sx - FT_X) * ease(k), y), () => {
+    const [hx, hy] = HOOP, end = r.tier === "airball" ? [sx + (hx - sx) * 0.62, y + (hy - y) * 0.62] : [hx, hy];
+    const cx = (sx + end[0]) / 2, cy = Math.min(y, end[1]) - 40 - Math.abs(sx - end[0]) * 0.18;
+    trail.setAttribute("d", `M${sx} ${y}Q${cx} ${cy} ${end[0]} ${end[1]}`); trail.style.strokeDashoffset = "0";
+    const len = trail.getTotalLength(); trail.style.strokeDasharray = `${len}`; trail.style.strokeDashoffset = `${len}`;
+    drawMarks(i);
+    const dur = 360 + Math.abs(sx - end[0]) * 1.5;
+    run(dur, (k) => {
+      const u = 1 - k, x = u * u * sx + 2 * u * k * cx + k * k * end[0], yy = u * u * y + 2 * u * k * cy + k * k * end[1];
+      const gx = sx + (end[0] - sx) * k, gy = y + (end[1] - y) * k;
+      ball.setAttribute("transform", `translate(${x} ${yy}) scale(${1 + Math.sin(Math.PI * k) * 0.75})`); sh.setAttribute("cx", gx); sh.setAttribute("cy", gy + 2);
+      trail.style.strokeDashoffset = `${len * (1 - k)}`;
+    }, () => {
+      if (r.tier === "airball") { run(380, (k) => { place(end[0], end[1], 1 - k * 0.6); ball.setAttribute("opacity", String(1 - k)); }, finish); return; }
+      if (r.tier === "miss") { const out = [hx + 55, hy + (y < hy ? -70 : 70)]; run(360, (k) => { place(hx + (out[0] - hx) * k, hy + (out[1] - hy) * k, 1, Math.sin(Math.PI * k) * 12); ball.setAttribute("opacity", String(1 - k * k)); }, finish); return; }
+      const rip = $("#rip"); rip.classList.remove("go"); void rip.getBBox(); rip.classList.add("go");
+      sparks($("#fx"), (hx / 470) * $("#fx").clientWidth, ((hy - 100) / 300) * $("#fx").clientHeight, t.id);
+      run(240, (k) => { place(hx, hy, 1 - k * 0.5); ball.setAttribute("opacity", String(1 - k)); }, finish);
+    });
+  });
+  function finish() { sh.setAttribute("opacity", "0"); ball.setAttribute("opacity", "0"); setTimeout(() => trail.setAttribute("d", ""), 500); done?.(); }
 }
-function setRuler(m) { $("#tape").style.setProperty("--y", String(m * PX)); $("#tape").querySelectorAll(".hd-ms").forEach((e) => e.classList.toggle("hit", m >= +e.dataset.m)); }
+function sparks(el, x, y, tier) {
+  const n = { half: 26, logo: 20, three: 14, two: 10, dunk: 8, ft: 6 }[tier] || 0; if (!el || !n || calm) return;
+  for (let k = 0; k < n; k++) {
+    const s = document.createElement("i"), a = Math.random() * Math.PI * 2, d = 24 + Math.random() * (30 + n * 2.4);
+    s.className = `hd-spark t-${tier}`; s.style.cssText = `left:${x - 3}px;top:${y - 3}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;animation-delay:${Math.random() * 90}ms`;
+    el.appendChild(s); setTimeout(() => s.remove(), 1000);
+  }
+}
 
-/* ---------- HUD ---------- */
-function odo(el, to, f = (v) => v) {
+/* ---------- HUD + win meter ---------- */
+function odo(el, to) {
   const from = +(el.dataset.v || 0); el.dataset.v = to;
-  if (calm || from === to) { el.textContent = f(to); return; }
-  const t0 = performance.now(), dur = 1400;
-  const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 4; el.textContent = f(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  if (calm || from === to) { el.textContent = to; return; }
+  const t0 = performance.now(), dur = 1100;
+  const step = (n) => { const k = Math.min(1, (n - t0) / dur); el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-function hud() {
-  const sc = total(), m = sc * M();
-  $("#pn").textContent = `${two(Math.min(S.i + 1, G.round))} / ${two(G.round)}`;
-  odo($("#depth"), m, (v) => `${fmt(v)} m`); odo($("#hudR"), sc, (v) => `${Math.round(v)}`);
-  setRuler(m); setSea(m);
+function meter() {
+  const sc = total(), won = sc >= G.win;
+  odo($("#score"), sc);
+  $("#track").style.setProperty("--p", String(Math.min(1, sc / G.max))); $("#track").classList.toggle("won", won);
+  $("#goal").textContent = won ? "WIN" : `${G.win - sc} to win`; $("#goal").classList.toggle("won", won);
 }
-function setTimer(frac, low = false) { $("#timerI").style.setProperty("--f", String(frac)); $("#timer").classList.toggle("low", low); }
+function hud() { $("#pn").textContent = `${Math.min(S.i + 1, G.round)} / ${G.round}`; meter(); }
+function setTimer(frac, low = false) { $("#timer i").style.setProperty("--f", String(frac)); $("#timer").classList.toggle("low", low); }
+function setSecs(s, low = false) { $("#secs").textContent = `${s.toFixed(1)}s`; $("#secs").classList.toggle("low", low); }
 
-/* ---------- stage with slide transitions ---------- */
+/* ---------- stage ---------- */
 function swap(html, after) {
   const old = $("#stage .hd-card");
   const put = () => { $("#stage").innerHTML = html; const c = $("#stage .hd-card"); if (c && !calm) c.classList.add("in"); after?.(); };
-  if (old && !calm && old.dataset.k !== "static") { old.classList.add("out"); setTimeout(put, 220); } else put();
+  if (old && !calm) { old.classList.add("out"); setTimeout(put, 190); } else put();
 }
-
 async function load(opts = {}) {
   clearInterval(timer); clearTimeout(auto);
   const qs = new URLSearchParams(src === "daily" ? { mode: "daily", ...(opts.date ? { date: opts.date } : {}) } : { mode: "endless", seed: newSeed() });
   const j = await fetch(`/api/arcade/dive?${qs}`).then((r) => r.json()).catch(() => null);
-  if (!j?.data) { swap(`<div class="hd-card"><h2>Couldn't load a dive.</h2><button class="hd-btn" type="button" id="retry">Retry</button></div>`); return; }
+  if (!j?.data) { swap(`<div class="hd-card"><h2>Couldn't load today's game.</h2><button class="hd-btn" type="button" id="retry">Retry</button></div>`); return; }
   G = j.data; today = G.today; if (G.date) date = G.date;
-  S = LS.get(key(), null) || { i: 0, res: [], live: null, done: false };
-  seen.add("dive", G.seed); drawSrc(); buildTape(); draw();
+  const st = LS.get(key(), null);
+  S = st?.v === 2 ? st : { v: 2, i: 0, res: [], live: null, done: false };       // games saved under the old depth scoring start fresh
+  $("#line").style.setProperty("--w", String(G.win / G.max)); $("#line span").textContent = `${G.win} WIN`;
+  seen.add("dive", G.seed); drawSrc(); drawCourt(); draw();
 }
 function newSeed() { const s = new Set(seen.get("dive")); let k; do { k = Math.random().toString(36).slice(2, 10); } while (s.has(`rand:${k}`)); return k; }
 function drawSrc() {
   $("#src").innerHTML = `<div class="gr-daily${src === "daily" ? " on" : ""}"><button class="icon-btn press" type="button" id="prev" aria-label="Previous day">‹</button><button class="gr-chip press" type="button" id="dailyBtn">Daily · ${esc(date || "")}</button><button class="icon-btn press" type="button" id="next" aria-label="Next day" ${!date || date >= today ? "disabled" : ""}>›</button></div>
-    <button class="gr-chip press${src === "endless" ? " on" : ""}" type="button" id="endBtn">Endless Practice</button><button class="gr-chip press" type="button" id="boardBtn">Leaderboard</button>`;
+    <button class="gr-chip press${src === "endless" ? " on" : ""}" type="button" id="endBtn">Practice</button><button class="gr-chip press" type="button" id="boardBtn">Leaderboard</button>`;
 }
 function draw() {
-  hud(); $("#after").innerHTML = ""; setTimer(S.live ? 1 : 0); $("#body").classList.toggle("done", !!S.done);
-  if (S.done) return finish();
+  hud(); $("#after").innerHTML = ""; setTimer(S.live ? 1 : 0); setSecs(S.live ? Math.max(0, (S.live.until - Date.now()) / 1000) : G.seconds);
+  if (S.done) { $("#secs").textContent = "Final"; return finish(); }
   if (S.res[S.i]) return drawLock(S.res[S.i]);
   if (!S.live) return drawIntro();
   drawPrompt();
 }
 function drawIntro() {
-  swap(S.i === 0 ? `<div class="hd-card"><span class="hd-lab">${G.round} prompts · ${G.seconds}s each</span><h2>Hoop Dive</h2>
-    <p style="margin:.5rem 0 0;color:var(--hd-dim)">Name the rarest player who fits.</p>
-    <div class="hd-legend">${G.tiers.map((t) => `<div class="t-${t.id}"><i></i><span>${esc(t.label)}</span><em>${t.pts} pts</em></div>`).join("")}</div>
-    <button class="hd-btn" type="button" id="go">Start</button></div>`
-    : `<div class="hd-card"><span class="hd-lab">Prompt ${S.i + 1} of ${G.round}</span><button class="hd-btn" type="button" id="go">Next ↓</button></div>`);
+  swap(S.i === 0 ? `<div class="hd-card"><span class="hd-lab">${G.round} rounds · ${G.seconds}s · one shot each</span><h2>Name the rarest player.</h2>
+    <div class="hd-legend">${G.tiers.map((t) => `<div class="t-${t.id}"><i></i><span>${esc(t.label)}</span><em>+${t.pts}</em></div>`).join("")}</div>
+    <button class="hd-btn" type="button" id="go">Tip off</button></div>`
+    : `<div class="hd-card"><span class="hd-lab">Round ${S.i + 1} of ${G.round}</span><button class="hd-btn" type="button" id="go">Next</button></div>`);
 }
 function startPrompt() { clearTimeout(auto); S.live = { until: Date.now() + G.seconds * 1000 }; save(); draw(); }
 function drawPrompt() {
   const p = G.prompts[S.i];
-  const pills = [...[p.team, p.team2].filter(Boolean).map((t) => `<span class="hd-pill"><img src="${logo(t)}" alt="" referrerpolicy="no-referrer">${esc(t)}</span>`), p.sub ? `<span class="hd-pill">${esc(p.sub)}</span>` : "", `<span class="hd-pill">${p.n} fit</span>`].join("");
-  swap(`<div class="hd-card" id="qcard"><span class="hd-lab">Prompt ${S.i + 1} of ${G.round}</span><p class="hd-q">${esc(p.label)}</p><div class="hd-pills">${pills}</div>
+  const pills = [...[p.team, p.team2].filter(Boolean).map((t) => `<span class="hd-pill"><img src="${logo(t)}" alt="" referrerpolicy="no-referrer">${esc(t)}</span>`), p.sub ? `<span class="hd-pill">${esc(p.sub)}</span>` : ""].join("");
+  swap(`<div class="hd-card" id="qcard"><span class="hd-lab">Round ${S.i + 1} of ${G.round}</span><p class="hd-q">${esc(p.label)}</p>${pills ? `<div class="hd-pills">${pills}</div>` : ""}
     <div class="hd-input" id="inp"><div id="search"></div></div><p class="hd-msg" id="msg" role="status"></p></div>`, () => {
-    ps = playerSearch($("#search"), { placeholder: "Player name", onPick: guess });
-    $("#search").addEventListener("ak-nomatch", () => wrong("Pick a name from the list"));
+    ps = playerSearch($("#search"), { placeholder: "Player", onPick: guess });
+    $("#search").addEventListener("ak-nomatch", () => nudge("Pick a name from the list"));
     ps.focus();
   });
-  $("#tl").textContent = "Time"; tick(); clearInterval(timer); timer = setInterval(tick, 50);
+  tick(); clearInterval(timer); timer = setInterval(tick, 50);
 }
 function tick() {
   if (!S.live) return clearInterval(timer);
   const left = Math.max(0, S.live.until - Date.now()), low = left <= 5000;
-  setTimer(left / (G.seconds * 1000), low);
-  const r = $("#hudR"); r.dataset.v = ""; r.textContent = `${(left / 1000).toFixed(1)}s`; r.classList.toggle("hd-secs", true); r.classList.toggle("low", low);
-  if (left <= 0) { clearInterval(timer); lock({ pts: 0, tier: "none", why: "Time's up" }); }
+  setTimer(left / (G.seconds * 1000), low); setSecs(left / 1000, low);
+  if (left <= 0) { clearInterval(timer); lock({ pts: 0, tier: "airball" }, true); }
 }
-function wrong(text) {
+/** Typed text that isn't a listed player: not a shot, keep going. */
+function nudge(text) {
   const box = $("#inp"); if (!box) return;
   box.classList.remove("bad"); void box.offsetWidth; box.classList.add("bad"); setTimeout(() => box.classList.remove("bad"), 300);
-  navigator.vibrate?.(50); $("#msg").textContent = text; ps.clear(); ps.focus();
+  $("#msg").textContent = text; ps.focus();
 }
 async function guess(c) {
   if (!S.live || busy) return;
-  if (S.res.some((r) => r?.player?.id === c.id)) return wrong(`Already used`);
   busy = true;
   const r = await post("/api/arcade/dive-guess", { seed: G.seed, idx: S.i, playerId: c.id }).catch((e) => ({ error: e.message }));
   busy = false; if (!S.live) return;
-  if (r.error) return wrong(r.error);
-  if (!r.ok) return wrong(`Not ${c.name}`);
-  $("#qcard")?.classList.add("pop");
-  lock({ player: r.player, pts: r.pts, tier: r.tier, proof: r.proof }, true);
+  if (r.error) return nudge(r.error);                                  // a network hiccup isn't your shot
+  lock(r.ok ? { player: r.player, pts: r.pts, tier: r.tier } : { player: r.player || { id: c.id, name: c.name }, pts: 0, tier: "miss" }, true);
 }
 function lock(r, fresh = false) {
-  clearInterval(timer); S.res[S.i] = r; S.live = null; save(); setTimer(0);
-  const h = $("#hudR"); h.classList.remove("hd-secs", "low"); h.dataset.v = String(total() - (r.pts || 0)); $("#tl").textContent = "Score";
-  setTimeout(() => { hud(); drawLock(r, fresh); }, fresh && !calm ? 260 : 0);
+  clearInterval(timer); S.res[S.i] = r; S.live = null; save(); setTimer(0); setSecs(0);
+  $("#pn").textContent = `${S.i + 1} / ${G.round}`;
+  drawLock(r, fresh);
 }
 function drawLock(r, fresh = false) {
-  const last = S.i >= G.round - 1, t = tierInfo(r.tier);
-  swap(`<div class="hd-card t-${t.id}" id="lockCard"><span class="hd-lab">${r.player ? "Locked in" : "Missed"} · Prompt ${S.i + 1} of ${G.round}</span>
-    ${r.player ? `<div class="hd-ans">${face(r.player, "3.2rem")}<div><b>${esc(r.player.name)}</b></div></div>
-      <div class="hd-stamp${fresh ? " slam" : ""}">${t.emoji} ${esc(t.label)}</div>
-      <div class="hd-gain">+<span id="gp">${fresh ? 0 : r.pts}</span> pts <small>· +<span id="gm">${fresh ? 0 : fmt(r.pts * M())}</span> m</small></div>`
-      : `<div class="hd-misscard">${esc(r.why || "NO ANSWER")} · +0</div>`}
-    <button class="hd-btn" type="button" id="${last ? "end" : "nextP"}">${last ? "Results" : "Next ↓"}${fresh && !last ? '<span class="auto"></span>' : ""}</button></div>`, () => {
-    if (!fresh) return;
-    if (r.player) { odo($("#gp"), r.pts, (v) => Math.round(v)); odo($("#gm"), r.pts * M(), fmt); if (!calm) burst($("#lockCard"), t.id); }
+  const last = S.i >= G.round - 1, t = tierInfo(r.tier), b = bad(r);
+  const stamp = b ? `${t.label.toUpperCase()} +0 PTS` : `${t.label.toUpperCase()} +${r.pts}`;
+  swap(`<div class="hd-card t-${t.id}" id="lockCard"><span class="hd-lab">Round ${S.i + 1} of ${G.round}</span>
+    ${r.player ? `<div class="hd-ans${b ? " dim" : ""}">${face(r.player, "3.2rem")}<b>${esc(r.player.name)}</b></div>` : ""}
+    <div class="hd-stampbox"><span class="hd-stamp${fresh ? " slam" : ""}">${esc(stamp)}</span></div>
+    <button class="hd-btn${b ? " alt" : ""}" type="button" id="${last ? "end" : "nextP"}">${last ? "Results" : "Next"}${fresh && !last ? '<span class="auto"></span>' : ""}</button></div>`, () => {
+    if (!fresh) { drawMarks(); meter(); return; }
+    const card = $("#lockCard");
+    if (b) { if (!calm) { card.classList.add("shake"); setTimeout(() => card.classList.remove("shake"), 450); } navigator.vibrate?.([40, 40, 40]); }
+    else { const st = card.querySelector(".hd-stamp"); setTimeout(() => sparks(card, st.offsetLeft + st.offsetWidth / 2, st.offsetTop + st.offsetHeight / 2, t.id), 260); navigator.vibrate?.(20); }
+    shoot(S.i, r, meter);
     if (!last) { clearTimeout(auto); auto = setTimeout(() => { if (S.res[S.i] && !S.live && $("#nextP")) next(); }, 2200); }
   });
 }
-function burst(el, tier) {
-  const n = { unicorn: 30, deep: 22, sleeper: 12, starter: 8 }[tier] || 0; if (!el || !n) return;
-  const st = el.querySelector(".hd-stamp"); const x = (st?.offsetLeft || 20) + (st?.offsetWidth || 100) / 2, y = (st?.offsetTop || 80) + 16;
-  for (let k = 0; k < n; k++) {
-    const s = document.createElement("i"); s.className = "hd-spark"; const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 80;
-    s.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;animation-delay:${120 + Math.random() * 120}ms;${tier === "unicorn" && k % 2 ? "--tc:#36E2FF" : ""}`;
-    el.appendChild(s); setTimeout(() => s.remove(), 1200);
-  }
-}
 function next() { clearTimeout(auto); S.i++; if (S.i >= G.round) { S.i = G.round - 1; S.done = true; save(); return draw(); } startPrompt(); }
 
+/* ---------- summary ---------- */
+/** Consecutive daily wins (250+) ending on this game's date. */
+function streak() {
+  if (!G.date) return 0;
+  let n = 0, d = G.date;
+  for (let k = 0; k < 400; k++) { const s = d === G.date ? S : LS.get(key(`daily:${d}`), null); if (!(s?.v === 2 && s.done && sum(s) >= G.win)) break; n++; d = shift(d, -1); }
+  return n;
+}
 function finish() {
   clearInterval(timer); clearTimeout(auto); setTimer(0);
-  const sc = total(), m = sc * M(), rank = rankOf(sc), label = G.date ? `Daily ${G.date}` : "Endless Practice", emoji = G.prompts.map((_, i) => tierInfo(S.res[i]?.tier).emoji).join("");
-  if (!S.saved) { S.saved = true; save(); post("/api/arcade/finish", { game: "dive", seed: G.seed, score: sc, result: { picks: S.res.map((r) => (r?.player ? { id: r.player.id, pts: r.pts, tier: r.tier } : null)) } }).catch(() => {}); }
-  const rows = G.prompts.map((p, i) => { const r = S.res[i] || {}, t = tierInfo(r.tier);
-    return `<li class="t-${t.id}" title="${esc(r.proof || "")}"><span>${two(i + 1)}</span><span>${esc(r.player?.name || r.why || "No answer")}<small>${esc(p.label)}</small></span><span class="chip">${esc(r.player ? t.label : "Miss")}</span><em>+${r.pts || 0}</em></li>`; }).join("");
-  swap(`<div class="hd-card hd-log"><span class="hd-lab">${esc(label)}</span>
-    <div class="tot"><span id="tot">0</span><small> / ${G.round * 100}</small></div><div class="dep">${fmt(m)} m</div><span class="hd-rank">${esc(rank)}</span>
-    <ol class="hd-rows">${rows}</ol><div class="hd-emoji">${emoji}</div>
+  const sc = total(), won = sc >= G.win, label = G.date ? `Daily ${G.date}` : "Practice", run = won ? streak() : 0;
+  const res = won ? `WIN${run > 1 ? ` · 🔥 ${run}` : ""}` : G.date ? "STREAK LOST" : "UNDER 250";
+  const emoji = G.prompts.map((_, i) => tierInfo(S.res[i]?.tier || "airball").emoji).join("");
+  if (!S.saved) { S.saved = true; save(); post("/api/arcade/finish", { game: "dive", seed: G.seed, score: sc, result: { win: won, picks: S.res.map((r) => (r?.player && !bad(r) ? { id: r.player.id, pts: r.pts, tier: r.tier } : null)) } }).catch(() => {}); }
+  const badges = G.prompts.map((p, i) => { const r = S.res[i] || { tier: "airball", pts: 0 }, t = tierInfo(r.tier);
+    return `<li class="t-${t.id}" title="${esc(`${p.label}: ${r.player?.name || "no answer"}`)}"><em>${i + 1}</em><b>${ABBR[t.id]}</b><small>+${r.pts || 0}</small></li>`; }).join("");
+  swap(`<div class="hd-card"><span class="hd-lab">${esc(label)}</span>
+    <div class="hd-tot"><span id="tot">0</span><small> / ${G.max}</small></div><span class="hd-res ${won ? "win" : "lost"}">${esc(res)}</span>
+    <ol class="hd-badges">${badges}</ol>
     <div class="hd-actions"><button class="hd-btn" type="button" id="share">Share</button><button class="hd-btn alt" type="button" id="postIt">Post</button></div>
-    ${src === "endless" ? `<button class="hd-btn alt" type="button" id="again">New dive</button>` : ""}</div>`, () => {
-    odo($("#tot"), sc, (v) => Math.round(v));
+    ${src === "endless" ? `<button class="hd-btn alt" type="button" id="again">New game</button>` : ""}</div>`, () => {
+    odo($("#tot"), sc); drawMarks(); meter();
     $("#share").onclick = async () => {
-      const txt = `Hoop Dive · ${label}\n${sc}/${G.round * 100} · ${fmt(m)}m · ${rank}\n${emoji}\nnba-mock-trade.onrender.com/dive.html`;
-      try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); toast("Copied. Paste it anywhere."); } } catch (e) { if (e?.name !== "AbortError") toast(txt); }
+      const txt = `Hoop Dive · ${label}\n${sc}/${G.max} · ${res}\n${emoji}\nnba-mock-trade.onrender.com/dive.html`;
+      try { if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text: txt }); else { await navigator.clipboard.writeText(txt); toast("Copied"); } } catch (e) { if (e?.name !== "AbortError") toast(txt); }
     };
-    $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Hoop Dive ${label}: ${sc}/${G.round * 100}`, payload: { game: "dive", score: sc, scoreText: `${sc}/${G.round * 100} · ${fmt(m)}m · ${rank}`, label, lines: [emoji, ...G.prompts.map((p, i) => `${tierInfo(S.res[i]?.tier).emoji} ${S.res[i]?.player?.name || "—"} · +${S.res[i]?.pts || 0}`)] } }) });
+    $("#postIt").onclick = () => saveFlow({ type: "arcade", visibility: "public", build: () => ({ title: `Hoop Dive ${label}: ${sc}/${G.max}`, payload: { game: "dive", score: sc, scoreText: `${sc}/${G.max} · ${res}`, label, lines: [emoji, ...G.prompts.map((p, i) => `${tierInfo(S.res[i]?.tier || "airball").emoji} ${S.res[i]?.player?.name || "—"} · +${S.res[i]?.pts || 0}`)] } }) });
   });
 }
 async function board() {
   if (!G) return;
   const rows = (await fetch(`/api/arcade/leaderboard?game=dive&seed=${encodeURIComponent(G.seed)}`).then((r) => r.json()).catch(() => ({}))).data || [];
-  $("#after").innerHTML = `<section class="card" style="margin-top:1rem;position:relative;z-index:1"><b>Leaderboard · ${esc(G.date ? `Daily ${G.date}` : "this dive")}</b><ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || "<li><span>No scores yet. Sign in and finish a dive to get on the board.</span></li>"}</ol></section>`;
+  $("#after").innerHTML = `<section class="card" style="margin-top:1rem"><b>Leaderboard · ${esc(G.date ? `Daily ${G.date}` : "this game")}</b><ol class="gr-board">${rows.map((r) => `<li><span>@${esc(r.username)}</span><b class="num">${r.score}</b></li>`).join("") || "<li><span>No scores yet.</span></li>"}</ol></section>`;
 }
 document.addEventListener("click", (e) => {
   if (e.target.closest("#go")) return startPrompt();
@@ -347,7 +376,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#end")) { S.done = true; save(); return draw(); }
   if (e.target.closest("#again") || e.target.closest("#retry")) return load({ date });
   const leaving = S?.live && !S.done;
-  const nav = (fn) => { if (leaving && !confirm("Leave this prompt? It will count as a miss.")) return; if (leaving) { S.res[S.i] = { pts: 0, tier: "none", why: "Skipped" }; S.live = null; save(); } fn(); };
+  const nav = (fn) => { if (leaving && !confirm("Leave this round? It counts as an airball.")) return; if (leaving) { S.res[S.i] = { pts: 0, tier: "airball" }; S.live = null; save(); } fn(); };
   if (e.target.closest("#prev")) return nav(() => { src = "daily"; load({ date: shift(date, -1) }); });
   if (e.target.closest("#next")) return nav(() => { src = "daily"; load({ date: shift(date, 1) }); });
   if (e.target.closest("#dailyBtn")) return nav(() => { src = "daily"; load({ date }); });

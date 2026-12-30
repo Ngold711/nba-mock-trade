@@ -19,7 +19,7 @@ export function dayStatus(date) {
   const dv = read(`dive:state:daily:${date}`), dvPts = dv ? (dv.res || []).reduce((a, x) => a + (x?.pts || 0), 0) : 0;
   return {
     grids: { done: !!g?.done, label: g?.done ? `${filled}/9 · rarity ${rarity}` : g ? `${filled}/9 so far` : "Not started" },
-    dive: { done: !!dv?.done, needed: date >= DIVE_START, label: dv?.done ? `Depth ${dvPts}/700` : dv ? `${(dv.res || []).filter(Boolean).length}/7 so far` : "Not started" },
+    dive: { done: !!dv?.done, needed: date >= DIVE_START, label: dv?.done ? `${dvPts}/700` : dv ? `${(dv.res || []).filter(Boolean).length}/7 so far` : "Not started" },
     mc: { done: mcDone, label: mc ? (mc.won ? `Solved in ${(mc.guesses || []).length}` : mcDone ? "Missed" : `${(mc.guesses || []).length} guesses so far`) : "Not started" },
   };
 }
